@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import {
   extractNamedCandidates, extractCandidates, topCandidates, pickHighest,
   checkOverpass, overpassRetryWaitMs, validateSeed, auditSpots,
+  buildAreaQuery, buildPeakQuery, splitAreaResult, pickPeak, distKm,
 } from '../scripts/buildSpots.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -82,6 +83,64 @@ for (const [id, name] of Object.entries(SAME)) {
 /* --- 場面7: 同じ点を拾った組は警告になる（初回の 神立＝岩原） --- */
 const w = auditSpots([{ name: '甲', lat: 36.9542, lon: 138.8383 }, { name: '乙', lat: 36.9542, lon: 138.8383 }, { name: '丙', lat: 36.8, lon: 138.7 }]);
 ok(w.length === 1 && /甲/.test(w[0]) && /乙/.test(w[0]), '同じ座標の組だけ警告', w);
+
+/* --- 場面8: 名前で引く（2026-11-28）。隣のスキー場の索道・山頂でない座標を拾わない --- */
+const aq = buildAreaQuery([36.89, 138.80, 36.95, 138.87], '神立');
+ok(/landuse"="winter_sports"\]\["name"~"神立"\]\(36\.7400,138\.6500,37\.1000,139\.0200\)/.test(aq),
+  '★区域は名前で、bbox を約15km広げた範囲から探す', aq);
+ok(/\.r map_to_area->\.a;/.test(aq) && /way\["aerialway"~"\^\(chair_lift/.test(aq) && /\(area\.a\)/.test(aq),
+  '★★索道は区域の中だけ', aq);
+ok(/\.r out tags;/.test(aq), 'どの区域を拾ったかの名前も返す', aq);
+ok(/~"xy"\]/.test(buildAreaQuery([36, 138, 37, 139], 'x"y')), '" は問い合わせに混ぜない（取り除く）', buildAreaQuery([36, 138, 37, 139], 'x"y'));
+const pq = buildPeakQuery([36.792, 139.14], '前武尊');
+ok(/node\["natural"="peak"\]\["name"~"前武尊"\]\(around:6000,36\.792,139\.14\)/.test(pq), '山頂は名前で、種の座標から 6km 以内', pq);
+
+const split = splitAreaResult({ elements: [
+  { type: 'way', id: 1, tags: { landuse: 'winter_sports', name: '神立スノーリゾート' } },
+  { type: 'relation', id: 2, tags: { landuse: 'winter_sports' } },
+  { type: 'node', lat: 36.9, lon: 138.8, tags: { aerialway: 'station', name: '山頂駅' } },
+  { type: 'way', tags: { aerialway: 'chair_lift', name: '第1' }, geometry: [{ lat: 36.9, lon: 138.8 }, { lat: 36.91, lon: 138.81 }] },
+] });
+ok(JSON.stringify(split.areas) === JSON.stringify(['神立スノーリゾート', '（名前なし）']) && split.aerial.elements.length === 2,
+  '★区域と索道を分ける（区域の輪郭を索道の候補にしない）', split);
+ok(extractNamedCandidates(split.aerial).total === 2, '分けた索道はそのまま候補になる');
+
+const peakJson = { elements: [
+  { type: 'node', lat: 36.80, lon: 139.14, tags: { name: '前武尊', ele: '2039.5' } },
+  { type: 'node', lat: 36.79, lon: 139.141, tags: { name: '前武尊', ele: '1700' } },
+  { type: 'node', lat: 36.792, lon: 139.14, tags: { name: '前武尊' } },
+  { type: 'way', tags: { name: '前武尊' } },
+] };
+const pk = pickPeak(peakJson, [36.792, 139.14], 2040);
+ok(pk && pk.lat === 36.80 && pk.ele === 2039.5 && pk.name === '前武尊', '★★想定標高に近い山頂を選ぶ（近さより標高）', pk);
+const pkNoEle = pickPeak({ elements: [peakJson.elements[2], { type: 'node', lat: 36.9, lon: 139.2, tags: { name: '前武尊' } }] }, [36.792, 139.14], 2040);
+ok(pkNoEle && pkNoEle.lat === 36.792, '標高が無ければ近い山頂', pkNoEle);
+ok(pickPeak({ elements: [] }, [36, 139], 2000) === null && pickPeak(null, [36, 139]) === null, '無ければ null（種の座標のまま）');
+ok(Math.abs(pickPeak({ elements: [{ type: 'node', lat: 36.8, lon: 139.14, tags: { ele: '2,039 m' } }] }, [36.8, 139.14], 2040).ele - 2039) < 1e-9,
+  '標高の書き方の揺れ（2,039 m）も数にする');
+const pkEmpty = pickPeak({ elements: [
+  { type: 'node', lat: 36.79, lon: 139.14, tags: { name: '前武尊', ele: '' } },
+  { type: 'node', lat: 36.80, lon: 139.14, tags: { name: '前武尊', ele: '2040' } },
+] }, [36.79, 139.14], 2040);
+ok(pkEmpty && pkEmpty.ele === 2040 && pkEmpty.lat === 36.80, '★標高のタグが空なら「標高なし」（0m の山頂として選ばない）', pkEmpty);
+ok(pickPeak({ elements: [{ type: 'node', lat: 36.79, lon: 139.14, tags: { ele: 'unknown' } }] }, [36.79, 139.14], 2040).ele === null, '数字の無い標高も「標高なし」');
+ok(Math.abs(distKm([36, 139], [37, 139]) - 111.2) < 0.5, '距離（緯度1度≒111km）', distKm([36, 139], [37, 139]));
+
+const bad = validateSeed({ spots: [
+  { id: 'a', name: 'a', area: 'x', type: 'bc', coord: [36, 139], osmArea: '甲' },
+  { id: 'b', name: 'b', area: 'x', type: 'resort', bbox: [36, 139, 37, 140], osmPeak: '乙' },
+  { id: 'c', name: 'c', area: 'x', type: 'resort', bbox: [36, 139, 37, 140], osmArea: '(' },
+  { id: 'd', name: 'd', area: 'x', type: 'resort', bbox: [36, 139, 37, 140], osmArea: 'a"b' },
+  { id: 'e', name: 'e', area: 'x', type: 'resort', bbox: [36, 139, 37, 140], osmArea: 'a\\b' },
+  { id: 'f', name: 'f', area: 'x', type: 'resort', bbox: [36, 139, 37, 140], coord: [36.5, 139.5], osmArea: '甲' },
+] });
+ok(bad.length === 6, '★osmArea は resort・osmPeak は bc・読めない正規表現と " \\ は弾く・coord との併用も弾く', bad);
+const usedArea = seed.spots.filter(x => x.osmArea).map(x => x.id);
+ok(['kandatsu', 'iwappara', 'nakazato', 'oguna', 'iwakura', 'zao', 'daikura', 'nango', 'grandeco', 'geto'].every(id => usedArea.includes(id)),
+  '★取り違えた地点（湯沢周辺・オグナと岩鞍・蔵王温泉・南会津・グランデコ・夏油）は名前で引く', usedArea);
+ok(['kyozuka', 'maehotaka'].every(id => (seed.spots.find(x => x.id === id) || {}).osmPeak), '★経塚山・前武尊は山名で引く');
+const zao = seed.spots.find(x => x.id === 'zao');
+ok(zao && zao.bbox[0] > 38.131, '蔵王温泉の bbox は宮城側の刈田リフト（38.128〜38.131）を含まない', zao && zao.bbox);
 
 if (fails.length) {
   console.log(`FAILED ${fails.length}件:`);

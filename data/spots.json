@@ -1,6 +1,15 @@
 {
-  "generatedAt": "2026-11-12T06:39:05.510Z",
+  "generatedAt": "2026-11-28T09:54:28.197Z",
   "spots": [
+    {
+      "id": "hakkoda-rw",
+      "name": "八甲田ロープウェー",
+      "area": "青森",
+      "type": "resort",
+      "lat": 40.6759,
+      "lon": 140.8588,
+      "elevation": 1308
+    },
     {
       "id": "hakkoda-odake",
       "name": "八甲田 大岳",
@@ -9,6 +18,15 @@
       "lat": 40.6589,
       "lon": 140.8772,
       "elevation": 1584
+    },
+    {
+      "id": "zao",
+      "name": "蔵王温泉",
+      "area": "山形",
+      "type": "resort",
+      "lat": 38.1547,
+      "lon": 140.4312,
+      "elevation": 1658
     },
     {
       "id": "zao-kumano",
@@ -20,6 +38,15 @@
       "elevation": 1840
     },
     {
+      "id": "tengendai",
+      "name": "天元台高原",
+      "area": "山形",
+      "type": "resort",
+      "lat": 37.7543,
+      "lon": 140.1409,
+      "elevation": 1816
+    },
+    {
       "id": "nishiazuma",
       "name": "西吾妻山",
       "area": "山形",
@@ -29,6 +56,87 @@
       "elevation": 2033
     },
     {
+      "id": "grandeco",
+      "name": "グランデコ",
+      "area": "裏磐梯",
+      "type": "resort",
+      "lat": 37.7233,
+      "lon": 140.1253,
+      "elevation": 1581
+    },
+    {
+      "id": "nekoma",
+      "name": "ネコマ マウンテン",
+      "area": "裏磐梯",
+      "type": "resort",
+      "lat": 37.6237,
+      "lon": 140.0271,
+      "elevation": 1338
+    },
+    {
+      "id": "daikura",
+      "name": "会津だいくら",
+      "area": "南会津",
+      "type": "resort",
+      "lat": 37.1762,
+      "lon": 139.6223,
+      "elevation": 1226
+    },
+    {
+      "id": "nango",
+      "name": "会津高原南郷",
+      "area": "南会津",
+      "type": "resort",
+      "lat": 37.2562,
+      "lon": 139.5699,
+      "elevation": 995
+    },
+    {
+      "id": "takahata",
+      "name": "会津高原高畑",
+      "area": "南会津",
+      "type": "resort",
+      "lat": 37.0844,
+      "lon": 139.4623,
+      "elevation": 1248
+    },
+    {
+      "id": "kagura",
+      "name": "かぐら・みつまた・田代",
+      "area": "上越",
+      "type": "resort",
+      "lat": 36.857,
+      "lon": 138.7144,
+      "elevation": 1837
+    },
+    {
+      "id": "naeba",
+      "name": "苗場",
+      "area": "上越",
+      "type": "resort",
+      "lat": 36.7895,
+      "lon": 138.7583,
+      "elevation": 1785
+    },
+    {
+      "id": "kandatsu",
+      "name": "神立高原",
+      "area": "上越",
+      "type": "resort",
+      "lat": 36.8959,
+      "lon": 138.8066,
+      "elevation": 969
+    },
+    {
+      "id": "iwappara",
+      "name": "岩原",
+      "area": "上越",
+      "type": "resort",
+      "lat": 36.9542,
+      "lon": 138.8383,
+      "elevation": 985
+    },
+    {
       "id": "tairappyo",
       "name": "平標山",
       "area": "上越",
@@ -36,6 +144,69 @@
       "lat": 36.8178,
       "lon": 138.8219,
       "elevation": 1983
+    },
+    {
+      "id": "marunuma",
+      "name": "丸沼高原",
+      "area": "群馬",
+      "type": "resort",
+      "lat": 36.8068,
+      "lon": 139.3551,
+      "elevation": 1992
+    },
+    {
+      "id": "kawaba",
+      "name": "川場",
+      "area": "群馬",
+      "type": "resort",
+      "lat": 36.7895,
+      "lon": 139.1195,
+      "elevation": 1844
+    },
+    {
+      "id": "oguna",
+      "name": "オグナほたか",
+      "area": "群馬",
+      "type": "resort",
+      "lat": 36.7878,
+      "lon": 139.1518,
+      "elevation": 1803
+    },
+    {
+      "id": "iwakura",
+      "name": "尾瀬岩鞍",
+      "area": "群馬",
+      "type": "resort",
+      "lat": 36.8304,
+      "lon": 139.2033,
+      "elevation": 1694
+    },
+    {
+      "id": "houdaigi",
+      "name": "水上宝台樹",
+      "area": "群馬",
+      "type": "resort",
+      "lat": 36.8259,
+      "lon": 139.0952,
+      "elevation": 1384
+    },
+    {
+      "id": "norn",
+      "name": "ノルン水上",
+      "area": "群馬",
+      "type": "resort",
+      "lat": 36.7433,
+      "lon": 138.9258,
+      "elevation": 1214
+    },
+    {
+      "id": "maehotaka",
+      "name": "前武尊",
+      "area": "群馬",
+      "type": "bc",
+      "lat": 36.79,
+      "lon": 139.1463,
+      "elevation": 2040
     },
     {
       "id": "shibutsu",
