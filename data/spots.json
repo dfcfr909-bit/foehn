@@ -1,0 +1,59 @@
+{
+  "generatedAt": "2026-11-12T06:39:05.510Z",
+  "spots": [
+    {
+      "id": "hakkoda-odake",
+      "name": "八甲田 大岳",
+      "area": "青森",
+      "type": "bc",
+      "lat": 40.6589,
+      "lon": 140.8772,
+      "elevation": 1584
+    },
+    {
+      "id": "zao-kumano",
+      "name": "蔵王 熊野岳",
+      "area": "山形",
+      "type": "bc",
+      "lat": 38.1438,
+      "lon": 140.4399,
+      "elevation": 1840
+    },
+    {
+      "id": "nishiazuma",
+      "name": "西吾妻山",
+      "area": "山形",
+      "type": "bc",
+      "lat": 37.7381,
+      "lon": 140.1408,
+      "elevation": 2033
+    },
+    {
+      "id": "tairappyo",
+      "name": "平標山",
+      "area": "上越",
+      "type": "bc",
+      "lat": 36.8178,
+      "lon": 138.8219,
+      "elevation": 1983
+    },
+    {
+      "id": "shibutsu",
+      "name": "至仏山",
+      "area": "尾瀬",
+      "type": "bc",
+      "lat": 36.9034,
+      "lon": 139.1732,
+      "elevation": 2227
+    },
+    {
+      "id": "hiuchi",
+      "name": "燧ヶ岳",
+      "area": "尾瀬",
+      "type": "bc",
+      "lat": 36.9551,
+      "lon": 139.2853,
+      "elevation": 2352
+    }
+  ]
+}
