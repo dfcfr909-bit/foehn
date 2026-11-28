@@ -10,6 +10,13 @@
  *   node scripts/buildSpots.mjs            … 生成する
  *   node scripts/buildSpots.mjs --dry-run  … 通信せずシードの妥当性だけ見る
  *
+ * 名前で引く（2026-11-28・#8）：
+ *   resort に osmArea（名前の正規表現）があれば、その名前のスキー場の区域（landuse=winter_sports）を
+ *   bbox を広げた範囲で探し、区域の中の索道だけを拾う。隣のスキー場の索道を拾う取り違え
+ *   （初回・2回目の 神立＝岩原・オグナ＝岩鞍、蔵王温泉が宮城側の刈田リフト）を防ぐ。区域が見つからなければ bbox で拾い ⚠ を出す。
+ *   bc に osmPeak（名前の正規表現）があれば、coord から PEAK_RADIUS_M 以内の同じ名前の山頂（natural=peak）を引き、
+ *   想定標高に近いものの座標を採る（経塚山・前武尊の概算座標が山頂でなかった）。見つからなければ coord のまま ⚠ を出す。
+ *
  * 実行後は必ず出力を目視すること。特に:
  *   ・湯沢周辺（かぐら/神立/岩原/中里）が別々の座標になっているか
  *   ・「索道データなし」の地点（シードに coord を足して手動指定する）
@@ -41,6 +48,8 @@ const OVERPASS_TIMEOUT_MS = 150000;    // Overpass 1回あたり（問い合わ�
 const MAX_CANDIDATES = 200;
 const COORD_DECIMALS = 4;       // 約11m。これで重複を潰す
 const ALT_TOLERANCE_M = 100;    // bcの標高乖離警告のしきい値
+const AREA_PAD_DEG = 0.15;      // osmArea で区域を探すときに bbox を広げる幅（約15km。bbox が概算でずれていても拾う）
+const PEAK_RADIUS_M = 6000;     // osmPeak で山頂を探す半径
 
 /* ---------------- 純粋関数（テストから使う） ---------------- */
 
@@ -55,6 +64,70 @@ export function buildOverpassQuery(bbox) {
   way["aerialway"~"${AERIALWAY_RE}"](${s},${w},${n},${e});
 );
 out geom;`;
+}
+
+/** 名前で引いたスキー場の区域の中の索道（osmArea）。区域そのものも tags だけ返す（どの区域を拾ったかの目視用）。
+ *  ⚠ 正規表現は種（リポジトリの中のファイル）から来る。外からの入力ではない */
+export function buildAreaQuery(bbox, nameRe, pad = AREA_PAD_DEG) {
+  const [s, w, n, e] = bbox;
+  const b = `${(s - pad).toFixed(4)},${(w - pad).toFixed(4)},${(n + pad).toFixed(4)},${(e + pad).toFixed(4)}`;
+  const re = String(nameRe).replace(/"/g, '');
+  return `[out:json][timeout:90];
+(
+  way["landuse"="winter_sports"]["name"~"${re}"](${b});
+  relation["landuse"="winter_sports"]["name"~"${re}"](${b});
+)->.r;
+.r out tags;
+.r map_to_area->.a;
+(
+  node["aerialway"="station"](area.a);
+  way["aerialway"~"${AERIALWAY_RE}"](area.a);
+);
+out geom;`;
+}
+
+/** 名前で引く山頂（osmPeak）。coord から半径 radius m 以内 */
+export function buildPeakQuery(coord, nameRe, radius = PEAK_RADIUS_M) {
+  const [lat, lon] = coord;
+  const re = String(nameRe).replace(/"/g, '');
+  return `[out:json][timeout:60];
+node["natural"="peak"]["name"~"${re}"](around:${radius},${lat},${lon});
+out;`;
+}
+
+/** 区域の問い合わせの結果を、区域（名前）と索道（extractNamedCandidates に渡す形）に分ける */
+export function splitAreaResult(json) {
+  const els = (json && json.elements) || [];
+  const areas = [], aerial = [];
+  for (const el of els) {
+    if (el && el.tags && el.tags.landuse === 'winter_sports') areas.push(el.tags.name || '（名前なし）');
+    else aerial.push(el);
+  }
+  return { areas, aerial: { elements: aerial } };
+}
+
+/** 2点の距離（km・純関数） */
+export function distKm(a, b) {
+  const r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** 山頂の候補から1つ選ぶ。標高（ele タグ）があれば想定標高に近いもの、無ければ近いもの。
+ *  返すのは { lat, lon, name, ele, km } か null */
+export function pickPeak(json, coord, expectedAlt) {
+  const els = ((json && json.elements) || []).filter(el => el && el.type === 'node' &&
+    typeof el.lat === 'number' && typeof el.lon === 'number');
+  if (!els.length) return null;
+  const cand = els.map(el => {
+    const raw = el.tags && el.tags.ele != null ? String(el.tags.ele).replace(/[^0-9.\-]/g, '') : '';
+    const ele = /[0-9]/.test(raw) ? Number(raw) : NaN;   // ⚠ 空・数字なしは「標高なし」（Number('') は 0 になる）
+    return { lat: el.lat, lon: el.lon, name: (el.tags && el.tags.name) || '', ele: Number.isFinite(ele) ? ele : null,
+      km: distKm(coord, [el.lat, el.lon]) };
+  });
+  const score = c => (typeof expectedAlt === 'number' && c.ele != null ? Math.abs(c.ele - expectedAlt) : 1e6) + c.km;
+  cand.sort((a, b) => score(a) - score(b));
+  return cand[0];
 }
 
 export function roundCoord(v) {
@@ -155,6 +228,15 @@ export function validateSeed(seed) {
     if (!s.area) problems.push(`${at} area がない`);
     if (s.type !== 'resort' && s.type !== 'bc') problems.push(`${at} type は resort か bc`);
     if (s.type === 'bc' && !Array.isArray(s.coord)) problems.push(`${at} bc には coord が要る`);
+    if (s.osmArea != null && (s.type !== 'resort' || !Array.isArray(s.bbox))) problems.push(`${at} osmArea は bbox のある resort だけ`);
+    if (s.osmArea != null && s.type === 'resort' && Array.isArray(s.coord)) problems.push(`${at} osmArea と coord は併用しない（coord が優先され osmArea が黙って無視される）`);
+    if (s.osmPeak != null && s.type !== 'bc') problems.push(`${at} osmPeak は bc だけ`);
+    for (const k of ['osmArea', 'osmPeak']) {
+      if (s[k] == null) continue;
+      // ⚠ Overpass の問い合わせに文字列のまま入るので、文字列を壊す " と \ と改行は入れない
+      if (typeof s[k] !== 'string' || !s[k] || /["\\\n\r]/.test(s[k])) problems.push(`${at} ${k} は空でない文字列（" \\ 改行を含めない）`);
+      else { try { new RegExp(s[k]); } catch (e) { problems.push(`${at} ${k} が正規表現として読めない`); } }
+    }
     if (s.type === 'resort' && !Array.isArray(s.bbox) && !Array.isArray(s.coord)) {
       problems.push(`${at} resort には bbox（か手動指定の coord）が要る`);
     }
@@ -194,7 +276,10 @@ async function fetchJson(url, init, tries = 3) {
 // ⚠ 相手が混んでいるときは長めに待ち、「200 だが時間切れ」も失敗として再試行する。
 //   2026-11-12 の初回実行で 会津だいくら が HTTP 502 のまま3回・計3秒で諦めていた（buildPoi.mjs と同じ考え）
 async function fetchOverpass(bbox, tries = 4) {
-  const body = new URLSearchParams({ data: buildOverpassQuery(bbox) });
+  return fetchOverpassQuery(buildOverpassQuery(bbox), tries);
+}
+async function fetchOverpassQuery(query, tries = 4) {
+  const body = new URLSearchParams({ data: query });
   let last;
   for (let i = 0; i < tries; i++) {
     let status = 0;
@@ -205,6 +290,7 @@ async function fetchOverpass(bbox, tries = 4) {
       status = res.status;
       if (res.ok) return checkOverpass(await res.json());
       last = new Error(`HTTP ${res.status}`);
+      if (res.status === 400) break;   // 問い合わせの文法の誤り。何度送っても同じなので再試行しない
     } catch (e) {
       last = e;
     }
@@ -233,11 +319,38 @@ async function resolveResort(spot, log) {
     return elevation == null ? null : { lat: roundCoord(lat), lon: roundCoord(lon), elevation: Math.round(elevation) };
   }
   let overpass;
-  try {
-    overpass = await fetchOverpass(spot.bbox);
-  } catch (e) {
-    log.push(`  ⚠ Overpass失敗: ${e.message}`);
-    return null;
+  // 名前で引いたスキー場の区域の中だけを見る。見つからなければ bbox に戻る
+  /* ⚠ 区域が見つかったら bbox に戻さない（戻すと、直したかった「隣のスキー場の索道を拾う」がそのまま起きる）。
+       索道が0件・問い合わせの失敗（文法の誤りを含む）は未確定にして ⚠ を出す。
+       bbox に戻るのは「その名前の区域が本当に無かった」ときだけ（⚠ を出す） */
+  if (spot.osmArea) {
+    let res;
+    try {
+      res = splitAreaResult(await fetchOverpassQuery(buildAreaQuery(spot.bbox, spot.osmArea)));
+    } catch (e) {
+      log.push(`  ⚠ 区域の問い合わせに失敗（${e.message}）→ 未確定（bbox には戻さない）`);
+      return null;
+    } finally {
+      await sleep(OVERPASS_INTERVAL_MS);
+    }
+    const { areas, aerial } = res;
+    if (areas.length && aerial.elements.length) {
+      log.push(`  区域「${areas.join('」「')}」の中の索道を拾う（osmArea: ${spot.osmArea}）`);
+      overpass = aerial;
+    } else if (areas.length) {
+      log.push(`  ⚠ 区域「${areas.join('」「')}」はあるが中に索道が無い（osmArea: ${spot.osmArea}）→ 未確定（bbox には戻さない。coord で手動指定）`);
+      return null;
+    } else {
+      log.push(`  ⚠ 区域（osmArea: ${spot.osmArea}）が見つからない → bbox で拾う（下の索道名で取り違えを目視）`);
+    }
+  }
+  if (!overpass) {
+    try {
+      overpass = await fetchOverpass(spot.bbox);
+    } catch (e) {
+      log.push(`  ⚠ Overpass失敗: ${e.message}`);
+      return null;
+    }
   }
   const { points: named, total } = extractNamedCandidates(overpass);
   const points = named.map(c => [c.lat, c.lon]);
@@ -269,7 +382,22 @@ async function resolveResort(spot, log) {
 }
 
 async function resolveBc(spot, log) {
-  const [lat, lon] = spot.coord;
+  let [lat, lon] = spot.coord;
+  // 名前で山頂を引く（見つからなければ種の座標のまま）
+  if (spot.osmPeak) {
+    try {
+      const peak = pickPeak(await fetchOverpassQuery(buildPeakQuery(spot.coord, spot.osmPeak)), spot.coord, spot.expectedAlt);
+      if (peak) {
+        log.push(`  山頂「${peak.name}」${peak.ele != null ? ` ${peak.ele}m` : ''}（種の座標から ${peak.km.toFixed(2)}km）の座標を使う（osmPeak: ${spot.osmPeak}）`);
+        lat = peak.lat; lon = peak.lon;
+      } else {
+        log.push(`  ⚠ 山頂（osmPeak: ${spot.osmPeak}）が ${PEAK_RADIUS_M / 1000}km 以内に見つからない → 種の座標のまま`);
+      }
+    } catch (e) {
+      log.push(`  ⚠ 山頂の問い合わせに失敗（${e.message}）→ 種の座標のまま`);
+    }
+    await sleep(OVERPASS_INTERVAL_MS);
+  }
   const elevation = await fetchElevation(lat, lon);
   if (elevation == null) {
     log.push('  ⚠ 標高が取れなかった');
