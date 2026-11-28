@@ -40,7 +40,8 @@ const NOMINATIM = {
 
   const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
   page.on('pageerror', e => errors.push(e.message));
-  page.on('dialog', d => d.accept());
+  // ⚠ 閉じる瞬間に出た窓への返事は失敗しうる（閉じたページに返す）。受け止めないと検査ごと落ちる（CI・2026-11-28）
+  page.on('dialog', d => d.accept().catch(() => {}));
   await page.route('**/*', route => {
     const url = route.request().url();
     if (url === 'https://sotoki.test/') return route.fulfill({ contentType: 'text/html', body: HTML });
