@@ -37,7 +37,7 @@
     { "id": "naeba",         "name": "苗場",                   "area": "上越",   "type": "resort", "bbox": [36.75, 138.74, 36.83, 138.84] },
     { "id": "kandatsu",      "name": "神立高原",               "area": "上越",   "type": "resort", "bbox": [36.89, 138.80, 36.95, 138.87], "osmArea": "神立" },
     { "id": "iwappara",      "name": "岩原",                   "area": "上越",   "type": "resort", "bbox": [36.92, 138.79, 36.98, 138.86], "osmArea": "岩原" },
-    { "id": "nakazato",      "name": "湯沢中里",               "area": "上越",   "type": "resort", "bbox": [36.85, 138.80, 36.91, 138.87], "osmArea": "中里" },
+    { "id": "nakazato",      "name": "湯沢中里",               "area": "上越",   "type": "resort", "bbox": [36.85, 138.80, 36.91, 138.87], "osmArea": "湯沢中里" },
     { "id": "tairappyo",     "name": "平標山",                 "area": "上越",   "type": "bc",     "coord": [36.8178, 138.8219], "expectedAlt": 1984 },
     { "id": "marunuma",      "name": "丸沼高原",               "area": "群馬",   "type": "resort", "bbox": [36.79, 139.30, 36.88, 139.41] },
     { "id": "kawaba",        "name": "川場",                   "area": "群馬",   "type": "resort", "bbox": [36.71, 139.11, 36.79, 139.21], "osmArea": "川場" },
