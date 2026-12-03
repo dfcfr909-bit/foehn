@@ -178,12 +178,23 @@ const AMEDAS_TABLE = {
   '55136': { kjName: '立山',   lat: [36, 34.0], lon: [137, 39.0], alt: 420 },
   '55396': { kjName: '大山',   lat: [36, 33.0], lon: [137, 24.0], alt: 60 },
   '55999': { kjName: '雨量のみ', lat: [36, 35.0], lon: [137, 38.0], alt: 300 },
+  '55137': { kjName: '正時のみ', lat: [36, 36.0], lon: [137, 40.0], alt: 900 },   // 正時の map にしか無い地点
 };
 const AMEDAS_MAP = {
   '55102': { temp: [2.4, 0], wind: [3.1, 0], windDirection: [8, 0], humidity: [70, 0] },
   '55136': { temp: [-4.8, 0], wind: [6.2, 0], windDirection: [16, 0], snow: [180, 0] },
   '55396': { temp: [1.1, 0], wind: [2.0, 0] },
   '55999': { precipitation1h: [3.5, 0] },      // 雨量計のみ＝気温も風も無い地点
+};
+// 10 分ごとの map：積雪（snow）は載らない（正時の map にだけある・2026-12-03 00:40 の実物で確かめた）
+const AMEDAS_MAP_10MIN = Object.fromEntries(Object.entries(AMEDAS_MAP).map(([id, o]) => {
+  const { snow, ...rest } = o; return [id, rest];
+}));
+// 正時の map：同じ地点の気温を古い値にしておく（10 分ごとの値が勝つことを見る）。正時にしか無い地点も足す
+const AMEDAS_MAP_HOURLY = {
+  ...AMEDAS_MAP,
+  '55136': { ...AMEDAS_MAP['55136'], temp: [-9.9, 0] },
+  '55137': { snow: [95, 0] },     // 正時の map にしか無い地点（積雪だけ）
 };
 
 // 風の格子レスポンス（座標ごとに1つ。1点だけ強風にして警告表示も見る）
@@ -306,7 +317,9 @@ const MAP_HINT_WAIT = 5200;   // sotoki_v4.html の MAP_HINT_MS(4500) より少�
       }
       if (url.includes('/amedas/data/latest_time.txt')) return route.fulfill({ contentType: 'text/plain', body: '2026-01-31T12:10:00+09:00' });
       if (url.includes('/amedas/const/amedastable.json')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify(AMEDAS_TABLE) });
-      if (url.includes('/amedas/data/map/')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify(AMEDAS_MAP) });
+      // ⚠ 実物と同じく、10 分ごとの map（12:10）には積雪が無く、正時の map（12:00）にだけある
+      if (url.includes('/amedas/data/map/20260131121000')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify(AMEDAS_MAP_10MIN) });
+      if (url.includes('/amedas/data/map/')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify(AMEDAS_MAP_HOURLY) });
       if (url.includes('cyberjapandata.gsi.go.jp') || url.includes('tile.openstreetmap.org') ||
           url.includes('server.arcgisonline.com')) {
         tileHits.push(url);
@@ -1000,6 +1013,8 @@ const MAP_HINT_WAIT = 5200;   // sotoki_v4.html の MAP_HINT_MS(4500) より少�
   });
   ok(amedas.count >= 2, 'アメダスの実測ピンが出る', amedas);
   ok(amedas.texts.some(t => /-4\.8/.test(t)), '気温の実測値を出す', amedas.texts);
+  ok(!amedas.texts.some(t => /-9\.9/.test(t)), '★気温は 10 分ごとの値（正時の map の古い値で上書きしない）', amedas.texts);
+  ok(!amedas.texts.some(t => /正時のみ/.test(t)), '気温を持たない地点（正時の map にしか無い地点）は気温表示では出さない', amedas.texts);
   ok(!amedas.texts.some(t => /雨量のみ/.test(t)),
     '気温を持たない地点（雨量計のみ）は気温表示では出さない', amedas.texts);
 
@@ -1022,8 +1037,8 @@ const MAP_HINT_WAIT = 5200;   // sotoki_v4.html の MAP_HINT_MS(4500) より少�
   ok(byElement.precip.texts.some(t => /3\.5mm/.test(t)) &&
      byElement.precip.texts.some(t => /雨量のみ/.test(t)),
     '降水では雨量計のみの地点も出る', byElement.precip.texts);
-  ok(byElement.snow.texts.length === 1 && /180cm/.test(byElement.snow.texts[0]),
-    '積雪は観測している地点だけ', byElement.snow.texts);
+  ok(byElement.snow.texts.length === 2 && byElement.snow.texts.some(t => /180cm/.test(t)) && byElement.snow.texts.some(t => /95cm.*正時のみ/.test(t)),
+    '★積雪は観測している地点だけ（10 分ごとの map に無い積雪を、正時の map で補う・正時にしか無い地点も出す）', byElement.snow.texts);
   ok(byElement.humidity.texts.some(t => /70%/.test(t)), '湿度に切り替えられる', byElement.humidity.texts);
   ok(byElement.temp.saved === 'temp', '選んだ要素が保存される', byElement.temp.saved);
 

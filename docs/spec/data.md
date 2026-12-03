@@ -299,7 +299,7 @@ ADR-0011（`elevation` の意味が変わり判定が黙って甘くなった件
 
 `loadAmedas()` が気象庁の bosai から実測を取る。ブラウザから直に叩く。
 
-- 最新時刻は `latest_time.txt`
+- 最新時刻は `latest_time.txt`。気温・風・降水はその 10 分ごとの map から読み、10 分ごとの map に無い項目（積雪など）は正時の map（`snowRanking.hourlyStamp`）で補う（v4.190.0）。補った積雪は最大 50 分前の値
 - 出す要素は `AMEDAS_ELEMENTS` から選ぶ → `map.md`
 - 新雪ランキングも同じアメダスを使う（`snowRanking.js`）→ `docs/snow_ranking.md`
 

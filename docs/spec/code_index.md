@@ -4,7 +4,7 @@
 > 関数・定数を足す・消す・改名したら作り直す（`tests/smoke_codeindex.mjs` が顔ぶれのずれで落とす。行番号のずれでは落とさない）。
 > 説明・地雷・「なぜ」は手書きの [`code_map.md`](code_map.md) と `docs/adr/`。ここは「どこに何があり、誰が使うか」だけ。
 
-- `sotoki_v4.html`：17,593行／本体の `<script>` は 2988〜17590 行
+- `sotoki_v4.html`：17,606行／本体の `<script>` は 2988〜17603 行
 - トップレベルの宣言 1103（関数 784・定数と状態 319）／ブロック 40
 - `code_map.md` に説明があるもの：632／1103（📝 印）
 - **参照元**＝その名前を使っているトップレベルの関数（推定。文字列の中の `onclick="名前()"` も数える。コメントは除く）。
@@ -30,26 +30,26 @@
 - 行 7524：MAP — 本体（140）
 - 行 8975：レーダー実況とモデル予報の突き合わせ（v4.98.0）（23）
 - 行 9245：点で描く気象レイヤー（アメダス実測・風の矢印）（11）
-- 行 9353：高度別の風の場（Wind Field Engine）— ADR-0012（41）
-- 行 9946：降雪の目安（段階2・#131）→ docs/requirements_snow_thunder_hint.md（10）
-- 行 10064：雷雨の目安（段階3・#138）→ docs/requirements_snow_thunder_hint.md（14）
-- 行 10217：風の流れ（Particle Engine）（13）
-- 行 10398：風の流れ（実験・WebGL）— PoC（v4.120.0・ADR-0013）（40）
-- 行 10921：段階3a：風下の遮蔽（v4.133.0〜・実験・**既定は切**。計測表示の「補正」で入れる）（13）
-- 行 11126：段階2：地形の構造の抽出（尾根・沢・鞍部）— 検証用（v4.122.0〜v4.124.0）（188）
-- 行 13879：標高タイル（国土地理院 dem_png）から選択地点の標高を読む（67）
-- 行 14599：現在地の追跡と、地図の向き（ノースアップ／ヘディングアップ）（67）
-- 行 15611：検索の履歴（選んだ地点）（8）
-- 行 15739：手元の山の検索（#171・第1段階）（33）
-- 行 16149：座標の表記（DD・DMS・DDM・度分秒）— v4.109.0（11）
-- 行 16287：座標の入力を読む（v4.158.0・findings-09 の B・第1段）（21）
-- 行 16501：FAVORITES（18）
-- 行 16812：RANKING（全国山域ランキング）（21）
-- 行 17149：新雪ランキング（直近24hの新雪＋今夜〜明朝12hの予想降雪）（9）
-- 行 17303：LOCALSTORAGE – 最終地点（2）
-- 行 17314：LOADING OVERLAY（2）
-- 行 17368：天気図（気象庁の速報天気図・予想天気図）（13）
-- 行 17510：AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）（4）
+- 行 9366：高度別の風の場（Wind Field Engine）— ADR-0012（41）
+- 行 9959：降雪の目安（段階2・#131）→ docs/requirements_snow_thunder_hint.md（10）
+- 行 10077：雷雨の目安（段階3・#138）→ docs/requirements_snow_thunder_hint.md（14）
+- 行 10230：風の流れ（Particle Engine）（13）
+- 行 10411：風の流れ（実験・WebGL）— PoC（v4.120.0・ADR-0013）（40）
+- 行 10934：段階3a：風下の遮蔽（v4.133.0〜・実験・**既定は切**。計測表示の「補正」で入れる）（13）
+- 行 11139：段階2：地形の構造の抽出（尾根・沢・鞍部）— 検証用（v4.122.0〜v4.124.0）（188）
+- 行 13892：標高タイル（国土地理院 dem_png）から選択地点の標高を読む（67）
+- 行 14612：現在地の追跡と、地図の向き（ノースアップ／ヘディングアップ）（67）
+- 行 15624：検索の履歴（選んだ地点）（8）
+- 行 15752：手元の山の検索（#171・第1段階）（33）
+- 行 16162：座標の表記（DD・DMS・DDM・度分秒）— v4.109.0（11）
+- 行 16300：座標の入力を読む（v4.158.0・findings-09 の B・第1段）（21）
+- 行 16514：FAVORITES（18）
+- 行 16825：RANKING（全国山域ランキング）（21）
+- 行 17162：新雪ランキング（直近24hの新雪＋今夜〜明朝12hの予想降雪）（9）
+- 行 17316：LOCALSTORAGE – 最終地点（2）
+- 行 17327：LOADING OVERLAY（2）
+- 行 17381：天気図（気象庁の速報天気図・予想天気図）（13）
+- 行 17523：AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）（4）
 
 ## 起動の内訳の計測（v4.185.0・#227）
 
@@ -676,740 +676,740 @@
 | `WIND_MIN_ZOOM` | 定数 | 9272 | 2：`ensureWindField`、`makeHintEngine` |
 | `clearWeatherMarkers` 📝 | 関数 | 9274 | 1：`refreshWeatherPoints` |
 | `loadAmedas` 📝 | 関数 | 9280 | 1：`drawAmedas` |
-| `drawAmedas` 📝 | 関数 | 9308 | 1：`refreshWeatherPoints` |
+| `drawAmedas` 📝 | 関数 | 9321 | 1：`refreshWeatherPoints` |
 
 ## 高度別の風の場（Wind Field Engine）— ADR-0012
 
-行 9353〜
+行 9366〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `WIND_FIELD_LEVELS` 📝 | 定数 | 9368 | 5：`WIND_FIELD_MODES`、`fetchWindRaw`、`windColumnAt`、`windModeNote`、`windTraceText` |
-| `wfVars` | 関数 | 9376 | 2：`fetchWindRaw`、`windColumnAt` |
-| `WIND_FIELD_MODES` 📝 | 定数 | 9380 | 4：`loadMapPrefs`、`sanitizeLayerSet`、`windModeChips`、`windModeDef` |
-| `WIND_MODE_DEFAULT` | 定数 | 9382 | 2：`ensureWindField`、`loadMapPrefs` |
-| `windModeDef` | 関数 | 9383 | 2：`setWindMode`、`windModeNote` |
-| `WIND_GRID` | 定数 | 9385 | 3：`buildWindField`、`favWindPoints`、`windFieldLattice` |
-| `WIND_BANDS` | 定数 | 9386 | 1：`windBand` |
-| `windBand` | 関数 | 9387 | 1：`windFieldLattice` |
-| `WIND_SPANS` | 定数 | 9389 | 1：`fetchWindRaw` |
-| `windUV` | 関数 | 9391 | 1：`windColumnAt` |
-| `windSpdDir` | 関数 | 9392 | 5：`drawWindArrows`、`terrainColText`、`terrainProbeCenter`、`terrainVerifyRow`、`windTraceText` |
-| `windLerp` | 関数 | 9393 | 1：（トップレベル） |
-| `windDirName` | 関数 | 9395 | 2：`terrainColText`、`windTraceText` |
-| `loadTerrainRef` 📝 | 関数 | 9401 | 3：`ensureWindField`、`makeHintEngine`、`prefetchFavs` |
-| `zRefAt` 📝 | 関数 | 9411 | 3：`resolveWindAt`、`snowHintAt`、`windGLTerrainHeight` |
-| `zMaxAt` | 関数 | 9416 | 1：`resolveWindAt` |
-| `windFieldLattice` 📝 | 関数 | 9491 | 2：`buildWindField`、`makeHintEngine` |
-| `WIND_OFFLINE_RETRY_MS` 📝 | 定数 | 9510 | 2：`ensureWindField`、`windUseSaved` |
-| `windRecord` 📝 | 関数 | 9511 | 1：`buildWindField` |
-| `fetchWindColumns` 📝 | 関数 | 9518 | 1：`ensureWindField` |
-| `fetchWindRaw` 📝 | 関数 | 9525 | 2：`fetchWindColumns`、`prefetchFavs` |
-| `windRecHydrate` 📝 | 関数 | 9560 | 2：`fetchWindColumns`、`windUseSaved` |
-| `windColumnAt` | 関数 | 9565 | 1：`resolveWindAt` |
-| `resolveWindAt` 📝 | 関数 | 9573 | 1：`buildWindField` |
-| `buildWindField` 📝 | 関数 | 9592 | 1：`ensureWindField` |
-| `sampleWindField` 📝 | 関数 | 9612 | 2：`buildFlowGrid`、`buildGLGrid` |
-| `windTraceText` 📝 | 関数 | 9629 | 1：`drawWindArrows` |
-| `windModeNote` | 関数 | 9681 | 1：`ensureWindField` |
-| `WIND_LAYER_IDS` | 定数 | 9695 | 1：`windLayersOn` |
-| `windLayersOn` | 関数 | 9696 | 4：`windAnyOn`、`windClear`、`windError`、`windNote` |
-| `windAnyOn` | 関数 | 9697 | 4：`ensureWindField`、`pointHintAnyOn`、`refreshWeatherPoints`、（トップレベル） |
-| `pointHintAnyOn` | 関数 | 9699 | 2：`loadTerrainRef`、`updateMapTime` |
-| `windNote` | 関数 | 9700 | 1：`ensureWindField` |
-| `windError` | 関数 | 9701 | 1：`ensureWindField` |
-| `windClear` | 関数 | 9702 | 1：`ensureWindField` |
-| `ensureWindField` 📝 | 関数 | 9706 | 1：`refreshWeatherPoints` |
-| `windUseSaved` 📝 | 関数 | 9776 | 1：`ensureWindField` |
-| `windSavedNote` 📝 | 関数 | 9795 | 1：`ensureWindField` |
-| `drawWindArrows` 📝 | 関数 | 9810 | 1：`refreshWeatherPoints` |
-| `makeHintEngine` 📝 | 関数 | 9838 | 1：（トップレベル） |
-| `hintModelText` 📝 | 関数 | 9942 | 2：`snowHintText`、`thunderHintText` |
+| `WIND_FIELD_LEVELS` 📝 | 定数 | 9381 | 5：`WIND_FIELD_MODES`、`fetchWindRaw`、`windColumnAt`、`windModeNote`、`windTraceText` |
+| `wfVars` | 関数 | 9389 | 2：`fetchWindRaw`、`windColumnAt` |
+| `WIND_FIELD_MODES` 📝 | 定数 | 9393 | 4：`loadMapPrefs`、`sanitizeLayerSet`、`windModeChips`、`windModeDef` |
+| `WIND_MODE_DEFAULT` | 定数 | 9395 | 2：`ensureWindField`、`loadMapPrefs` |
+| `windModeDef` | 関数 | 9396 | 2：`setWindMode`、`windModeNote` |
+| `WIND_GRID` | 定数 | 9398 | 3：`buildWindField`、`favWindPoints`、`windFieldLattice` |
+| `WIND_BANDS` | 定数 | 9399 | 1：`windBand` |
+| `windBand` | 関数 | 9400 | 1：`windFieldLattice` |
+| `WIND_SPANS` | 定数 | 9402 | 1：`fetchWindRaw` |
+| `windUV` | 関数 | 9404 | 1：`windColumnAt` |
+| `windSpdDir` | 関数 | 9405 | 5：`drawWindArrows`、`terrainColText`、`terrainProbeCenter`、`terrainVerifyRow`、`windTraceText` |
+| `windLerp` | 関数 | 9406 | 1：（トップレベル） |
+| `windDirName` | 関数 | 9408 | 2：`terrainColText`、`windTraceText` |
+| `loadTerrainRef` 📝 | 関数 | 9414 | 3：`ensureWindField`、`makeHintEngine`、`prefetchFavs` |
+| `zRefAt` 📝 | 関数 | 9424 | 3：`resolveWindAt`、`snowHintAt`、`windGLTerrainHeight` |
+| `zMaxAt` | 関数 | 9429 | 1：`resolveWindAt` |
+| `windFieldLattice` 📝 | 関数 | 9504 | 2：`buildWindField`、`makeHintEngine` |
+| `WIND_OFFLINE_RETRY_MS` 📝 | 定数 | 9523 | 2：`ensureWindField`、`windUseSaved` |
+| `windRecord` 📝 | 関数 | 9524 | 1：`buildWindField` |
+| `fetchWindColumns` 📝 | 関数 | 9531 | 1：`ensureWindField` |
+| `fetchWindRaw` 📝 | 関数 | 9538 | 2：`fetchWindColumns`、`prefetchFavs` |
+| `windRecHydrate` 📝 | 関数 | 9573 | 2：`fetchWindColumns`、`windUseSaved` |
+| `windColumnAt` | 関数 | 9578 | 1：`resolveWindAt` |
+| `resolveWindAt` 📝 | 関数 | 9586 | 1：`buildWindField` |
+| `buildWindField` 📝 | 関数 | 9605 | 1：`ensureWindField` |
+| `sampleWindField` 📝 | 関数 | 9625 | 2：`buildFlowGrid`、`buildGLGrid` |
+| `windTraceText` 📝 | 関数 | 9642 | 1：`drawWindArrows` |
+| `windModeNote` | 関数 | 9694 | 1：`ensureWindField` |
+| `WIND_LAYER_IDS` | 定数 | 9708 | 1：`windLayersOn` |
+| `windLayersOn` | 関数 | 9709 | 4：`windAnyOn`、`windClear`、`windError`、`windNote` |
+| `windAnyOn` | 関数 | 9710 | 4：`ensureWindField`、`pointHintAnyOn`、`refreshWeatherPoints`、（トップレベル） |
+| `pointHintAnyOn` | 関数 | 9712 | 2：`loadTerrainRef`、`updateMapTime` |
+| `windNote` | 関数 | 9713 | 1：`ensureWindField` |
+| `windError` | 関数 | 9714 | 1：`ensureWindField` |
+| `windClear` | 関数 | 9715 | 1：`ensureWindField` |
+| `ensureWindField` 📝 | 関数 | 9719 | 1：`refreshWeatherPoints` |
+| `windUseSaved` 📝 | 関数 | 9789 | 1：`ensureWindField` |
+| `windSavedNote` 📝 | 関数 | 9808 | 1：`ensureWindField` |
+| `drawWindArrows` 📝 | 関数 | 9823 | 1：`refreshWeatherPoints` |
+| `makeHintEngine` 📝 | 関数 | 9851 | 1：（トップレベル） |
+| `hintModelText` 📝 | 関数 | 9955 | 2：`snowHintText`、`thunderHintText` |
 
 ## 降雪の目安（段階2・#131）→ docs/requirements_snow_thunder_hint.md
 
-行 9946〜
+行 9959〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `SNOW_HINT` 📝 | 定数 | 9961 | 6：`snowHintAt`、`snowHintLegend`、`snowHintText`、`snowTempAt`、`snowTypeOf`、（トップレベル） |
-| `SNOW_TYPES` | 定数 | 9974 | 3：`drawSnowHint`、`snowHintLegend`、`snowHintText` |
-| `snowTypeOf` 📝 | 関数 | 9978 | 1：`snowHintAt` |
-| `snowTempAt` 📝 | 関数 | 9982 | 1：`snowHintAt` |
-| `snowHintAt` 📝 | 関数 | 9991 | 1：（トップレベル） |
-| `snowHintStateNote` | 関数 | 10005 | 1：（トップレベル） |
-| `ensureSnowHint` 📝 | 関数 | 10020 | 1：`refreshWeatherPoints` |
-| `snowHintText` | 関数 | 10022 | 1：`drawSnowHint` |
-| `drawSnowHint` 📝 | 関数 | 10038 | 1：`refreshWeatherPoints` |
-| `snowHintLegend` 📝 | 関数 | 10054 | 1：`renderLayerPanel` |
+| `SNOW_HINT` 📝 | 定数 | 9974 | 6：`snowHintAt`、`snowHintLegend`、`snowHintText`、`snowTempAt`、`snowTypeOf`、（トップレベル） |
+| `SNOW_TYPES` | 定数 | 9987 | 3：`drawSnowHint`、`snowHintLegend`、`snowHintText` |
+| `snowTypeOf` 📝 | 関数 | 9991 | 1：`snowHintAt` |
+| `snowTempAt` 📝 | 関数 | 9995 | 1：`snowHintAt` |
+| `snowHintAt` 📝 | 関数 | 10004 | 1：（トップレベル） |
+| `snowHintStateNote` | 関数 | 10018 | 1：（トップレベル） |
+| `ensureSnowHint` 📝 | 関数 | 10033 | 1：`refreshWeatherPoints` |
+| `snowHintText` | 関数 | 10035 | 1：`drawSnowHint` |
+| `drawSnowHint` 📝 | 関数 | 10051 | 1：`refreshWeatherPoints` |
+| `snowHintLegend` 📝 | 関数 | 10067 | 1：`renderLayerPanel` |
 
 ## 雷雨の目安（段階3・#138）→ docs/requirements_snow_thunder_hint.md
 
-行 10064〜
+行 10077〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `THUNDER_HINT` | 定数 | 10078 | 5：`thunderHintAt`、`thunderHintLegend`、`thunderHintStateNote`、`thunderLevelOf`、（トップレベル） |
-| `THUNDER_LEVELS` | 定数 | 10092 | 2：`thunderHintLegend`、`thunderHintText` |
-| `thunderLevelOf` 📝 | 関数 | 10101 | 1：`thunderHintAt` |
-| `THERMO` | 定数 | 10108 | 2：`moistAscentC`、`showalterIndex` |
-| `satVapPressure` | 関数 | 10109 | 1：`moistAscentC` |
-| `lclTempK` 📝 | 関数 | 10110 | 1：`showalterIndex` |
-| `moistAscentC` 📝 | 関数 | 10112 | 1：`showalterIndex` |
-| `showalterIndex` 📝 | 関数 | 10127 | 1：`thunderHintAt` |
-| `thunderHintAt` 📝 | 関数 | 10142 | 1：（トップレベル） |
-| `thunderHintStateNote` | 関数 | 10157 | 1：（トップレベル） |
-| `ensureThunderHint` 📝 | 関数 | 10172 | 1：`refreshWeatherPoints` |
-| `thunderHintText` | 関数 | 10174 | 1：`drawThunderHint` |
-| `drawThunderHint` 📝 | 関数 | 10190 | 1：`refreshWeatherPoints` |
-| `thunderHintLegend` 📝 | 関数 | 10205 | 1：`renderLayerPanel` |
+| `THUNDER_HINT` | 定数 | 10091 | 5：`thunderHintAt`、`thunderHintLegend`、`thunderHintStateNote`、`thunderLevelOf`、（トップレベル） |
+| `THUNDER_LEVELS` | 定数 | 10105 | 2：`thunderHintLegend`、`thunderHintText` |
+| `thunderLevelOf` 📝 | 関数 | 10114 | 1：`thunderHintAt` |
+| `THERMO` | 定数 | 10121 | 2：`moistAscentC`、`showalterIndex` |
+| `satVapPressure` | 関数 | 10122 | 1：`moistAscentC` |
+| `lclTempK` 📝 | 関数 | 10123 | 1：`showalterIndex` |
+| `moistAscentC` 📝 | 関数 | 10125 | 1：`showalterIndex` |
+| `showalterIndex` 📝 | 関数 | 10140 | 1：`thunderHintAt` |
+| `thunderHintAt` 📝 | 関数 | 10155 | 1：（トップレベル） |
+| `thunderHintStateNote` | 関数 | 10170 | 1：（トップレベル） |
+| `ensureThunderHint` 📝 | 関数 | 10185 | 1：`refreshWeatherPoints` |
+| `thunderHintText` | 関数 | 10187 | 1：`drawThunderHint` |
+| `drawThunderHint` 📝 | 関数 | 10203 | 1：`refreshWeatherPoints` |
+| `thunderHintLegend` 📝 | 関数 | 10218 | 1：`renderLayerPanel` |
 
 ## 風の流れ（Particle Engine）
 
-行 10217〜
+行 10230〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `WIND_FLOW` 📝 | 定数 | 10230 | 10：`WIND_GL`、`buildFlowGrid`、`placeWindFlowCanvas`、`spawnParticle`、`updateWindFlow`、`windBgRGB` ほか4 |
-| `windFlow` 📝 | 状態 | 10249 | 19：`MAP_BLEND_KINDS_EXCLUDED`、`MAP_WEATHER`、`WIND_LAYER_IDS`、`applyOverlays`、`buildFlowGrid`、`loadMapPrefs` ほか13 |
-| `windFlowCanvas` | 関数 | 10251 | 1：`placeWindFlowCanvas` |
-| `placeWindFlowCanvas` | 関数 | 10262 | 1：`updateWindFlow` |
-| `windFlowPx` | 関数 | 10275 | 0 |
-| `buildFlowGrid` 📝 | 関数 | 10277 | 1：`updateWindFlow` |
-| `flowAt` 📝 | 関数 | 10292 | 2：`spawnParticle`、`windFlowFrame` |
-| `spawnParticle` | 関数 | 10304 | 2：`updateWindFlow`、`windFlowFrame` |
-| `stopWindFlow` 📝 | 関数 | 10317 | 5：`closeMap`、`pauseWindFlow`、`refreshWeatherPoints`、`updateWindFlow`、（トップレベル） |
-| `pauseWindFlow` 📝 | 関数 | 10323 | 1：`openMap` |
-| `updateWindFlow` 📝 | 関数 | 10325 | 2：`refreshWeatherPoints`、（トップレベル） |
-| `windFlowColorIndex` | 関数 | 10337 | 1：`windFlowFrame` |
-| `windFlowFrame` 📝 | 関数 | 10341 | 1：`updateWindFlow` |
+| `WIND_FLOW` 📝 | 定数 | 10243 | 10：`WIND_GL`、`buildFlowGrid`、`placeWindFlowCanvas`、`spawnParticle`、`updateWindFlow`、`windBgRGB` ほか4 |
+| `windFlow` 📝 | 状態 | 10262 | 19：`MAP_BLEND_KINDS_EXCLUDED`、`MAP_WEATHER`、`WIND_LAYER_IDS`、`applyOverlays`、`buildFlowGrid`、`loadMapPrefs` ほか13 |
+| `windFlowCanvas` | 関数 | 10264 | 1：`placeWindFlowCanvas` |
+| `placeWindFlowCanvas` | 関数 | 10275 | 1：`updateWindFlow` |
+| `windFlowPx` | 関数 | 10288 | 0 |
+| `buildFlowGrid` 📝 | 関数 | 10290 | 1：`updateWindFlow` |
+| `flowAt` 📝 | 関数 | 10305 | 2：`spawnParticle`、`windFlowFrame` |
+| `spawnParticle` | 関数 | 10317 | 2：`updateWindFlow`、`windFlowFrame` |
+| `stopWindFlow` 📝 | 関数 | 10330 | 5：`closeMap`、`pauseWindFlow`、`refreshWeatherPoints`、`updateWindFlow`、（トップレベル） |
+| `pauseWindFlow` 📝 | 関数 | 10336 | 1：`openMap` |
+| `updateWindFlow` 📝 | 関数 | 10338 | 2：`refreshWeatherPoints`、（トップレベル） |
+| `windFlowColorIndex` | 関数 | 10350 | 1：`windFlowFrame` |
+| `windFlowFrame` 📝 | 関数 | 10354 | 1：`updateWindFlow` |
 
 ## 風の流れ（実験・WebGL）— PoC（v4.120.0・ADR-0013）
 
-行 10398〜
+行 10411〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `WIND_GL` 📝 | 定数 | 10420 | 9：`buildGLGrid`、`glWindAt`、`placeGLCanvas`、`windGLFrame`、`windGLParticleCount`、`windGLRender` ほか3 |
-| `windGL` 📝 | 状態 | 10439 | 47：`glView`、`glWindAt`、`placeGLCanvas`、`setOverlayOpacity`、`stopWindFlowGL`、`terrainDraw` ほか41 |
-| `windPref` 📝 | 状態 | 10457 | 15：`windBgAbsolute`、`windBgAlpha`、`windBgToggleSpeedMinMode`、`windGLInit`、`windGLParticleCount`、`windGLSetBgAlpha` ほか9 |
-| `windGLParticleCount` 📝 | 関数 | 10461 | 4：`updateWindFlowGL`、`windFlowSettings`、`windFlowSettingsSync`、`windGLScaleCount` |
-| `WIND_GL_SEG_VS` | 定数 | 10472 | 1：`windGLInit` |
-| `WIND_GL_SEG_FS` | 定数 | 10497 | 1：`windGLInit` |
-| `WIND_GL_QUAD_VS` | 定数 | 10510 | 1：`windGLInit` |
-| `WIND_GL_QUAD_FS` | 定数 | 10516 | 1：`windGLInit` |
-| `WIND_BG` 📝 | 定数 | 10537 | 5：`windBgAlpha`、`windBgFade`、`windBgMinSpeed`、`windBgRGB`、`windSpeedPos` |
-| `WIND_SLIDER` 📝 | 定数 | 10552 | 9：`windBgAlpha`、`windFlowSettings`、`windGLParticleCount`、`windGLSetBgAlpha`、`windGLSetCount`、`windGLSetPAlpha` ほか3 |
-| `WIND_COUNT_STEPS` | 定数 | 10555 | 2：`windCountIndex`、`windFlowSettings` |
-| `windCountIndex` | 関数 | 10556 | 2：`windFlowSettings`、`windFlowSettingsSync` |
-| `windBgAlpha` 📝 | 関数 | 10557 | 4：`windFlowSettings`、`windFlowSettingsSync`、`windGLBgTexture`、`windGLHudText` |
-| `windBgAbsolute` | 関数 | 10562 | 5：`windBgMinSpeed`、`windBgSpeedLabel`、`windBgToggleSpeedMinMode`、`windFlowSettings`、`windFlowSettingsSync` |
-| `windBgMinSpeed` | 関数 | 10563 | 2：`windBgSpeedLabel`、`windGLBgTexture` |
-| `windBgSpeedLabel` | 関数 | 10564 | 2：`windFlowSettings`、`windFlowSettingsSync` |
-| `windBgToggleSpeedMinMode` | 関数 | 10565 | 1：`windFlowSettings` |
-| `windPWidth` | 関数 | 10571 | 3：`windFlowSettings`、`windFlowSettingsSync`、`windGLRender` |
-| `windPAlpha` | 関数 | 10576 | 3：`windFlowSettings`、`windFlowSettingsSync`、`windGLRender` |
-| `windGLSetWidth` | 関数 | 10580 | 1：`windFlowSettings` |
-| `windGLSetPAlpha` | 関数 | 10585 | 1：`windFlowSettings` |
-| `windGLSetCount` 📝 | 関数 | 10590 | 2：`windFlowSettings`、`windGLScaleCount` |
-| `windGLSetBgAlpha` 📝 | 関数 | 10596 | 1：`windFlowSettings` |
-| `windSpeedPos` | 関数 | 10603 | 1：`windGLStep` |
-| `windBgRGB` 📝 | 関数 | 10610 | 2：`wdPaint`、`windGLBgTexture` |
-| `windBgFade` | 関数 | 10619 | 1：`windGLBgTexture` |
-| `windGLBgTexture` 📝 | 関数 | 10625 | 4：`updateWindFlowGL`、`windBgToggleSpeedMinMode`、`windGLSetBgAlpha`、`windGLToggleColor` |
-| `WIND_GL_BG_VS` 📝 | 定数 | 10649 | 1：`windGLInit` |
-| `WIND_GL_BG_FS` | 定数 | 10659 | 1：`windGLInit` |
-| `windGLProgram` | 関数 | 10664 | 1：`windGLInit` |
-| `windGLInit` 📝 | 関数 | 10680 | 1：`updateWindFlowGL` |
-| `windGLFail` 📝 | 関数 | 10733 | 1：`windGLInit` |
-| `windGLFallback` | 関数 | 10740 | 1：`windFlowWanted` |
-| `windFlowWanted` 📝 | 関数 | 10741 | 2：`updateWindFlow`、（トップレベル） |
-| `buildGLGrid` 📝 | 関数 | 10745 | 1：`updateWindFlowGL` |
-| `WIND_TERRAIN` 📝 | 定数 | 10787 | 2：`windDemTile`、`windGLTerrainHeight` |
-| `windDem` | 状態 | 10795 | 2：`windDemTile`、`windGLMeasure` |
-| `windDemTile` 📝 | 関数 | 10797 | 2：`terrainDemBlock`、`windDemAt` |
-| `windDemAt` 📝 | 関数 | 10839 | 2：`terrainProbeCenter`、`windGLTerrainHeight` |
-| `windGLTerrainHeight` 📝 | 関数 | 10848 | 1：`updateWindFlowGL` |
+| `WIND_GL` 📝 | 定数 | 10433 | 9：`buildGLGrid`、`glWindAt`、`placeGLCanvas`、`windGLFrame`、`windGLParticleCount`、`windGLRender` ほか3 |
+| `windGL` 📝 | 状態 | 10452 | 47：`glView`、`glWindAt`、`placeGLCanvas`、`setOverlayOpacity`、`stopWindFlowGL`、`terrainDraw` ほか41 |
+| `windPref` 📝 | 状態 | 10470 | 15：`windBgAbsolute`、`windBgAlpha`、`windBgToggleSpeedMinMode`、`windGLInit`、`windGLParticleCount`、`windGLSetBgAlpha` ほか9 |
+| `windGLParticleCount` 📝 | 関数 | 10474 | 4：`updateWindFlowGL`、`windFlowSettings`、`windFlowSettingsSync`、`windGLScaleCount` |
+| `WIND_GL_SEG_VS` | 定数 | 10485 | 1：`windGLInit` |
+| `WIND_GL_SEG_FS` | 定数 | 10510 | 1：`windGLInit` |
+| `WIND_GL_QUAD_VS` | 定数 | 10523 | 1：`windGLInit` |
+| `WIND_GL_QUAD_FS` | 定数 | 10529 | 1：`windGLInit` |
+| `WIND_BG` 📝 | 定数 | 10550 | 5：`windBgAlpha`、`windBgFade`、`windBgMinSpeed`、`windBgRGB`、`windSpeedPos` |
+| `WIND_SLIDER` 📝 | 定数 | 10565 | 9：`windBgAlpha`、`windFlowSettings`、`windGLParticleCount`、`windGLSetBgAlpha`、`windGLSetCount`、`windGLSetPAlpha` ほか3 |
+| `WIND_COUNT_STEPS` | 定数 | 10568 | 2：`windCountIndex`、`windFlowSettings` |
+| `windCountIndex` | 関数 | 10569 | 2：`windFlowSettings`、`windFlowSettingsSync` |
+| `windBgAlpha` 📝 | 関数 | 10570 | 4：`windFlowSettings`、`windFlowSettingsSync`、`windGLBgTexture`、`windGLHudText` |
+| `windBgAbsolute` | 関数 | 10575 | 5：`windBgMinSpeed`、`windBgSpeedLabel`、`windBgToggleSpeedMinMode`、`windFlowSettings`、`windFlowSettingsSync` |
+| `windBgMinSpeed` | 関数 | 10576 | 2：`windBgSpeedLabel`、`windGLBgTexture` |
+| `windBgSpeedLabel` | 関数 | 10577 | 2：`windFlowSettings`、`windFlowSettingsSync` |
+| `windBgToggleSpeedMinMode` | 関数 | 10578 | 1：`windFlowSettings` |
+| `windPWidth` | 関数 | 10584 | 3：`windFlowSettings`、`windFlowSettingsSync`、`windGLRender` |
+| `windPAlpha` | 関数 | 10589 | 3：`windFlowSettings`、`windFlowSettingsSync`、`windGLRender` |
+| `windGLSetWidth` | 関数 | 10593 | 1：`windFlowSettings` |
+| `windGLSetPAlpha` | 関数 | 10598 | 1：`windFlowSettings` |
+| `windGLSetCount` 📝 | 関数 | 10603 | 2：`windFlowSettings`、`windGLScaleCount` |
+| `windGLSetBgAlpha` 📝 | 関数 | 10609 | 1：`windFlowSettings` |
+| `windSpeedPos` | 関数 | 10616 | 1：`windGLStep` |
+| `windBgRGB` 📝 | 関数 | 10623 | 2：`wdPaint`、`windGLBgTexture` |
+| `windBgFade` | 関数 | 10632 | 1：`windGLBgTexture` |
+| `windGLBgTexture` 📝 | 関数 | 10638 | 4：`updateWindFlowGL`、`windBgToggleSpeedMinMode`、`windGLSetBgAlpha`、`windGLToggleColor` |
+| `WIND_GL_BG_VS` 📝 | 定数 | 10662 | 1：`windGLInit` |
+| `WIND_GL_BG_FS` | 定数 | 10672 | 1：`windGLInit` |
+| `windGLProgram` | 関数 | 10677 | 1：`windGLInit` |
+| `windGLInit` 📝 | 関数 | 10693 | 1：`updateWindFlowGL` |
+| `windGLFail` 📝 | 関数 | 10746 | 1：`windGLInit` |
+| `windGLFallback` | 関数 | 10753 | 1：`windFlowWanted` |
+| `windFlowWanted` 📝 | 関数 | 10754 | 2：`updateWindFlow`、（トップレベル） |
+| `buildGLGrid` 📝 | 関数 | 10758 | 1：`updateWindFlowGL` |
+| `WIND_TERRAIN` 📝 | 定数 | 10800 | 2：`windDemTile`、`windGLTerrainHeight` |
+| `windDem` | 状態 | 10808 | 2：`windDemTile`、`windGLMeasure` |
+| `windDemTile` 📝 | 関数 | 10810 | 2：`terrainDemBlock`、`windDemAt` |
+| `windDemAt` 📝 | 関数 | 10852 | 2：`terrainProbeCenter`、`windGLTerrainHeight` |
+| `windGLTerrainHeight` 📝 | 関数 | 10861 | 1：`updateWindFlowGL` |
 
 ## 段階3a：風下の遮蔽（v4.133.0〜・実験・**既定は切**。計測表示の「補正」で入れる）
 
-行 10921〜
+行 10934〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `WIND_SHELTER` 📝 | 定数 | 10939 | 5：`shelterFactor`、`terrainSx`、`windShelterActive`、`windShelterHudText`、`windShelterProbeLines` |
-| `WIND_COL` 📝 | 定数 | 10949 | 4：`colBoostFactor`、`windColMinDepth`、`windGLShelter`、`windShelterProbeLines` |
-| `WIND_CONV` 📝 | 定数 | 10962 | 2：`windGLShelter`、`windShelterProbeLines` |
-| `turnDeg` 📝 | 関数 | 10968 | 1：`windGLShelter` |
-| `windColMinDepth` 📝 | 関数 | 10969 | 3：`colBoostFactor`、`windGLShelter`、`windShelterProbeLines` |
-| `colBoostFactor` 📝 | 関数 | 10971 | 1：`windGLShelter` |
-| `shelterFactor` 📝 | 関数 | 10979 | 1：`windGLShelter` |
-| `terrainGridBil` | 関数 | 10986 | 1：`terrainSx` |
-| `terrainSx` 📝 | 関数 | 10994 | 1：`windGLShelter` |
-| `windShelterGrid` | 関数 | 11009 | 1：`windGLShelter` |
-| `windGLShelter` 📝 | 関数 | 11020 | 1：`updateWindFlowGL` |
-| `windShelterProbeLines` 📝 | 関数 | 11095 | 2：`terrainProbeCenter`、`windShelterProbe` |
-| `windShelterProbe` | 関数 | 11120 | 1：`windGLHud` |
+| `WIND_SHELTER` 📝 | 定数 | 10952 | 5：`shelterFactor`、`terrainSx`、`windShelterActive`、`windShelterHudText`、`windShelterProbeLines` |
+| `WIND_COL` 📝 | 定数 | 10962 | 4：`colBoostFactor`、`windColMinDepth`、`windGLShelter`、`windShelterProbeLines` |
+| `WIND_CONV` 📝 | 定数 | 10975 | 2：`windGLShelter`、`windShelterProbeLines` |
+| `turnDeg` 📝 | 関数 | 10981 | 1：`windGLShelter` |
+| `windColMinDepth` 📝 | 関数 | 10982 | 3：`colBoostFactor`、`windGLShelter`、`windShelterProbeLines` |
+| `colBoostFactor` 📝 | 関数 | 10984 | 1：`windGLShelter` |
+| `shelterFactor` 📝 | 関数 | 10992 | 1：`windGLShelter` |
+| `terrainGridBil` | 関数 | 10999 | 1：`terrainSx` |
+| `terrainSx` 📝 | 関数 | 11007 | 1：`windGLShelter` |
+| `windShelterGrid` | 関数 | 11022 | 1：`windGLShelter` |
+| `windGLShelter` 📝 | 関数 | 11033 | 1：`updateWindFlowGL` |
+| `windShelterProbeLines` 📝 | 関数 | 11108 | 2：`terrainProbeCenter`、`windShelterProbe` |
+| `windShelterProbe` | 関数 | 11133 | 1：`windGLHud` |
 
 ## 段階2：地形の構造の抽出（尾根・沢・鞍部）— 検証用（v4.122.0〜v4.124.0）
 
-行 11126〜
+行 11139〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `TERRAIN_SCALES` 📝 | 定数 | 11150 | 1：`terrainProbeCenter` |
-| `TERRAIN_AN` 📝 | 定数 | 11156 | 3：`terrainAnalyzeScale`、`terrainDraw`、`terrainProbeCenter` |
-| `COL` 📝 | 定数 | 11165 | 8：`terrainAn`、`terrainColText`、`terrainCycleShowMin`、`terrainDemGrid`、`terrainFindCols`、`terrainProbeCenter` ほか2 |
-| `terrainAn` 📝 | 状態 | 11181 | 19：`stopWindFlowGL`、`terrainClearMarkers`、`terrainCycleBand`、`terrainCycleShowMin`、`terrainDraw`、`terrainDrawBands` ほか13 |
-| `demPxM` | 関数 | 11182 | 3：`terrainAnalyzeScale`、`terrainDemGrid`、`terrainProbeCenter` |
-| `terrainDemBlock` | 関数 | 11185 | 2：`terrainAnalyzeScale`、`terrainDemGrid` |
-| `terrainGauss` | 関数 | 11208 | 1：`terrainAnalyzeScale` |
-| `terrainView` | 関数 | 11236 | 4：`terrainAnalyze`、`terrainDraw`、`terrainProbeCenter`、`windShelterGrid` |
-| `terrainAnalyzeScale` 📝 | 関数 | 11242 | 1：`terrainProbeCenter` |
-| `terrainDemGrid` 📝 | 関数 | 11287 | 2：`terrainAnalyze`、`windShelterGrid` |
-| `terrainGridIndex` 📝 | 関数 | 11313 | 1：`terrainProbeCenter` |
-| `terrainFindCols` 📝 | 関数 | 11320 | 2：`terrainAnalyze`、`windShelterGrid` |
-| `FLOW` 📝 | 定数 | 11419 | 4：`terrainCycleBand`、`terrainFlow`、`terrainProbeCenter`、`terrainRidgeWhy` |
-| `RIDGE_SRC` 📝 | 定数 | 11434 | 3：`terrainFlow`、`terrainRidgeWhy`、`terrainVectorize` |
-| `terrainFlow` 📝 | 関数 | 11435 | 1：`terrainAnalyze` |
-| `terrainLinkColsToRidges` 📝 | 関数 | 11634 | 1：`terrainAnalyze` |
-| `terrainAnalyze` 📝 | 関数 | 11651 | 1：`terrainRefresh` |
-| `terrainCellAt` | 関数 | 11663 | 1：`terrainProbeCenter` |
-| `terrainWindAt` | 関数 | 11671 | 5：`terrainColText`、`terrainDraw`、`terrainProbeCenter`、`terrainVerifyCols`、`terrainVerifyRow` |
-| `terrainCrossAngle` | 関数 | 11678 | 5：`terrainColText`、`terrainDraw`、`terrainProbeCenter`、`terrainVerifyRow`、`windGLShelter` |
-| `bearingOf` | 関数 | 11683 | 7：`geoBearing`、`terrainColText`、`terrainFlow`、`terrainProbeCenter`、`terrainRidgeWhy`、`terrainVerifyRow` ほか1 |
-| `geoDist` | 関数 | 11684 | 2：`terrainNearestCols`、`terrainRidgeWhy` |
-| `geoBearing` | 関数 | 11685 | 3：`terrainColText`、`terrainProbeCenter`、`terrainVerifyRow` |
-| `DIR8` | 定数 | 11686 | 2：`dir8`、`terrainRidgeWhy` |
-| `dir8` | 関数 | 11687 | 4：`terrainColText`、`terrainProbeCenter`、`terrainRidgeWhy`、`terrainVerifyRow` |
-| `VEC` | 定数 | 11702 | 4：`smoothPath`、`terrainDrawBands`、`terrainDrawLines`、`terrainVectorize` |
-| `thinMask` | 関数 | 11715 | 1：`terrainVectorize` |
-| `skeletonEdges` | 関数 | 11744 | 1：`terrainVectorize` |
-| `pruneEdges` | 関数 | 11777 | 1：`terrainVectorize` |
-| `dpSimplify` | 関数 | 11805 | 1：`smoothPath` |
-| `smoothPath` | 関数 | 11823 | 1：`terrainVectorize` |
-| `terrainVectorize` | 関数 | 11836 | 1：`terrainAnalyze` |
-| `strokeSmooth` | 関数 | 11866 | 1：`terrainDrawLines` |
-| `terrainDrawLines` | 関数 | 11876 | 1：`terrainDraw` |
-| `BAND_COLORS` | 定数 | 11899 | 1：`terrainDrawBands` |
-| `terrainDrawBands` | 関数 | 11900 | 1：`terrainDraw` |
-| `terrainDraw` 📝 | 関数 | 11932 | 6：`stopWindFlowGL`、`terrainCycleBand`、`terrainCycleShowMin`、`terrainRefresh`、`terrainToggleBands`、`terrainToggleLines` |
-| `terrainClearMarkers` | 関数 | 11979 | 1：`terrainDraw` |
-| `terrainColText` 📝 | 関数 | 11983 | 1：`terrainDraw` |
-| `terrainNearestCols` | 関数 | 12001 | 2：`terrainProbeCenter`、`terrainVerifyRow` |
-| `RIDGE_WHY_R` | 定数 | 12008 | 1：`terrainRidgeWhy` |
-| `terrainRidgeWhy` 📝 | 関数 | 12009 | 1：`terrainProbeCenter` |
-| `terrainProbeCenter` 📝 | 関数 | 12034 | 1：`windGLHud` |
-| `TERRAIN_VERIFY_COLS` 📝 | 定数 | 12084 | 1：`terrainVerifyCols` |
-| `VERIFY_ZOOM` | 定数 | 12094 | 1：`terrainVerifyCols` |
-| `terrainVerifyRow` | 関数 | 12095 | 1：`terrainVerifyCols` |
-| `TERRAIN_VERIFY_HEAD` | 定数 | 12113 | 1：`terrainVerifyCols` |
-| `terrainWaitReady` | 関数 | 12115 | 1：`terrainVerifyCols` |
-| `terrainVerifyCols` 📝 | 関数 | 12128 | 1：`windGLHud` |
-| `terrainKey` | 関数 | 12150 | 3：`terrainRefresh`、`terrainWaitReady`、`windShelterGrid` |
-| `terrainRefresh` 📝 | 関数 | 12154 | 4：`terrainToggle`、`terrainVerifyCols`、`terrainWaitReady`、`updateWindFlowGL` |
-| `terrainToggle` | 関数 | 12163 | 3：`terrainVerifyCols`、`windGLHud`、`windGLSetHud` |
-| `terrainCycleBand` 📝 | 関数 | 12170 | 1：`windGLHud` |
-| `terrainToggleBands` | 関数 | 12175 | 1：`windGLHud` |
-| `terrainToggleLines` | 関数 | 12176 | 1：`windGLHud` |
-| `terrainCycleShowMin` | 関数 | 12177 | 1：`windGLHud` |
-| `terrainHudText` | 関数 | 12182 | 1：`windGLHudText` |
-| `glGridSample` 📝 | 関数 | 12197 | 5：`glWindAt`、`terrainWindAt`、`windGLShelter`、`windGLSpawn`、`windGLStep` |
-| `glWindAt` 📝 | 関数 | 12212 | 1：`windGLStep` |
-| `glView` 📝 | 関数 | 12226 | 2：`windGLAlloc`、`windGLFrame` |
-| `placeGLCanvas` | 関数 | 12230 | 2：`updateWindFlowGL`、`windGLFrame` |
-| `windGLTrailTextures` | 関数 | 12243 | 1：`placeGLCanvas` |
-| `windGLZoomAnim` 📝 | 関数 | 12263 | 1：`windGLInit` |
-| `windGLAlloc` | 関数 | 12273 | 2：`updateWindFlowGL`、`windGLSetCount` |
-| `windGLSpawn` | 関数 | 12282 | 2：`windGLAlloc`、`windGLStep` |
-| `windGLStep` 📝 | 関数 | 12296 | 1：`windGLFrame` |
-| `windGLRender` 📝 | 関数 | 12323 | 1：`windGLFrame` |
-| `windGLFrame` 📝 | 関数 | 12419 | 1：`updateWindFlowGL` |
-| `updateWindFlowGL` 📝 | 関数 | 12437 | 5：`refreshWeatherPoints`、`windDemTile`、`windGLToggleShelter`、`windGLToggleTerrain`、（トップレベル） |
-| `stopWindFlowGL` 📝 | 関数 | 12477 | 5：`closeMap`、`refreshWeatherPoints`、`updateWindFlowGL`、`windGLFail`、（トップレベル） |
-| `windFlowStat` 📝 | 関数 | 12489 | 2：`windFlowFrame`、`windGLFrame` |
-| `windFlowStats` | 状態 | 12501 | 3：`windFlowFrame`、`windGLHudText`、`windGLMeasure` |
-| `windGLTimerBegin` | 関数 | 12503 | 1：`windGLFrame` |
-| `windGLTimerEnd` | 関数 | 12508 | 1：`windGLFrame` |
-| `windGLHud` | 関数 | 12518 | 3：`stopWindFlowGL`、`updateWindFlowGL`、`windGLSetHud` |
-| `windFlowSettingsSync` 📝 | 関数 | 12546 | 1：`windGLHudText` |
-| `windGLHudText` | 関数 | 12575 | 11：`terrainDraw`、`windBgToggleSpeedMinMode`、`windFlowStat`、`windGLHud`、`windGLSetBgAlpha`、`windGLSetCount` ほか5 |
-| `windGLTerrainText` 📝 | 関数 | 12606 | 2：`windGLHudText`、`windGLMeasure` |
-| `windShelterHudText` | 関数 | 12615 | 1：`windGLHudText` |
-| `windGLSetHud` 📝 | 関数 | 12625 | 1：`windFlowSettings` |
-| `windGLToggleColor` 📝 | 関数 | 12630 | 1：`windFlowSettings` |
-| `windShelterActive` | 関数 | 12638 | 4：`updateWindFlowGL`、`windGLHudText`、`windShelterHudText`、`windShelterProbeLines` |
-| `windGLToggleShelter` 📝 | 関数 | 12639 | 1：`windFlowSettings` |
-| `windGLToggleTerrain` 📝 | 関数 | 12645 | 1：`windFlowSettings` |
-| `windGLHudMin` | 関数 | 12652 | 1：`windGLHud` |
-| `windGLScaleCount` | 関数 | 12659 | 1：`windFlowSettings` |
-| `windGLMeasure` 📝 | 関数 | 12661 | 1：`windGLHud` |
-| `windGLCopy` | 関数 | 12686 | 1：`windGLHud` |
-| `AREA_LABEL_MIN_ZOOM` | 定数 | 12701 | 1：`drawAreas` |
-| `PEAK_NAME_MIN_ZOOM` | 定数 | 12702 | 1：`drawAreas` |
-| `AREA_PAD_KM` | 定数 | 12703 | 1：`areaShape` |
-| `AREA_MIN_R_KM` | 定数 | 12704 | 1：`areaShape` |
-| `haversineKm` 📝 | 関数 | 12708 | 5：`areaShape`、`isShownMtn`、`loadWxCache`、`mtnSortList`、`renderMtnSection` |
-| `areaShape` 📝 | 関数 | 12717 | 1：`drawAreas` |
-| `updateMapWhen` 📝 | 関数 | 12729 | 1：`refreshWeatherPoints` |
-| `drawAreas` 📝 | 関数 | 12745 | 1：`refreshWeatherPoints` |
-| `POI_MIN_ZOOM` | 定数 | 12821 | 1：`drawPoi` |
-| `POI_NAME_MIN_ZOOM` | 定数 | 12822 | 1：`drawPoi` |
-| `POI_THIN_PX` | 定数 | 12823 | 1：`drawPoi` |
-| `POI_MAX_MARKERS` | 定数 | 12824 | 1：`drawPoi` |
-| `POI_LS_HIDDEN` | 定数 | 12825 | 2：`poiHiddenSet`、`togglePoiType` |
-| `POI_ICONS` | 定数 | 12826 | 4：`drawPoi`、`poiHiddenSet`、`poiTypeChips`、`togglePoiType` |
-| `POI_NAMES` | 定数 | 12828 | 1：`poiTypeChips` |
-| `loadPoi` | 関数 | 12833 | 1：`drawPoi` |
-| `poiAttribution` | 関数 | 12848 | 1：`updateMapAttribution` |
-| `poiHiddenSet` | 関数 | 12854 | 3：`drawPoi`、`poiTypeChips`、`togglePoiType` |
-| `togglePoiType` | 関数 | 12860 | 1：`poiTypeChips` |
-| `poiTypeChips` | 関数 | 12869 | 1：`renderLayerPanel` |
-| `drawPoi` | 関数 | 12877 | 1：`refreshWeatherPoints` |
-| `refreshWeatherPoints` 📝 | 関数 | 12928 | 17：`applyOverlays`、`drawAmedas`、`drawAreas`、`drawPoi`、`ensureWindField`、`loadTerrainRef` ほか11 |
-| `mapTimeLabel` | 関数 | 12968 | 2：`onMapTimeInput`、`updateMapTime` |
-| `updateMapTime` 📝 | 関数 | 12976 | 3：`refreshWeatherPoints`、`setWindExpMode`、（HTML） |
-| `onMapTimeInput` | 関数 | 12994 | 1：（HTML） |
-| `setMapTime` 📝 | 関数 | 12999 | 3：`mapTimeNow`、`onMapTimeCommit`、`stepMapTime` |
-| `onMapTimeCommit` | 関数 | 13005 | 1：（HTML） |
-| `stepMapTime` | 関数 | 13006 | 1：（HTML） |
-| `mapTimeNow` | 関数 | 13007 | 1：（HTML） |
-| `THUNDER_CELL_PX` | 定数 | 13019 | 1：`paintThunderIcons` |
-| `THUNDER_MIN_HITS` | 定数 | 13020 | 1：`paintThunderIcons` |
-| `THUNDER_MAX_ICONS` | 定数 | 13021 | 1：`paintThunderIcons` |
-| `THUNDER_SCAN_SCALE` | 定数 | 13028 | 1：`paintThunderIcons` |
-| `releaseThunderScan` 📝 | 関数 | 13032 | 2：`closeMap`、`paintThunderIcons` |
-| `THUNDER_BOLT` | 定数 | 13037 | 1：`paintThunderIcons` |
-| `thunderMarkers` | 状態 | 13040 | 2：`clearThunderIcons`、`paintThunderIcons` |
-| `clearThunderIcons` 📝 | 関数 | 13043 | 1：`paintThunderIcons` |
-| `THUNDER_DEBOUNCE_MS` | 定数 | 13049 | 1：`updateThunderIcons` |
-| `updateThunderIcons` 📝 | 関数 | 13050 | 2：`addTimedTileLayer`、`refreshWeatherPoints` |
-| `paintThunderIcons` 📝 | 関数 | 13055 | 1：`updateThunderIcons` |
-| `GSI_TILE_LIST_URL` | 定数 | 13118 | 1：`updateMapAttribution` |
-| `GSI_DEM_CREDIT` | 定数 | 13119 | 1：`updateMapAttribution` |
-| `watchAttributionHeight` | 関数 | 13122 | 1：（トップレベル） |
-| `updateMapAttribution` 📝 | 関数 | 13135 | 4：`applyBaseLayer`、`applyOverlays`、`drawPoi`、`renderLayerPanel` |
-| `setMapBase` 📝 | 関数 | 13169 | 1：`renderLayerPanel` |
-| `overlayPane` | 関数 | 13179 | 1：`applyOverlays` |
-| `orderNowcastBoxes` | 関数 | 13191 | 1：`applyOverlays` |
-| `applyBlendHost` | 関数 | 13198 | 3：`addTimedTileLayer`、`applyLayerSet`、`setOverlayBlend` |
-| `setOverlayBlend` | 関数 | 13204 | 1：`blendChips` |
-| `blendChips` | 関数 | 13213 | 1：`renderLayerPanel` |
-| `isOverlayOn` 📝 | 関数 | 13220 | 23：`addTimedTileLayer`、`layerEditRows`、`layerHiddenSummary`、`makeHintEngine`、`paintThunderIcons`、`placeWindFlowCanvas` ほか17 |
-| `overlayOpacity` 📝 | 関数 | 13221 | 6：`placeGLCanvas`、`placeWindFlowCanvas`、`refreshWeatherPoints`、`renderLayerPanel`、`setSatBand`、`toggleOverlay` |
-| `toggleOverlay` 📝 | 関数 | 13228 | 2：`renderLayerPanel`、`terrainVerifyCols` |
-| `csStrength` | 関数 | 13249 | 2：`applyOverlays`、`setOverlayOpacity` |
-| `setOverlayOpacity` 📝 | 関数 | 13254 | 1：`renderLayerPanel` |
-| `moveFavRotaryTo` 📝 | 関数 | 13282 | 2：`openMap`、（HTML） |
-| `restoreFavRotary` 📝 | 関数 | 13290 | 1：`closeMap` |
-| `openMap` 📝 | 関数 | 13298 | 1：（HTML） |
-| `closeMap` 📝 | 関数 | 13383 | 1：（HTML） |
-| `setMapDeclutter` 📝 | 関数 | 13402 | 3：`closeMap`、`openMap`、`toggleMapDeclutter` |
-| `toggleMapDeclutter` 📝 | 関数 | 13420 | 1：（HTML） |
-| `isMapOpen` 📝 | 関数 | 13421 | 22：`ensureWindField`、`fetchGPS`、`hideLoading`、`loadTerrainRef`、`makeHintEngine`、`openMap` ほか16 |
-| `toggleLayerPanel` 📝 | 関数 | 13428 | 1：（HTML） |
-| `closeLayerPanel` 📝 | 関数 | 13447 | 3：`closeMap`、`toggleLayerPanel`、（HTML） |
-| `amedasElementChips` 📝 | 関数 | 13455 | 1：`renderLayerPanel` |
-| `satBandChips` 📝 | 関数 | 13462 | 1：`renderLayerPanel` |
-| `windModeChips` | 関数 | 13476 | 1：`renderLayerPanel` |
-| `windFlowSettings` 📝 | 関数 | 13484 | 1：`renderLayerPanel` |
-| `toggleLayerEdit` 📝 | 関数 | 13505 | 1：（HTML） |
-| `sectionLayers` | 関数 | 13509 | 3：`layerEditRows`、`moveLayer`、`renderLayerPanel` |
-| `isLayerHidden` | 関数 | 13510 | 3：`layerEditRows`、`layerHiddenSummary`、`renderLayerPanel` |
-| `moveLayer` 📝 | 関数 | 13512 | 1：`layerEditRows` |
-| `toggleLayerHidden` 📝 | 関数 | 13521 | 1：`layerEditRows` |
-| `resetLayerOrder` 📝 | 関数 | 13530 | 1：`layerEditRows` |
-| `layerEditRows` 📝 | 関数 | 13538 | 1：`renderLayerPanel` |
-| `layerHiddenSummary` 📝 | 関数 | 13560 | 1：`renderLayerPanel` |
-| `MAP_LS_LAYER_SETS` | 定数 | 13572 | 2：`loadLayerSets`、`saveLayerSets` |
-| `MAP_LS_CS_STRENGTH_SETS` | 定数 | 13573 | 1：`loadLayerSets` |
-| `LAYER_SETS_MAX` | 定数 | 13574 | 3：`renderLayerSets`、`sanitizeLayerSets`、`saveCurrentLayerSet` |
-| `LAYER_SET_NAME_MAX` | 定数 | 13575 | 2：`cutLayerSetName`、`saveCurrentLayerSet` |
-| `LAYER_SET_ID_RE` | 定数 | 13576 | 1：`sanitizeLayerSet` |
-| `cutLayerSetName` | 関数 | 13579 | 3：`renameLayerSet`、`sanitizeLayerSet`、`saveCurrentLayerSet` |
-| `layerSetOpacity` | 関数 | 13582 | 2：`sanitizeLayerSet`、`sanitizeSetOverlays` |
-| `sanitizeSetOverlays` | 関数 | 13587 | 1：`sanitizeLayerSet` |
-| `sanitizeLayerSet` | 関数 | 13601 | 1：`sanitizeLayerSets` |
-| `sanitizeLayerSets` 📝 | 関数 | 13624 | 1：`loadLayerSets` |
-| `loadLayerSets` | 関数 | 13635 | 7：`applyLayerSet`、`deleteLayerSet`、`moveLayerSet`、`overwriteLayerSet`、`renameLayerSet`、`renderLayerSets` ほか1 |
-| `saveLayerSets` | 関数 | 13658 | 5：`deleteLayerSet`、`moveLayerSet`、`overwriteLayerSet`、`renameLayerSet`、`saveCurrentLayerSet` |
-| `captureLayerSet` 📝 | 関数 | 13664 | 3：`isLayerSetActive`、`overwriteLayerSet`、`saveCurrentLayerSet` |
-| `layerSetKey` | 関数 | 13674 | 1：`isLayerSetActive` |
-| `isLayerSetActive` 📝 | 関数 | 13681 | 1：`renderLayerSets` |
-| `newLayerSetId` | 関数 | 13696 | 1：`saveCurrentLayerSet` |
-| `saveCurrentLayerSet` 📝 | 関数 | 13699 | 1：`renderLayerSets` |
-| `applyLayerSet` 📝 | 関数 | 13711 | 1：`renderLayerSets` |
-| `renameLayerSet` 📝 | 関数 | 13743 | 1：`renderLayerSets` |
-| `overwriteLayerSet` 📝 | 関数 | 13754 | 1：`renderLayerSets` |
-| `deleteLayerSet` 📝 | 関数 | 13761 | 1：`renderLayerSets` |
-| `moveLayerSet` 📝 | 関数 | 13768 | 1：`renderLayerSets` |
-| `renderLayerSets` 📝 | 関数 | 13777 | 1：`renderLayerPanel` |
-| `renderLayerPanel` 📝 | 関数 | 13809 | 21：`applyLayerSet`、`deleteLayerSet`、`drawPoi`、`moveLayer`、`moveLayerSet`、`openMap` ほか15 |
+| `TERRAIN_SCALES` 📝 | 定数 | 11163 | 1：`terrainProbeCenter` |
+| `TERRAIN_AN` 📝 | 定数 | 11169 | 3：`terrainAnalyzeScale`、`terrainDraw`、`terrainProbeCenter` |
+| `COL` 📝 | 定数 | 11178 | 8：`terrainAn`、`terrainColText`、`terrainCycleShowMin`、`terrainDemGrid`、`terrainFindCols`、`terrainProbeCenter` ほか2 |
+| `terrainAn` 📝 | 状態 | 11194 | 19：`stopWindFlowGL`、`terrainClearMarkers`、`terrainCycleBand`、`terrainCycleShowMin`、`terrainDraw`、`terrainDrawBands` ほか13 |
+| `demPxM` | 関数 | 11195 | 3：`terrainAnalyzeScale`、`terrainDemGrid`、`terrainProbeCenter` |
+| `terrainDemBlock` | 関数 | 11198 | 2：`terrainAnalyzeScale`、`terrainDemGrid` |
+| `terrainGauss` | 関数 | 11221 | 1：`terrainAnalyzeScale` |
+| `terrainView` | 関数 | 11249 | 4：`terrainAnalyze`、`terrainDraw`、`terrainProbeCenter`、`windShelterGrid` |
+| `terrainAnalyzeScale` 📝 | 関数 | 11255 | 1：`terrainProbeCenter` |
+| `terrainDemGrid` 📝 | 関数 | 11300 | 2：`terrainAnalyze`、`windShelterGrid` |
+| `terrainGridIndex` 📝 | 関数 | 11326 | 1：`terrainProbeCenter` |
+| `terrainFindCols` 📝 | 関数 | 11333 | 2：`terrainAnalyze`、`windShelterGrid` |
+| `FLOW` 📝 | 定数 | 11432 | 4：`terrainCycleBand`、`terrainFlow`、`terrainProbeCenter`、`terrainRidgeWhy` |
+| `RIDGE_SRC` 📝 | 定数 | 11447 | 3：`terrainFlow`、`terrainRidgeWhy`、`terrainVectorize` |
+| `terrainFlow` 📝 | 関数 | 11448 | 1：`terrainAnalyze` |
+| `terrainLinkColsToRidges` 📝 | 関数 | 11647 | 1：`terrainAnalyze` |
+| `terrainAnalyze` 📝 | 関数 | 11664 | 1：`terrainRefresh` |
+| `terrainCellAt` | 関数 | 11676 | 1：`terrainProbeCenter` |
+| `terrainWindAt` | 関数 | 11684 | 5：`terrainColText`、`terrainDraw`、`terrainProbeCenter`、`terrainVerifyCols`、`terrainVerifyRow` |
+| `terrainCrossAngle` | 関数 | 11691 | 5：`terrainColText`、`terrainDraw`、`terrainProbeCenter`、`terrainVerifyRow`、`windGLShelter` |
+| `bearingOf` | 関数 | 11696 | 7：`geoBearing`、`terrainColText`、`terrainFlow`、`terrainProbeCenter`、`terrainRidgeWhy`、`terrainVerifyRow` ほか1 |
+| `geoDist` | 関数 | 11697 | 2：`terrainNearestCols`、`terrainRidgeWhy` |
+| `geoBearing` | 関数 | 11698 | 3：`terrainColText`、`terrainProbeCenter`、`terrainVerifyRow` |
+| `DIR8` | 定数 | 11699 | 2：`dir8`、`terrainRidgeWhy` |
+| `dir8` | 関数 | 11700 | 4：`terrainColText`、`terrainProbeCenter`、`terrainRidgeWhy`、`terrainVerifyRow` |
+| `VEC` | 定数 | 11715 | 4：`smoothPath`、`terrainDrawBands`、`terrainDrawLines`、`terrainVectorize` |
+| `thinMask` | 関数 | 11728 | 1：`terrainVectorize` |
+| `skeletonEdges` | 関数 | 11757 | 1：`terrainVectorize` |
+| `pruneEdges` | 関数 | 11790 | 1：`terrainVectorize` |
+| `dpSimplify` | 関数 | 11818 | 1：`smoothPath` |
+| `smoothPath` | 関数 | 11836 | 1：`terrainVectorize` |
+| `terrainVectorize` | 関数 | 11849 | 1：`terrainAnalyze` |
+| `strokeSmooth` | 関数 | 11879 | 1：`terrainDrawLines` |
+| `terrainDrawLines` | 関数 | 11889 | 1：`terrainDraw` |
+| `BAND_COLORS` | 定数 | 11912 | 1：`terrainDrawBands` |
+| `terrainDrawBands` | 関数 | 11913 | 1：`terrainDraw` |
+| `terrainDraw` 📝 | 関数 | 11945 | 6：`stopWindFlowGL`、`terrainCycleBand`、`terrainCycleShowMin`、`terrainRefresh`、`terrainToggleBands`、`terrainToggleLines` |
+| `terrainClearMarkers` | 関数 | 11992 | 1：`terrainDraw` |
+| `terrainColText` 📝 | 関数 | 11996 | 1：`terrainDraw` |
+| `terrainNearestCols` | 関数 | 12014 | 2：`terrainProbeCenter`、`terrainVerifyRow` |
+| `RIDGE_WHY_R` | 定数 | 12021 | 1：`terrainRidgeWhy` |
+| `terrainRidgeWhy` 📝 | 関数 | 12022 | 1：`terrainProbeCenter` |
+| `terrainProbeCenter` 📝 | 関数 | 12047 | 1：`windGLHud` |
+| `TERRAIN_VERIFY_COLS` 📝 | 定数 | 12097 | 1：`terrainVerifyCols` |
+| `VERIFY_ZOOM` | 定数 | 12107 | 1：`terrainVerifyCols` |
+| `terrainVerifyRow` | 関数 | 12108 | 1：`terrainVerifyCols` |
+| `TERRAIN_VERIFY_HEAD` | 定数 | 12126 | 1：`terrainVerifyCols` |
+| `terrainWaitReady` | 関数 | 12128 | 1：`terrainVerifyCols` |
+| `terrainVerifyCols` 📝 | 関数 | 12141 | 1：`windGLHud` |
+| `terrainKey` | 関数 | 12163 | 3：`terrainRefresh`、`terrainWaitReady`、`windShelterGrid` |
+| `terrainRefresh` 📝 | 関数 | 12167 | 4：`terrainToggle`、`terrainVerifyCols`、`terrainWaitReady`、`updateWindFlowGL` |
+| `terrainToggle` | 関数 | 12176 | 3：`terrainVerifyCols`、`windGLHud`、`windGLSetHud` |
+| `terrainCycleBand` 📝 | 関数 | 12183 | 1：`windGLHud` |
+| `terrainToggleBands` | 関数 | 12188 | 1：`windGLHud` |
+| `terrainToggleLines` | 関数 | 12189 | 1：`windGLHud` |
+| `terrainCycleShowMin` | 関数 | 12190 | 1：`windGLHud` |
+| `terrainHudText` | 関数 | 12195 | 1：`windGLHudText` |
+| `glGridSample` 📝 | 関数 | 12210 | 5：`glWindAt`、`terrainWindAt`、`windGLShelter`、`windGLSpawn`、`windGLStep` |
+| `glWindAt` 📝 | 関数 | 12225 | 1：`windGLStep` |
+| `glView` 📝 | 関数 | 12239 | 2：`windGLAlloc`、`windGLFrame` |
+| `placeGLCanvas` | 関数 | 12243 | 2：`updateWindFlowGL`、`windGLFrame` |
+| `windGLTrailTextures` | 関数 | 12256 | 1：`placeGLCanvas` |
+| `windGLZoomAnim` 📝 | 関数 | 12276 | 1：`windGLInit` |
+| `windGLAlloc` | 関数 | 12286 | 2：`updateWindFlowGL`、`windGLSetCount` |
+| `windGLSpawn` | 関数 | 12295 | 2：`windGLAlloc`、`windGLStep` |
+| `windGLStep` 📝 | 関数 | 12309 | 1：`windGLFrame` |
+| `windGLRender` 📝 | 関数 | 12336 | 1：`windGLFrame` |
+| `windGLFrame` 📝 | 関数 | 12432 | 1：`updateWindFlowGL` |
+| `updateWindFlowGL` 📝 | 関数 | 12450 | 5：`refreshWeatherPoints`、`windDemTile`、`windGLToggleShelter`、`windGLToggleTerrain`、（トップレベル） |
+| `stopWindFlowGL` 📝 | 関数 | 12490 | 5：`closeMap`、`refreshWeatherPoints`、`updateWindFlowGL`、`windGLFail`、（トップレベル） |
+| `windFlowStat` 📝 | 関数 | 12502 | 2：`windFlowFrame`、`windGLFrame` |
+| `windFlowStats` | 状態 | 12514 | 3：`windFlowFrame`、`windGLHudText`、`windGLMeasure` |
+| `windGLTimerBegin` | 関数 | 12516 | 1：`windGLFrame` |
+| `windGLTimerEnd` | 関数 | 12521 | 1：`windGLFrame` |
+| `windGLHud` | 関数 | 12531 | 3：`stopWindFlowGL`、`updateWindFlowGL`、`windGLSetHud` |
+| `windFlowSettingsSync` 📝 | 関数 | 12559 | 1：`windGLHudText` |
+| `windGLHudText` | 関数 | 12588 | 11：`terrainDraw`、`windBgToggleSpeedMinMode`、`windFlowStat`、`windGLHud`、`windGLSetBgAlpha`、`windGLSetCount` ほか5 |
+| `windGLTerrainText` 📝 | 関数 | 12619 | 2：`windGLHudText`、`windGLMeasure` |
+| `windShelterHudText` | 関数 | 12628 | 1：`windGLHudText` |
+| `windGLSetHud` 📝 | 関数 | 12638 | 1：`windFlowSettings` |
+| `windGLToggleColor` 📝 | 関数 | 12643 | 1：`windFlowSettings` |
+| `windShelterActive` | 関数 | 12651 | 4：`updateWindFlowGL`、`windGLHudText`、`windShelterHudText`、`windShelterProbeLines` |
+| `windGLToggleShelter` 📝 | 関数 | 12652 | 1：`windFlowSettings` |
+| `windGLToggleTerrain` 📝 | 関数 | 12658 | 1：`windFlowSettings` |
+| `windGLHudMin` | 関数 | 12665 | 1：`windGLHud` |
+| `windGLScaleCount` | 関数 | 12672 | 1：`windFlowSettings` |
+| `windGLMeasure` 📝 | 関数 | 12674 | 1：`windGLHud` |
+| `windGLCopy` | 関数 | 12699 | 1：`windGLHud` |
+| `AREA_LABEL_MIN_ZOOM` | 定数 | 12714 | 1：`drawAreas` |
+| `PEAK_NAME_MIN_ZOOM` | 定数 | 12715 | 1：`drawAreas` |
+| `AREA_PAD_KM` | 定数 | 12716 | 1：`areaShape` |
+| `AREA_MIN_R_KM` | 定数 | 12717 | 1：`areaShape` |
+| `haversineKm` 📝 | 関数 | 12721 | 5：`areaShape`、`isShownMtn`、`loadWxCache`、`mtnSortList`、`renderMtnSection` |
+| `areaShape` 📝 | 関数 | 12730 | 1：`drawAreas` |
+| `updateMapWhen` 📝 | 関数 | 12742 | 1：`refreshWeatherPoints` |
+| `drawAreas` 📝 | 関数 | 12758 | 1：`refreshWeatherPoints` |
+| `POI_MIN_ZOOM` | 定数 | 12834 | 1：`drawPoi` |
+| `POI_NAME_MIN_ZOOM` | 定数 | 12835 | 1：`drawPoi` |
+| `POI_THIN_PX` | 定数 | 12836 | 1：`drawPoi` |
+| `POI_MAX_MARKERS` | 定数 | 12837 | 1：`drawPoi` |
+| `POI_LS_HIDDEN` | 定数 | 12838 | 2：`poiHiddenSet`、`togglePoiType` |
+| `POI_ICONS` | 定数 | 12839 | 4：`drawPoi`、`poiHiddenSet`、`poiTypeChips`、`togglePoiType` |
+| `POI_NAMES` | 定数 | 12841 | 1：`poiTypeChips` |
+| `loadPoi` | 関数 | 12846 | 1：`drawPoi` |
+| `poiAttribution` | 関数 | 12861 | 1：`updateMapAttribution` |
+| `poiHiddenSet` | 関数 | 12867 | 3：`drawPoi`、`poiTypeChips`、`togglePoiType` |
+| `togglePoiType` | 関数 | 12873 | 1：`poiTypeChips` |
+| `poiTypeChips` | 関数 | 12882 | 1：`renderLayerPanel` |
+| `drawPoi` | 関数 | 12890 | 1：`refreshWeatherPoints` |
+| `refreshWeatherPoints` 📝 | 関数 | 12941 | 17：`applyOverlays`、`drawAmedas`、`drawAreas`、`drawPoi`、`ensureWindField`、`loadTerrainRef` ほか11 |
+| `mapTimeLabel` | 関数 | 12981 | 2：`onMapTimeInput`、`updateMapTime` |
+| `updateMapTime` 📝 | 関数 | 12989 | 3：`refreshWeatherPoints`、`setWindExpMode`、（HTML） |
+| `onMapTimeInput` | 関数 | 13007 | 1：（HTML） |
+| `setMapTime` 📝 | 関数 | 13012 | 3：`mapTimeNow`、`onMapTimeCommit`、`stepMapTime` |
+| `onMapTimeCommit` | 関数 | 13018 | 1：（HTML） |
+| `stepMapTime` | 関数 | 13019 | 1：（HTML） |
+| `mapTimeNow` | 関数 | 13020 | 1：（HTML） |
+| `THUNDER_CELL_PX` | 定数 | 13032 | 1：`paintThunderIcons` |
+| `THUNDER_MIN_HITS` | 定数 | 13033 | 1：`paintThunderIcons` |
+| `THUNDER_MAX_ICONS` | 定数 | 13034 | 1：`paintThunderIcons` |
+| `THUNDER_SCAN_SCALE` | 定数 | 13041 | 1：`paintThunderIcons` |
+| `releaseThunderScan` 📝 | 関数 | 13045 | 2：`closeMap`、`paintThunderIcons` |
+| `THUNDER_BOLT` | 定数 | 13050 | 1：`paintThunderIcons` |
+| `thunderMarkers` | 状態 | 13053 | 2：`clearThunderIcons`、`paintThunderIcons` |
+| `clearThunderIcons` 📝 | 関数 | 13056 | 1：`paintThunderIcons` |
+| `THUNDER_DEBOUNCE_MS` | 定数 | 13062 | 1：`updateThunderIcons` |
+| `updateThunderIcons` 📝 | 関数 | 13063 | 2：`addTimedTileLayer`、`refreshWeatherPoints` |
+| `paintThunderIcons` 📝 | 関数 | 13068 | 1：`updateThunderIcons` |
+| `GSI_TILE_LIST_URL` | 定数 | 13131 | 1：`updateMapAttribution` |
+| `GSI_DEM_CREDIT` | 定数 | 13132 | 1：`updateMapAttribution` |
+| `watchAttributionHeight` | 関数 | 13135 | 1：（トップレベル） |
+| `updateMapAttribution` 📝 | 関数 | 13148 | 4：`applyBaseLayer`、`applyOverlays`、`drawPoi`、`renderLayerPanel` |
+| `setMapBase` 📝 | 関数 | 13182 | 1：`renderLayerPanel` |
+| `overlayPane` | 関数 | 13192 | 1：`applyOverlays` |
+| `orderNowcastBoxes` | 関数 | 13204 | 1：`applyOverlays` |
+| `applyBlendHost` | 関数 | 13211 | 3：`addTimedTileLayer`、`applyLayerSet`、`setOverlayBlend` |
+| `setOverlayBlend` | 関数 | 13217 | 1：`blendChips` |
+| `blendChips` | 関数 | 13226 | 1：`renderLayerPanel` |
+| `isOverlayOn` 📝 | 関数 | 13233 | 23：`addTimedTileLayer`、`layerEditRows`、`layerHiddenSummary`、`makeHintEngine`、`paintThunderIcons`、`placeWindFlowCanvas` ほか17 |
+| `overlayOpacity` 📝 | 関数 | 13234 | 6：`placeGLCanvas`、`placeWindFlowCanvas`、`refreshWeatherPoints`、`renderLayerPanel`、`setSatBand`、`toggleOverlay` |
+| `toggleOverlay` 📝 | 関数 | 13241 | 2：`renderLayerPanel`、`terrainVerifyCols` |
+| `csStrength` | 関数 | 13262 | 2：`applyOverlays`、`setOverlayOpacity` |
+| `setOverlayOpacity` 📝 | 関数 | 13267 | 1：`renderLayerPanel` |
+| `moveFavRotaryTo` 📝 | 関数 | 13295 | 2：`openMap`、（HTML） |
+| `restoreFavRotary` 📝 | 関数 | 13303 | 1：`closeMap` |
+| `openMap` 📝 | 関数 | 13311 | 1：（HTML） |
+| `closeMap` 📝 | 関数 | 13396 | 1：（HTML） |
+| `setMapDeclutter` 📝 | 関数 | 13415 | 3：`closeMap`、`openMap`、`toggleMapDeclutter` |
+| `toggleMapDeclutter` 📝 | 関数 | 13433 | 1：（HTML） |
+| `isMapOpen` 📝 | 関数 | 13434 | 22：`ensureWindField`、`fetchGPS`、`hideLoading`、`loadTerrainRef`、`makeHintEngine`、`openMap` ほか16 |
+| `toggleLayerPanel` 📝 | 関数 | 13441 | 1：（HTML） |
+| `closeLayerPanel` 📝 | 関数 | 13460 | 3：`closeMap`、`toggleLayerPanel`、（HTML） |
+| `amedasElementChips` 📝 | 関数 | 13468 | 1：`renderLayerPanel` |
+| `satBandChips` 📝 | 関数 | 13475 | 1：`renderLayerPanel` |
+| `windModeChips` | 関数 | 13489 | 1：`renderLayerPanel` |
+| `windFlowSettings` 📝 | 関数 | 13497 | 1：`renderLayerPanel` |
+| `toggleLayerEdit` 📝 | 関数 | 13518 | 1：（HTML） |
+| `sectionLayers` | 関数 | 13522 | 3：`layerEditRows`、`moveLayer`、`renderLayerPanel` |
+| `isLayerHidden` | 関数 | 13523 | 3：`layerEditRows`、`layerHiddenSummary`、`renderLayerPanel` |
+| `moveLayer` 📝 | 関数 | 13525 | 1：`layerEditRows` |
+| `toggleLayerHidden` 📝 | 関数 | 13534 | 1：`layerEditRows` |
+| `resetLayerOrder` 📝 | 関数 | 13543 | 1：`layerEditRows` |
+| `layerEditRows` 📝 | 関数 | 13551 | 1：`renderLayerPanel` |
+| `layerHiddenSummary` 📝 | 関数 | 13573 | 1：`renderLayerPanel` |
+| `MAP_LS_LAYER_SETS` | 定数 | 13585 | 2：`loadLayerSets`、`saveLayerSets` |
+| `MAP_LS_CS_STRENGTH_SETS` | 定数 | 13586 | 1：`loadLayerSets` |
+| `LAYER_SETS_MAX` | 定数 | 13587 | 3：`renderLayerSets`、`sanitizeLayerSets`、`saveCurrentLayerSet` |
+| `LAYER_SET_NAME_MAX` | 定数 | 13588 | 2：`cutLayerSetName`、`saveCurrentLayerSet` |
+| `LAYER_SET_ID_RE` | 定数 | 13589 | 1：`sanitizeLayerSet` |
+| `cutLayerSetName` | 関数 | 13592 | 3：`renameLayerSet`、`sanitizeLayerSet`、`saveCurrentLayerSet` |
+| `layerSetOpacity` | 関数 | 13595 | 2：`sanitizeLayerSet`、`sanitizeSetOverlays` |
+| `sanitizeSetOverlays` | 関数 | 13600 | 1：`sanitizeLayerSet` |
+| `sanitizeLayerSet` | 関数 | 13614 | 1：`sanitizeLayerSets` |
+| `sanitizeLayerSets` 📝 | 関数 | 13637 | 1：`loadLayerSets` |
+| `loadLayerSets` | 関数 | 13648 | 7：`applyLayerSet`、`deleteLayerSet`、`moveLayerSet`、`overwriteLayerSet`、`renameLayerSet`、`renderLayerSets` ほか1 |
+| `saveLayerSets` | 関数 | 13671 | 5：`deleteLayerSet`、`moveLayerSet`、`overwriteLayerSet`、`renameLayerSet`、`saveCurrentLayerSet` |
+| `captureLayerSet` 📝 | 関数 | 13677 | 3：`isLayerSetActive`、`overwriteLayerSet`、`saveCurrentLayerSet` |
+| `layerSetKey` | 関数 | 13687 | 1：`isLayerSetActive` |
+| `isLayerSetActive` 📝 | 関数 | 13694 | 1：`renderLayerSets` |
+| `newLayerSetId` | 関数 | 13709 | 1：`saveCurrentLayerSet` |
+| `saveCurrentLayerSet` 📝 | 関数 | 13712 | 1：`renderLayerSets` |
+| `applyLayerSet` 📝 | 関数 | 13724 | 1：`renderLayerSets` |
+| `renameLayerSet` 📝 | 関数 | 13756 | 1：`renderLayerSets` |
+| `overwriteLayerSet` 📝 | 関数 | 13767 | 1：`renderLayerSets` |
+| `deleteLayerSet` 📝 | 関数 | 13774 | 1：`renderLayerSets` |
+| `moveLayerSet` 📝 | 関数 | 13781 | 1：`renderLayerSets` |
+| `renderLayerSets` 📝 | 関数 | 13790 | 1：`renderLayerPanel` |
+| `renderLayerPanel` 📝 | 関数 | 13822 | 21：`applyLayerSet`、`deleteLayerSet`、`drawPoi`、`moveLayer`、`moveLayerSet`、`openMap` ほか15 |
 
 ## 標高タイル（国土地理院 dem_png）から選択地点の標高を読む
 
-行 13879〜
+行 13892〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `DEM_TILE_URL` | 定数 | 13882 | 2：`readDemElevation`、`windDemTile` |
-| `DEM_ZOOM` | 定数 | 13883 | 2：`COL`、`readDemElevation` |
-| `lonLatToTilePixel` 📝 | 関数 | 13886 | 1：`readDemElevation` |
-| `decodeDemPixel` 📝 | 関数 | 13900 | 2：`readDemElevation`、`windDemTile` |
-| `demKey` | 関数 | 13908 | 1：`readDemElevation` |
-| `readDemElevation` | 関数 | 13914 | 3：`doMapSearch`、`fetchPointElevation`、`prefetchFavs` |
-| `fetchPointElevation` 📝 | 関数 | 13941 | 3：`fetchGPS`、`fetchWeather`、`pickPinPoint` |
-| `displayElevation` 📝 | 関数 | 13950 | 2：`drawAxisGutter`、`drawCloudOverlay` |
-| `updateElevationLabel` 📝 | 関数 | 13954 | 1：`fetchPointElevation` |
-| `wantsWakeLock` 📝 | 関数 | 13981 | 1：`syncWakeLock` |
-| `syncWakeLock` 📝 | 関数 | 13985 | 4：`closeMap`、`toggleWakeLock`、`updateMapToolButtons`、（トップレベル） |
-| `toggleWakeLock` 📝 | 関数 | 14006 | 1：（HTML） |
-| `paintWakeBadge` 📝 | 関数 | 14012 | 1：`syncWakeLock` |
-| `MAP_SCALE_MAX_PX` 📝 | 定数 | 14051 | 1：`updateMapScale` |
-| `niceScaleMeters` 📝 | 関数 | 14055 | 1：`updateMapScale` |
-| `updateMapScale` 📝 | 関数 | 14062 | 2：`openMap`、`setHeadingUp` |
-| `swMessage` 📝 | 関数 | 14088 | 4：`clearTileCache`、`deleteArea`、`refreshTileCacheUsage`、`saveArea` |
-| `formatBytes` 📝 | 関数 | 14098 | 3：`refreshTileCacheUsage`、`renderAreaPanel`、`saveArea` |
-| `refreshTileCacheUsage` 📝 | 関数 | 14102 | 3：`clearTileCache`、`openMap`、`toggleLayerPanel` |
-| `MAP_OPENS_KEEP_DAYS` | 定数 | 14127 | 1：`bumpMapOpens` |
-| `MAP_OPENS_WINDOW` | 定数 | 14128 | 1：`summarizeMapOpens` |
-| `localDayKey` 📝 | 関数 | 14129 | 2：`recordMapOpen`、`refreshMapOpensView` |
-| `dayKeyToUtcMs` | 関数 | 14133 | 2：`bumpMapOpens`、`summarizeMapOpens` |
-| `normalizeMapOpens` | 関数 | 14137 | 2：`bumpMapOpens`、`summarizeMapOpens` |
-| `bumpMapOpens` 📝 | 関数 | 14147 | 1：`recordMapOpen` |
-| `summarizeMapOpens` 📝 | 関数 | 14154 | 1：`refreshMapOpensView` |
-| `loadMapOpens` | 関数 | 14176 | 2：`recordMapOpen`、`refreshMapOpensView` |
-| `recordMapOpen` 📝 | 関数 | 14183 | 1：`openMap` |
-| `refreshMapOpensView` 📝 | 関数 | 14190 | 1：`toggleLayerPanel` |
-| `bootOut` 📝 | 関数 | 14213 | 2：`bootFinish`、`fetchWeather` |
-| `bootNavInfo` 📝 | 関数 | 14214 | 1：`bootRecord` |
-| `bootRecord` 📝 | 関数 | 14230 | 1：`bootSave` |
-| `bootLogPush` 📝 | 関数 | 14240 | 1：`bootSave` |
-| `loadBootLog` 📝 | 関数 | 14245 | 3：`bootLogText`、`bootSave`、`refreshBootLogView` |
-| `bootSave` 📝 | 関数 | 14251 | 2：`bootAmend`、`bootFinish` |
-| `bootFinish` 📝 | 関数 | 14256 | 2：`fetchWeather`、`render` |
-| `bootAmend` 📝 | 関数 | 14264 | 2：`fetchWeather`、`render` |
-| `BOOT_OUT_LABEL` | 定数 | 14266 | 2：`bootHeadline`、`bootRows` |
-| `bootSec` 📝 | 関数 | 14267 | 4：`bootHeadline`、`bootLogText`、`bootRows`、`refreshBootLogView` |
-| `bootTotal` 📝 | 関数 | 14269 | 1：`bootHeadline` |
-| `bootRows` 📝 | 関数 | 14276 | 2：`bootLogText`、`refreshBootLogView` |
-| `bootWhen` 📝 | 関数 | 14307 | 1：`bootHeadline` |
-| `bootHeadline` 📝 | 関数 | 14312 | 2：`bootLogText`、`refreshBootLogView` |
-| `refreshBootLogView` 📝 | 関数 | 14319 | 1：`toggleLayerPanel` |
-| `bootLogText` 📝 | 関数 | 14337 | 1：`copyBootLog` |
-| `copyBootLog` 📝 | 関数 | 14344 | 1：（HTML） |
-| `clearTileCache` 📝 | 関数 | 14352 | 1：（HTML） |
-| `AREA_LS` | 定数 | 14367 | 2：`loadSavedAreas`、`storeSavedAreas` |
-| `AREA_DEM_MAX` 📝 | 定数 | 14368 | 2：`areaPlan`、`saveArea` |
-| `AREA_FETCH_TIMEOUT_MS` | 定数 | 14369 | 2：`deleteArea`、`saveArea` |
-| `AREA_STD_URL` | 定数 | 14370 | 1：`areaTile` |
-| `areaTileRange` 📝 | 関数 | 14372 | 1：`areaTilesIn` |
-| `areaTile` 📝 | 関数 | 14379 | 2：`areaTiles10b`、`areaTilesIn` |
-| `areaTilesIn` 📝 | 関数 | 14384 | 1：`areaPlan` |
-| `areaTiles10b` 📝 | 関数 | 14394 | 1：`areaPlan` |
-| `areaPlan` 📝 | 関数 | 14409 | 2：`deleteArea`、`saveArea` |
-| `loadSavedAreas` 📝 | 関数 | 14419 | 4：`areaMissHas`、`deleteArea`、`renderAreaPanel`、`saveArea` |
-| `storeSavedAreas` 📝 | 関数 | 14424 | 2：`deleteArea`、`saveArea` |
-| `areaMissHas` 📝 | 関数 | 14429 | 3：`csRender1m`、`csRenderTile`、`sxRenderTile` |
-| `areaJob` | 状態 | 14434 | 3：`deleteArea`、`renderAreaPanel`、`saveArea` |
-| `areaIdOf` | 関数 | 14435 | 2：`renderAreaPanel`、`saveArea` |
-| `saveArea` 📝 | 関数 | 14436 | 1：`renderAreaPanel` |
-| `deleteArea` 📝 | 関数 | 14514 | 1：`renderAreaPanel` |
-| `renderAreaPanel` 📝 | 関数 | 14527 | 3：`deleteArea`、`saveArea`、`toggleLayerPanel` |
-| `pickMapPoint` 📝 | 関数 | 14569 | 4：`drawAreas`、`pickMtn`、`renderMapResults`、`renderSearchHist` |
-| `setPickedName` 📝 | 関数 | 14584 | 7：`fetchGPS`、`hideLoading`、`openMap`、`pickMapPoint`、`pickPinPoint`、`selectFav` ほか1 |
-| `mapFlyTo` 📝 | 関数 | 14591 | 4：`fetchGPS`、`goCoordPoint`、`pickMapPoint`、`selectFav` |
+| `DEM_TILE_URL` | 定数 | 13895 | 2：`readDemElevation`、`windDemTile` |
+| `DEM_ZOOM` | 定数 | 13896 | 2：`COL`、`readDemElevation` |
+| `lonLatToTilePixel` 📝 | 関数 | 13899 | 1：`readDemElevation` |
+| `decodeDemPixel` 📝 | 関数 | 13913 | 2：`readDemElevation`、`windDemTile` |
+| `demKey` | 関数 | 13921 | 1：`readDemElevation` |
+| `readDemElevation` | 関数 | 13927 | 3：`doMapSearch`、`fetchPointElevation`、`prefetchFavs` |
+| `fetchPointElevation` 📝 | 関数 | 13954 | 3：`fetchGPS`、`fetchWeather`、`pickPinPoint` |
+| `displayElevation` 📝 | 関数 | 13963 | 2：`drawAxisGutter`、`drawCloudOverlay` |
+| `updateElevationLabel` 📝 | 関数 | 13967 | 1：`fetchPointElevation` |
+| `wantsWakeLock` 📝 | 関数 | 13994 | 1：`syncWakeLock` |
+| `syncWakeLock` 📝 | 関数 | 13998 | 4：`closeMap`、`toggleWakeLock`、`updateMapToolButtons`、（トップレベル） |
+| `toggleWakeLock` 📝 | 関数 | 14019 | 1：（HTML） |
+| `paintWakeBadge` 📝 | 関数 | 14025 | 1：`syncWakeLock` |
+| `MAP_SCALE_MAX_PX` 📝 | 定数 | 14064 | 1：`updateMapScale` |
+| `niceScaleMeters` 📝 | 関数 | 14068 | 1：`updateMapScale` |
+| `updateMapScale` 📝 | 関数 | 14075 | 2：`openMap`、`setHeadingUp` |
+| `swMessage` 📝 | 関数 | 14101 | 4：`clearTileCache`、`deleteArea`、`refreshTileCacheUsage`、`saveArea` |
+| `formatBytes` 📝 | 関数 | 14111 | 3：`refreshTileCacheUsage`、`renderAreaPanel`、`saveArea` |
+| `refreshTileCacheUsage` 📝 | 関数 | 14115 | 3：`clearTileCache`、`openMap`、`toggleLayerPanel` |
+| `MAP_OPENS_KEEP_DAYS` | 定数 | 14140 | 1：`bumpMapOpens` |
+| `MAP_OPENS_WINDOW` | 定数 | 14141 | 1：`summarizeMapOpens` |
+| `localDayKey` 📝 | 関数 | 14142 | 2：`recordMapOpen`、`refreshMapOpensView` |
+| `dayKeyToUtcMs` | 関数 | 14146 | 2：`bumpMapOpens`、`summarizeMapOpens` |
+| `normalizeMapOpens` | 関数 | 14150 | 2：`bumpMapOpens`、`summarizeMapOpens` |
+| `bumpMapOpens` 📝 | 関数 | 14160 | 1：`recordMapOpen` |
+| `summarizeMapOpens` 📝 | 関数 | 14167 | 1：`refreshMapOpensView` |
+| `loadMapOpens` | 関数 | 14189 | 2：`recordMapOpen`、`refreshMapOpensView` |
+| `recordMapOpen` 📝 | 関数 | 14196 | 1：`openMap` |
+| `refreshMapOpensView` 📝 | 関数 | 14203 | 1：`toggleLayerPanel` |
+| `bootOut` 📝 | 関数 | 14226 | 2：`bootFinish`、`fetchWeather` |
+| `bootNavInfo` 📝 | 関数 | 14227 | 1：`bootRecord` |
+| `bootRecord` 📝 | 関数 | 14243 | 1：`bootSave` |
+| `bootLogPush` 📝 | 関数 | 14253 | 1：`bootSave` |
+| `loadBootLog` 📝 | 関数 | 14258 | 3：`bootLogText`、`bootSave`、`refreshBootLogView` |
+| `bootSave` 📝 | 関数 | 14264 | 2：`bootAmend`、`bootFinish` |
+| `bootFinish` 📝 | 関数 | 14269 | 2：`fetchWeather`、`render` |
+| `bootAmend` 📝 | 関数 | 14277 | 2：`fetchWeather`、`render` |
+| `BOOT_OUT_LABEL` | 定数 | 14279 | 2：`bootHeadline`、`bootRows` |
+| `bootSec` 📝 | 関数 | 14280 | 4：`bootHeadline`、`bootLogText`、`bootRows`、`refreshBootLogView` |
+| `bootTotal` 📝 | 関数 | 14282 | 1：`bootHeadline` |
+| `bootRows` 📝 | 関数 | 14289 | 2：`bootLogText`、`refreshBootLogView` |
+| `bootWhen` 📝 | 関数 | 14320 | 1：`bootHeadline` |
+| `bootHeadline` 📝 | 関数 | 14325 | 2：`bootLogText`、`refreshBootLogView` |
+| `refreshBootLogView` 📝 | 関数 | 14332 | 1：`toggleLayerPanel` |
+| `bootLogText` 📝 | 関数 | 14350 | 1：`copyBootLog` |
+| `copyBootLog` 📝 | 関数 | 14357 | 1：（HTML） |
+| `clearTileCache` 📝 | 関数 | 14365 | 1：（HTML） |
+| `AREA_LS` | 定数 | 14380 | 2：`loadSavedAreas`、`storeSavedAreas` |
+| `AREA_DEM_MAX` 📝 | 定数 | 14381 | 2：`areaPlan`、`saveArea` |
+| `AREA_FETCH_TIMEOUT_MS` | 定数 | 14382 | 2：`deleteArea`、`saveArea` |
+| `AREA_STD_URL` | 定数 | 14383 | 1：`areaTile` |
+| `areaTileRange` 📝 | 関数 | 14385 | 1：`areaTilesIn` |
+| `areaTile` 📝 | 関数 | 14392 | 2：`areaTiles10b`、`areaTilesIn` |
+| `areaTilesIn` 📝 | 関数 | 14397 | 1：`areaPlan` |
+| `areaTiles10b` 📝 | 関数 | 14407 | 1：`areaPlan` |
+| `areaPlan` 📝 | 関数 | 14422 | 2：`deleteArea`、`saveArea` |
+| `loadSavedAreas` 📝 | 関数 | 14432 | 4：`areaMissHas`、`deleteArea`、`renderAreaPanel`、`saveArea` |
+| `storeSavedAreas` 📝 | 関数 | 14437 | 2：`deleteArea`、`saveArea` |
+| `areaMissHas` 📝 | 関数 | 14442 | 3：`csRender1m`、`csRenderTile`、`sxRenderTile` |
+| `areaJob` | 状態 | 14447 | 3：`deleteArea`、`renderAreaPanel`、`saveArea` |
+| `areaIdOf` | 関数 | 14448 | 2：`renderAreaPanel`、`saveArea` |
+| `saveArea` 📝 | 関数 | 14449 | 1：`renderAreaPanel` |
+| `deleteArea` 📝 | 関数 | 14527 | 1：`renderAreaPanel` |
+| `renderAreaPanel` 📝 | 関数 | 14540 | 3：`deleteArea`、`saveArea`、`toggleLayerPanel` |
+| `pickMapPoint` 📝 | 関数 | 14582 | 4：`drawAreas`、`pickMtn`、`renderMapResults`、`renderSearchHist` |
+| `setPickedName` 📝 | 関数 | 14597 | 7：`fetchGPS`、`hideLoading`、`openMap`、`pickMapPoint`、`pickPinPoint`、`selectFav` ほか1 |
+| `mapFlyTo` 📝 | 関数 | 14604 | 4：`fetchGPS`、`goCoordPoint`、`pickMapPoint`、`selectFav` |
 
 ## 現在地の追跡と、地図の向き（ノースアップ／ヘディングアップ）
 
-行 14599〜
+行 14612〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `HEADING_GPS_MIN_SPEED` | 定数 | 14625 | 1：`gpsCourseUsable` |
-| `HEADING_GPS_HOLD_MS` | 定数 | 14626 | 1：`compassHeadingAllowed` |
-| `gpsCourseUsable` 📝 | 関数 | 14632 | 1：`onGeoUpdate` |
-| `compassHeadingAllowed` 📝 | 関数 | 14637 | 1：`enableHeading` |
-| `updatePinVisibility` 📝 | 関数 | 14643 | 5：`openMap`、`releaseFollow`、`setLocateMode`、`startTracking`、`stopTracking` |
-| `updateMapToolButtons` 📝 | 関数 | 14650 | 5：`releaseFollow`、`setHeadingUp`、`setLocateMode`、`startTracking`、`stopTracking` |
-| `paintCompass` 📝 | 関数 | 14672 | 2：`applyMapRotation`、`updateMapToolButtons` |
-| `LOCATE_FLY_S` | 定数 | 14690 | 1：`locateFlyToMe` |
-| `locateFlyToMe` 📝 | 関数 | 14692 | 2：`onGeoUpdate`、`setLocateMode` |
-| `cycleLocate` 📝 | 関数 | 14698 | 1：（HTML） |
-| `setLocateMode` 📝 | 関数 | 14704 | 2：`cycleLocate`、`toggleOrientation` |
-| `startTracking` 📝 | 関数 | 14722 | 1：`setLocateMode` |
-| `releaseFollow` 📝 | 関数 | 14741 | 3：`pickMapPoint`、`pickPinPoint`、`selectFav` |
-| `stopTracking` 📝 | 関数 | 14754 | 3：`closeMap`、`setLocateMode`、`startTracking` |
-| `onGeoUpdate` 📝 | 関数 | 14771 | 1：`startTracking` |
-| `drawMe` 📝 | 関数 | 14792 | 3：`applyMapRotation`、`onGeoUpdate`、`setHeading` |
-| `enableHeading` 📝 | 関数 | 14825 | 1：`toggleOrientation` |
-| `screenAngle` | 関数 | 14857 | 3：`applyNotchSide`、`enableHeading`、`showOrientDiag` |
-| `screenTiltDeg` 📝 | 関数 | 14876 | 1：`showOrientDiag` |
-| `showOrientDiag` 📝 | 関数 | 14882 | 2：`enableHeading`、`onGeoUpdate` |
-| `applyNotchSide` | 関数 | 14899 | 1：（トップレベル） |
-| `setHeading` 📝 | 関数 | 14907 | 2：`enableHeading`、`onGeoUpdate` |
-| `updateMapDiag` | 関数 | 14915 | 2：`setHeadingUp`、（トップレベル） |
-| `applyMapRotation` 📝 | 関数 | 14926 | 2：`setHeading`、`setHeadingUp` |
-| `toggleOrientation` 📝 | 関数 | 14938 | 1：（HTML） |
-| `setHeadingUp` 📝 | 関数 | 14948 | 3：`releaseFollow`、`stopTracking`、`toggleOrientation` |
-| `ME_DOT_R` 📝 | 定数 | 14984 | 2：`SPOT_CLEAR_PX`、`SPOT_FADE_PX` |
-| `SPOT_CLEAR_PX` | 定数 | 14985 | 1：`paintSpotlightPane` |
-| `SPOT_FADE_PX` | 定数 | 14986 | 1：`paintSpotlightPane` |
-| `updateMeSpotlight` 📝 | 関数 | 14989 | 3：`onGeoUpdate`、`openMap`、`stopTracking` |
-| `SPOT_PANES` | 定数 | 14995 | 1：`paintMeSpotlight` |
-| `paintMeSpotlight` 📝 | 関数 | 14996 | 1：`updateMeSpotlight` |
-| `paintSpotlightPane` 📝 | 関数 | 15002 | 1：`paintMeSpotlight` |
-| `DTAP_MS` 📝 | 定数 | 15044 | 2：`bindDoubleTapZoom`、`flashPinHint` |
-| `DTAP_SLOP_PX` 📝 | 定数 | 15045 | 1：`bindDoubleTapZoom` |
-| `DTAP_PX_PER_ZOOM` 📝 | 定数 | 15046 | 1：`bindDoubleTapZoom` |
-| `zoomAnchor` 📝 | 関数 | 15052 | 1：`bindDoubleTapZoom` |
-| `bindDoubleTapZoom` 📝 | 関数 | 15057 | 1：`openMap` |
-| `PIN_HOLD_MS` 📝 | 定数 | 15131 | 2：`bindPinLongPress`、`showPinHold` |
-| `PIN_HOLD_SLOP_PX` 📝 | 定数 | 15132 | 1：`bindPinLongPress` |
-| `showPinHold` 📝 | 関数 | 15137 | 1：`bindPinLongPress` |
-| `hidePinHold` 📝 | 関数 | 15149 | 2：`bindPinLongPress`、`cancelPinHold` |
-| `cancelPinHold` 📝 | 関数 | 15153 | 2：`bindPinLongPress`、`closeMap` |
-| `flashPinHint` 📝 | 関数 | 15161 | 1：`bindPinLongPress` |
-| `MAP_HINT_MS` 📝 | 定数 | 15178 | 1：`showMapHint` |
-| `showMapHint` 📝 | 関数 | 15179 | 1：`openMap` |
-| `pickPinPoint` 📝 | 関数 | 15193 | 2：`bindPinLongPress`、`goCoordPoint` |
-| `bindPinLongPress` 📝 | 関数 | 15211 | 1：`openMap` |
-| `patchRotatedInput` 📝 | 関数 | 15263 | 1：`openMap` |
-| `NAME_VARIANT_GROUPS` | 定数 | 15284 | 2：`nameSearchVariants`、`normalizeSearchName` |
-| `SEARCH_VARIANT_MAX` | 定数 | 15288 | 1：`nameSearchVariants` |
-| `nameSearchVariants` | 関数 | 15292 | 1：`doMapSearch` |
-| `KANJI_VARIANT_PAIRS` | 定数 | 15311 | 2：`mtnKey`、`normalizeSearchName` |
-| `normalizeSearchName` | 関数 | 15314 | 5：`doMapSearch`、`findHyakumeizan`、`isShownMtn`、`renderSearchHist`、`sameHistPlace` |
-| `HYAKU_MATCH_KM` | 定数 | 15327 | 1：`findHyakumeizan` |
-| `findHyakumeizan` | 関数 | 15328 | 1：`renderMapResults` |
-| `gsiPlaceSearch` | 関数 | 15354 | 1：`doMapSearch` |
-| `mapSearchItems` | 状態 | 15371 | 3：`doMapSearch`、`renderMapResults`、`renderSearchHist` |
-| `setMapSearchSort` | 関数 | 15374 | 1：`renderMapResults` |
-| `renderMapResults` | 関数 | 15380 | 2：`doMapSearch`、`setMapSearchSort` |
-| `SEARCH_TIMEOUT_MS` 📝 | 定数 | 15441 | 1：`fetchJsonWithTimeout` |
-| `fetchJsonWithTimeout` 📝 | 関数 | 15442 | 2：`doMapSearch`、`gsiPlaceSearch` |
-| `doMapSearch` 📝 | 関数 | 15459 | 2：（HTML）、（トップレベル） |
-| `COORD_GO_ZOOM` | 定数 | 15582 | 1：`goCoordPoint` |
-| `COORD_OUT_MSG` | 定数 | 15583 | 1：`doMapSearch` |
-| `goCoordPoint` 📝 | 関数 | 15584 | 3：`coordGoRow`、`doMapSearch`、`renderSearchHist` |
-| `coordGoRow` 📝 | 関数 | 15591 | 1：`renderSearchHist` |
+| `HEADING_GPS_MIN_SPEED` | 定数 | 14638 | 1：`gpsCourseUsable` |
+| `HEADING_GPS_HOLD_MS` | 定数 | 14639 | 1：`compassHeadingAllowed` |
+| `gpsCourseUsable` 📝 | 関数 | 14645 | 1：`onGeoUpdate` |
+| `compassHeadingAllowed` 📝 | 関数 | 14650 | 1：`enableHeading` |
+| `updatePinVisibility` 📝 | 関数 | 14656 | 5：`openMap`、`releaseFollow`、`setLocateMode`、`startTracking`、`stopTracking` |
+| `updateMapToolButtons` 📝 | 関数 | 14663 | 5：`releaseFollow`、`setHeadingUp`、`setLocateMode`、`startTracking`、`stopTracking` |
+| `paintCompass` 📝 | 関数 | 14685 | 2：`applyMapRotation`、`updateMapToolButtons` |
+| `LOCATE_FLY_S` | 定数 | 14703 | 1：`locateFlyToMe` |
+| `locateFlyToMe` 📝 | 関数 | 14705 | 2：`onGeoUpdate`、`setLocateMode` |
+| `cycleLocate` 📝 | 関数 | 14711 | 1：（HTML） |
+| `setLocateMode` 📝 | 関数 | 14717 | 2：`cycleLocate`、`toggleOrientation` |
+| `startTracking` 📝 | 関数 | 14735 | 1：`setLocateMode` |
+| `releaseFollow` 📝 | 関数 | 14754 | 3：`pickMapPoint`、`pickPinPoint`、`selectFav` |
+| `stopTracking` 📝 | 関数 | 14767 | 3：`closeMap`、`setLocateMode`、`startTracking` |
+| `onGeoUpdate` 📝 | 関数 | 14784 | 1：`startTracking` |
+| `drawMe` 📝 | 関数 | 14805 | 3：`applyMapRotation`、`onGeoUpdate`、`setHeading` |
+| `enableHeading` 📝 | 関数 | 14838 | 1：`toggleOrientation` |
+| `screenAngle` | 関数 | 14870 | 3：`applyNotchSide`、`enableHeading`、`showOrientDiag` |
+| `screenTiltDeg` 📝 | 関数 | 14889 | 1：`showOrientDiag` |
+| `showOrientDiag` 📝 | 関数 | 14895 | 2：`enableHeading`、`onGeoUpdate` |
+| `applyNotchSide` | 関数 | 14912 | 1：（トップレベル） |
+| `setHeading` 📝 | 関数 | 14920 | 2：`enableHeading`、`onGeoUpdate` |
+| `updateMapDiag` | 関数 | 14928 | 2：`setHeadingUp`、（トップレベル） |
+| `applyMapRotation` 📝 | 関数 | 14939 | 2：`setHeading`、`setHeadingUp` |
+| `toggleOrientation` 📝 | 関数 | 14951 | 1：（HTML） |
+| `setHeadingUp` 📝 | 関数 | 14961 | 3：`releaseFollow`、`stopTracking`、`toggleOrientation` |
+| `ME_DOT_R` 📝 | 定数 | 14997 | 2：`SPOT_CLEAR_PX`、`SPOT_FADE_PX` |
+| `SPOT_CLEAR_PX` | 定数 | 14998 | 1：`paintSpotlightPane` |
+| `SPOT_FADE_PX` | 定数 | 14999 | 1：`paintSpotlightPane` |
+| `updateMeSpotlight` 📝 | 関数 | 15002 | 3：`onGeoUpdate`、`openMap`、`stopTracking` |
+| `SPOT_PANES` | 定数 | 15008 | 1：`paintMeSpotlight` |
+| `paintMeSpotlight` 📝 | 関数 | 15009 | 1：`updateMeSpotlight` |
+| `paintSpotlightPane` 📝 | 関数 | 15015 | 1：`paintMeSpotlight` |
+| `DTAP_MS` 📝 | 定数 | 15057 | 2：`bindDoubleTapZoom`、`flashPinHint` |
+| `DTAP_SLOP_PX` 📝 | 定数 | 15058 | 1：`bindDoubleTapZoom` |
+| `DTAP_PX_PER_ZOOM` 📝 | 定数 | 15059 | 1：`bindDoubleTapZoom` |
+| `zoomAnchor` 📝 | 関数 | 15065 | 1：`bindDoubleTapZoom` |
+| `bindDoubleTapZoom` 📝 | 関数 | 15070 | 1：`openMap` |
+| `PIN_HOLD_MS` 📝 | 定数 | 15144 | 2：`bindPinLongPress`、`showPinHold` |
+| `PIN_HOLD_SLOP_PX` 📝 | 定数 | 15145 | 1：`bindPinLongPress` |
+| `showPinHold` 📝 | 関数 | 15150 | 1：`bindPinLongPress` |
+| `hidePinHold` 📝 | 関数 | 15162 | 2：`bindPinLongPress`、`cancelPinHold` |
+| `cancelPinHold` 📝 | 関数 | 15166 | 2：`bindPinLongPress`、`closeMap` |
+| `flashPinHint` 📝 | 関数 | 15174 | 1：`bindPinLongPress` |
+| `MAP_HINT_MS` 📝 | 定数 | 15191 | 1：`showMapHint` |
+| `showMapHint` 📝 | 関数 | 15192 | 1：`openMap` |
+| `pickPinPoint` 📝 | 関数 | 15206 | 2：`bindPinLongPress`、`goCoordPoint` |
+| `bindPinLongPress` 📝 | 関数 | 15224 | 1：`openMap` |
+| `patchRotatedInput` 📝 | 関数 | 15276 | 1：`openMap` |
+| `NAME_VARIANT_GROUPS` | 定数 | 15297 | 2：`nameSearchVariants`、`normalizeSearchName` |
+| `SEARCH_VARIANT_MAX` | 定数 | 15301 | 1：`nameSearchVariants` |
+| `nameSearchVariants` | 関数 | 15305 | 1：`doMapSearch` |
+| `KANJI_VARIANT_PAIRS` | 定数 | 15324 | 2：`mtnKey`、`normalizeSearchName` |
+| `normalizeSearchName` | 関数 | 15327 | 5：`doMapSearch`、`findHyakumeizan`、`isShownMtn`、`renderSearchHist`、`sameHistPlace` |
+| `HYAKU_MATCH_KM` | 定数 | 15340 | 1：`findHyakumeizan` |
+| `findHyakumeizan` | 関数 | 15341 | 1：`renderMapResults` |
+| `gsiPlaceSearch` | 関数 | 15367 | 1：`doMapSearch` |
+| `mapSearchItems` | 状態 | 15384 | 3：`doMapSearch`、`renderMapResults`、`renderSearchHist` |
+| `setMapSearchSort` | 関数 | 15387 | 1：`renderMapResults` |
+| `renderMapResults` | 関数 | 15393 | 2：`doMapSearch`、`setMapSearchSort` |
+| `SEARCH_TIMEOUT_MS` 📝 | 定数 | 15454 | 1：`fetchJsonWithTimeout` |
+| `fetchJsonWithTimeout` 📝 | 関数 | 15455 | 2：`doMapSearch`、`gsiPlaceSearch` |
+| `doMapSearch` 📝 | 関数 | 15472 | 2：（HTML）、（トップレベル） |
+| `COORD_GO_ZOOM` | 定数 | 15595 | 1：`goCoordPoint` |
+| `COORD_OUT_MSG` | 定数 | 15596 | 1：`doMapSearch` |
+| `goCoordPoint` 📝 | 関数 | 15597 | 3：`coordGoRow`、`doMapSearch`、`renderSearchHist` |
+| `coordGoRow` 📝 | 関数 | 15604 | 1：`renderSearchHist` |
 
 ## 検索の履歴（選んだ地点）
 
-行 15611〜
+行 15624〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `SEARCH_HIST_KEY` | 定数 | 15619 | 2：`loadSearchHist`、`saveSearchHist` |
-| `SEARCH_HIST_MAX` | 定数 | 15620 | 1：`addSearchHist` |
-| `loadSearchHist` | 関数 | 15622 | 3：`addSearchHist`、`removeSearchHist`、`renderSearchHist` |
-| `saveSearchHist` | 関数 | 15629 | 3：`addSearchHist`、`mtnClearButton`、`removeSearchHist` |
-| `sameHistPlace` | 関数 | 15633 | 1：`addSearchHist` |
-| `addSearchHist` 📝 | 関数 | 15637 | 3：`goCoordPoint`、`renderMapResults`、`renderSearchHist` |
-| `removeSearchHist` | 関数 | 15647 | 1：`renderSearchHist` |
-| `renderSearchHist` 📝 | 関数 | 15656 | 3：`mtnClearButton`、`renderMtnSection`、（トップレベル） |
+| `SEARCH_HIST_KEY` | 定数 | 15632 | 2：`loadSearchHist`、`saveSearchHist` |
+| `SEARCH_HIST_MAX` | 定数 | 15633 | 1：`addSearchHist` |
+| `loadSearchHist` | 関数 | 15635 | 3：`addSearchHist`、`removeSearchHist`、`renderSearchHist` |
+| `saveSearchHist` | 関数 | 15642 | 3：`addSearchHist`、`mtnClearButton`、`removeSearchHist` |
+| `sameHistPlace` | 関数 | 15646 | 1：`addSearchHist` |
+| `addSearchHist` 📝 | 関数 | 15650 | 3：`goCoordPoint`、`renderMapResults`、`renderSearchHist` |
+| `removeSearchHist` | 関数 | 15660 | 1：`renderSearchHist` |
+| `renderSearchHist` 📝 | 関数 | 15669 | 3：`mtnClearButton`、`renderMtnSection`、（トップレベル） |
 
 ## 手元の山の検索（#171・第1段階）
 
-行 15739〜
+行 15752〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `MTN_SEARCH` 📝 | 定数 | 15747 | 7：`addMtnHist`、`mtnHistBoost`、`mtnMatchKey`、`mtnTagChip`、`mtnTierBoost`、`mtnTopTier` ほか1 |
-| `MTN_HIST_KEY` | 定数 | 15757 | 2：`loadMtnHist`、`saveMtnHist` |
-| `MTN_KA_GROUP` | 定数 | 15765 | 1：`mtnKey` |
-| `mtnKey` 📝 | 関数 | 15766 | 2：`buildPeakIndex`、`mtnSearch` |
-| `editDistance` | 関数 | 15776 | 1：`mtnMatchKey` |
-| `mtnMatchKey` | 関数 | 15791 | 1：`mtnMatchScore` |
-| `mtnMatchScore` | 関数 | 15806 | 1：`mtnSearch` |
-| `mtnTopTier` | 関数 | 15813 | 3：`mtnTagChip`、`mtnTierBoost`、`renderMtnSection` |
-| `mtnTierBoost` | 関数 | 15817 | 1：`mtnSearch` |
-| `mtnHistBoost` | 関数 | 15823 | 1：`mtnSearch` |
-| `mtnRoleInfo` | 関数 | 15834 | 1：`buildPeakIndex` |
-| `buildPeakIndex` 📝 | 関数 | 15853 | 1：`ensureMtnIndex` |
-| `loadPeakMeta` | 関数 | 15881 | 1：`ensureMtnIndex` |
-| `ensureMtnIndex` | 関数 | 15888 | 2：`doMapSearch`、`renderSearchHist` |
-| `mtnById` | 関数 | 15898 | 1：`renderMtnSection` |
-| `loadMtnHist` | 関数 | 15903 | 4：`addMtnHist`、`mtnSearch`、`removeMtnHist`、`renderMtnSection` |
-| `saveMtnHist` | 関数 | 15910 | 3：`addMtnHist`、`mtnClearButton`、`removeMtnHist` |
-| `addMtnHist` 📝 | 関数 | 15913 | 1：`pickMtn` |
-| `removeMtnHist` | 関数 | 15921 | 1：`renderMtnSection` |
-| `mtnDistOrigin` | 関数 | 15927 | 1：`renderMtnSection` |
-| `mtnSearch` 📝 | 関数 | 15936 | 1：`renderMtnSection` |
-| `mtnNameCmp` | 関数 | 15951 | 2：`mtnSortList`、`renderMtnSection` |
-| `mtnSortList` | 関数 | 15956 | 1：`renderMtnSection` |
-| `mtnDisplayName` | 関数 | 15967 | 1：`mtnRowEl` |
-| `pickMtn` 📝 | 関数 | 15973 | 1：`mtnRowEl` |
-| `mtnTagChip` | 関数 | 15983 | 1：`mtnRowEl` |
-| `mtnRowEl` | 関数 | 16000 | 1：`renderMtnSection` |
-| `mtnHead` | 関数 | 16036 | 1：`renderMtnSection` |
-| `mtnClearButton` | 関数 | 16046 | 2：`renderMtnSection`、`renderSearchHist` |
-| `mtnShown` | 状態 | 16062 | 2：`isShownMtn`、`renderMtnSection` |
-| `renderMtnSection` 📝 | 関数 | 16063 | 2：`doMapSearch`、`renderSearchHist` |
-| `MTN_DUP_KM` | 定数 | 16139 | 1：`isShownMtn` |
-| `isShownMtn` | 関数 | 16140 | 1：`doMapSearch` |
+| `MTN_SEARCH` 📝 | 定数 | 15760 | 7：`addMtnHist`、`mtnHistBoost`、`mtnMatchKey`、`mtnTagChip`、`mtnTierBoost`、`mtnTopTier` ほか1 |
+| `MTN_HIST_KEY` | 定数 | 15770 | 2：`loadMtnHist`、`saveMtnHist` |
+| `MTN_KA_GROUP` | 定数 | 15778 | 1：`mtnKey` |
+| `mtnKey` 📝 | 関数 | 15779 | 2：`buildPeakIndex`、`mtnSearch` |
+| `editDistance` | 関数 | 15789 | 1：`mtnMatchKey` |
+| `mtnMatchKey` | 関数 | 15804 | 1：`mtnMatchScore` |
+| `mtnMatchScore` | 関数 | 15819 | 1：`mtnSearch` |
+| `mtnTopTier` | 関数 | 15826 | 3：`mtnTagChip`、`mtnTierBoost`、`renderMtnSection` |
+| `mtnTierBoost` | 関数 | 15830 | 1：`mtnSearch` |
+| `mtnHistBoost` | 関数 | 15836 | 1：`mtnSearch` |
+| `mtnRoleInfo` | 関数 | 15847 | 1：`buildPeakIndex` |
+| `buildPeakIndex` 📝 | 関数 | 15866 | 1：`ensureMtnIndex` |
+| `loadPeakMeta` | 関数 | 15894 | 1：`ensureMtnIndex` |
+| `ensureMtnIndex` | 関数 | 15901 | 2：`doMapSearch`、`renderSearchHist` |
+| `mtnById` | 関数 | 15911 | 1：`renderMtnSection` |
+| `loadMtnHist` | 関数 | 15916 | 4：`addMtnHist`、`mtnSearch`、`removeMtnHist`、`renderMtnSection` |
+| `saveMtnHist` | 関数 | 15923 | 3：`addMtnHist`、`mtnClearButton`、`removeMtnHist` |
+| `addMtnHist` 📝 | 関数 | 15926 | 1：`pickMtn` |
+| `removeMtnHist` | 関数 | 15934 | 1：`renderMtnSection` |
+| `mtnDistOrigin` | 関数 | 15940 | 1：`renderMtnSection` |
+| `mtnSearch` 📝 | 関数 | 15949 | 1：`renderMtnSection` |
+| `mtnNameCmp` | 関数 | 15964 | 2：`mtnSortList`、`renderMtnSection` |
+| `mtnSortList` | 関数 | 15969 | 1：`renderMtnSection` |
+| `mtnDisplayName` | 関数 | 15980 | 1：`mtnRowEl` |
+| `pickMtn` 📝 | 関数 | 15986 | 1：`mtnRowEl` |
+| `mtnTagChip` | 関数 | 15996 | 1：`mtnRowEl` |
+| `mtnRowEl` | 関数 | 16013 | 1：`renderMtnSection` |
+| `mtnHead` | 関数 | 16049 | 1：`renderMtnSection` |
+| `mtnClearButton` | 関数 | 16059 | 2：`renderMtnSection`、`renderSearchHist` |
+| `mtnShown` | 状態 | 16075 | 2：`isShownMtn`、`renderMtnSection` |
+| `renderMtnSection` 📝 | 関数 | 16076 | 2：`doMapSearch`、`renderSearchHist` |
+| `MTN_DUP_KM` | 定数 | 16152 | 1：`isShownMtn` |
+| `isShownMtn` | 関数 | 16153 | 1：`doMapSearch` |
 
 ## 座標の表記（DD・DMS・DDM・度分秒）— v4.109.0
 
-行 16149〜
+行 16162〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `coordParts` | 関数 | 16154 | 3：`fmtDDM`、`fmtDMS`、`fmtJpDMS` |
-| `fmtDMS` | 関数 | 16159 | 1：`coordFormats` |
-| `fmtDDM` | 関数 | 16164 | 1：`coordFormats` |
-| `fmtJpDMS` | 関数 | 16168 | 1：`coordFormats` |
-| `UTM_BANDS` | 定数 | 16179 | 2：`toUTM`、`utmBandRange` |
-| `utmZone` | 関数 | 16180 | 1：`toUTM` |
-| `toUTM` 📝 | 関数 | 16192 | 2：`coordFormats`、`parseUtmMgrs` |
-| `fmtUTM` | 関数 | 16213 | 1：`coordFormats` |
-| `fmtMGRS` | 関数 | 16216 | 1：`coordFormats` |
-| `fromUTM` 📝 | 関数 | 16230 | 2：`utmCellInBand`、`utmResult` |
-| `coordFormats` | 関数 | 16251 | 1：`openCoordSheet` |
+| `coordParts` | 関数 | 16167 | 3：`fmtDDM`、`fmtDMS`、`fmtJpDMS` |
+| `fmtDMS` | 関数 | 16172 | 1：`coordFormats` |
+| `fmtDDM` | 関数 | 16177 | 1：`coordFormats` |
+| `fmtJpDMS` | 関数 | 16181 | 1：`coordFormats` |
+| `UTM_BANDS` | 定数 | 16192 | 2：`toUTM`、`utmBandRange` |
+| `utmZone` | 関数 | 16193 | 1：`toUTM` |
+| `toUTM` 📝 | 関数 | 16205 | 2：`coordFormats`、`parseUtmMgrs` |
+| `fmtUTM` | 関数 | 16226 | 1：`coordFormats` |
+| `fmtMGRS` | 関数 | 16229 | 1：`coordFormats` |
+| `fromUTM` 📝 | 関数 | 16243 | 2：`utmCellInBand`、`utmResult` |
+| `coordFormats` | 関数 | 16264 | 1：`openCoordSheet` |
 
 ## 座標の入力を読む（v4.158.0・findings-09 の B・第1段）
 
-行 16287〜
+行 16300〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `COORD_JP` | 定数 | 16297 | 1：`coordInJapan` |
-| `COORD_NUM` | 定数 | 16300 | 2：`COORD_COMP_POST`、`COORD_COMP_PRE` |
-| `COORD_LABEL` | 定数 | 16303 | 3：`COORD_COMP_POST`、`COORD_COMP_PRE`、`parseCoordInput` |
-| `COORD_COMP_PRE` | 定数 | 16304 | 1：`parseCoordWith` |
-| `COORD_COMP_POST` | 定数 | 16305 | 1：`parseCoordWith` |
-| `COORD_SEP` | 定数 | 16306 | 1：`parseCoordWith` |
-| `coordInJapan` | 関数 | 16307 | 2：`parseCoordWith`、`utmResult` |
-| `parseCoordComp` | 関数 | 16310 | 1：`parseCoordWith` |
-| `UTM_IN` | 定数 | 16336 | 1：`parseUtmMgrs` |
-| `MGRS_IN` | 定数 | 16337 | 1：`parseUtmMgrs` |
-| `MGRS_ROWS` | 定数 | 16338 | 1：`parseUtmMgrs` |
-| `utmBandRange` | 関数 | 16339 | 2：`parseUtmMgrs`、`utmCellInBand` |
-| `utmCellInBand` 📝 | 関数 | 16344 | 1：`utmResult` |
-| `utmResult` | 関数 | 16349 | 1：`parseUtmMgrs` |
-| `parseUtmMgrs` 📝 | 関数 | 16356 | 1：`parseCoordInput` |
-| `parseCoordInput` 📝 | 関数 | 16380 | 2：`doMapSearch`、`renderSearchHist` |
-| `parseCoordWith` | 関数 | 16392 | 1：`parseCoordInput` |
-| `copyText` | 関数 | 16426 | 2：`copyBootLog`、`openCoordSheet` |
-| `flashCopied` | 関数 | 16439 | 1：`openCoordSheet` |
-| `openCoordSheet` | 関数 | 16447 | 2：`renderFavList`、`renderSearchHist` |
-| `closeCoordSheet` | 関数 | 16489 | 1：（HTML） |
+| `COORD_JP` | 定数 | 16310 | 1：`coordInJapan` |
+| `COORD_NUM` | 定数 | 16313 | 2：`COORD_COMP_POST`、`COORD_COMP_PRE` |
+| `COORD_LABEL` | 定数 | 16316 | 3：`COORD_COMP_POST`、`COORD_COMP_PRE`、`parseCoordInput` |
+| `COORD_COMP_PRE` | 定数 | 16317 | 1：`parseCoordWith` |
+| `COORD_COMP_POST` | 定数 | 16318 | 1：`parseCoordWith` |
+| `COORD_SEP` | 定数 | 16319 | 1：`parseCoordWith` |
+| `coordInJapan` | 関数 | 16320 | 2：`parseCoordWith`、`utmResult` |
+| `parseCoordComp` | 関数 | 16323 | 1：`parseCoordWith` |
+| `UTM_IN` | 定数 | 16349 | 1：`parseUtmMgrs` |
+| `MGRS_IN` | 定数 | 16350 | 1：`parseUtmMgrs` |
+| `MGRS_ROWS` | 定数 | 16351 | 1：`parseUtmMgrs` |
+| `utmBandRange` | 関数 | 16352 | 2：`parseUtmMgrs`、`utmCellInBand` |
+| `utmCellInBand` 📝 | 関数 | 16357 | 1：`utmResult` |
+| `utmResult` | 関数 | 16362 | 1：`parseUtmMgrs` |
+| `parseUtmMgrs` 📝 | 関数 | 16369 | 1：`parseCoordInput` |
+| `parseCoordInput` 📝 | 関数 | 16393 | 2：`doMapSearch`、`renderSearchHist` |
+| `parseCoordWith` | 関数 | 16405 | 1：`parseCoordInput` |
+| `copyText` | 関数 | 16439 | 2：`copyBootLog`、`openCoordSheet` |
+| `flashCopied` | 関数 | 16452 | 1：`openCoordSheet` |
+| `openCoordSheet` | 関数 | 16460 | 2：`renderFavList`、`renderSearchHist` |
+| `closeCoordSheet` | 関数 | 16502 | 1：（HTML） |
 
 ## FAVORITES
 
-行 16501〜
+行 16514〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `loadFavs` 📝 | 関数 | 16504 | 10：`assignSpot`、`favPrefetchTargets`、`migrateSpotsOutOfFavs`、`renderAreaPanel`、`renderFavList`、`returnToFavs` ほか4 |
-| `saveFavs` 📝 | 関数 | 16508 | 6：`assignSpot`、`migrateSpotsOutOfFavs`、`renderFavList`、`returnToFavs`、`saveCurrentAsFav`、`toggleFavStar` |
-| `FAV_PREFETCH_DELAY_MS` | 定数 | 16521 | 1：（トップレベル） |
-| `FAV_PREFETCH_GAP_MS` | 定数 | 16522 | 1：`prefetchFavs` |
-| `FAV_PREFETCH_FRESH_MS` | 定数 | 16523 | 1：`prefetchFavs` |
-| `FAV_WIND_RADIUS` | 定数 | 16524 | 1：`favWindPoints` |
-| `favPrefetch` | 状態 | 16525 | 2：`prefetchFavs`、`renderFavPrefetch` |
-| `wxRecordExact` 📝 | 関数 | 16527 | 2：`prefetchFavs`、`renderFavPrefetch` |
-| `favWindPoints` 📝 | 関数 | 16532 | 1：`prefetchFavs` |
-| `favPrefetchTargets` | 関数 | 16541 | 2：`prefetchFavs`、`renderFavPrefetch` |
-| `favPrefetchWait` | 関数 | 16544 | 1：`prefetchFavs` |
-| `prefetchFavs` 📝 | 関数 | 16545 | 2：`renderFavPrefetch`、（トップレベル） |
-| `renderFavPrefetch` 📝 | 関数 | 16606 | 2：`openFav`、`prefetchFavs` |
-| `toggleFavSpots` | 関数 | 16638 | 1：（HTML） |
-| `openFav` 📝 | 関数 | 16642 | 1：（HTML） |
-| `closeFav` 📝 | 関数 | 16648 | 2：`renderFavList`、（HTML） |
-| `renderFavList` 📝 | 関数 | 16652 | 3：`openFav`、`saveCurrentAsFav`、`toggleFavSpots` |
-| `saveCurrentAsFav` 📝 | 関数 | 16801 | 1：（HTML） |
+| `loadFavs` 📝 | 関数 | 16517 | 10：`assignSpot`、`favPrefetchTargets`、`migrateSpotsOutOfFavs`、`renderAreaPanel`、`renderFavList`、`returnToFavs` ほか4 |
+| `saveFavs` 📝 | 関数 | 16521 | 6：`assignSpot`、`migrateSpotsOutOfFavs`、`renderFavList`、`returnToFavs`、`saveCurrentAsFav`、`toggleFavStar` |
+| `FAV_PREFETCH_DELAY_MS` | 定数 | 16534 | 1：（トップレベル） |
+| `FAV_PREFETCH_GAP_MS` | 定数 | 16535 | 1：`prefetchFavs` |
+| `FAV_PREFETCH_FRESH_MS` | 定数 | 16536 | 1：`prefetchFavs` |
+| `FAV_WIND_RADIUS` | 定数 | 16537 | 1：`favWindPoints` |
+| `favPrefetch` | 状態 | 16538 | 2：`prefetchFavs`、`renderFavPrefetch` |
+| `wxRecordExact` 📝 | 関数 | 16540 | 2：`prefetchFavs`、`renderFavPrefetch` |
+| `favWindPoints` 📝 | 関数 | 16545 | 1：`prefetchFavs` |
+| `favPrefetchTargets` | 関数 | 16554 | 2：`prefetchFavs`、`renderFavPrefetch` |
+| `favPrefetchWait` | 関数 | 16557 | 1：`prefetchFavs` |
+| `prefetchFavs` 📝 | 関数 | 16558 | 2：`renderFavPrefetch`、（トップレベル） |
+| `renderFavPrefetch` 📝 | 関数 | 16619 | 2：`openFav`、`prefetchFavs` |
+| `toggleFavSpots` | 関数 | 16651 | 1：（HTML） |
+| `openFav` 📝 | 関数 | 16655 | 1：（HTML） |
+| `closeFav` 📝 | 関数 | 16661 | 2：`renderFavList`、（HTML） |
+| `renderFavList` 📝 | 関数 | 16665 | 3：`openFav`、`saveCurrentAsFav`、`toggleFavSpots` |
+| `saveCurrentAsFav` 📝 | 関数 | 16814 | 1：（HTML） |
 
 ## RANKING（全国山域ランキング）
 
-行 16812〜
+行 16825〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `RANK_WINDOW_START` 📝 | 定数 | 16818 | 1：`rankHourWindow` |
-| `RANK_WINDOW_END` | 定数 | 16819 | 1：`rankHourWindow` |
-| `RANK_MAX_AHEAD` | 定数 | 16820 | 1：`openRank` |
-| `rankFetchCache` | 状態 | 16823 | 1：`fetchRankData` |
-| `rankDates` | 状態 | 16824 | 4：`openRank`、`refreshRanking`、`setRankDate`、`updateMapWhen` |
-| `loadAreas` 📝 | 関数 | 16827 | 7：`buildRanking`、`doMapSearch`、`drawAreas`、`ensureMtnIndex`、`fetchRankData`、`fillReliability` ほか1 |
-| `fmtDateISO` | 関数 | 16836 | 7：`fillReliability`、`judgePeakDay`、`openRank`、`rankHourWindow`、`refreshRanking`、`resolveRankDates` ほか1 |
-| `resolveRankDates` 📝 | 関数 | 16841 | 2：`openRank`、`setRankDate` |
-| `fetchRankData` 📝 | 関数 | 16866 | 1：`buildRanking` |
-| `rankHourWindow` 📝 | 関数 | 16909 | 3：`judgePeakDay`、`refreshRanking`、`updateMapWhen` |
-| `judgePeakDay` 📝 | 関数 | 16918 | 1：`buildRanking` |
-| `buildRanking` 📝 | 関数 | 16941 | 1：`refreshRanking` |
-| `rankGradeChar` | 関数 | 16979 | 2：`refreshRanking`、`renderRankList` |
-| `rankDowChar` | 関数 | 16980 | 2：`renderRankList`、`updateMapWhen` |
-| `bestPeakOf` 📝 | 関数 | 16985 | 1：`renderRankList` |
-| `renderRankList` 📝 | 関数 | 16995 | 1：`refreshRanking` |
-| `gotoPeak` 📝 | 関数 | 17079 | 2：`renderRankList`、`renderSnowList` |
-| `refreshRanking` 📝 | 関数 | 17088 | 2：`openRank`、`setRankDate` |
-| `setRankDate` 📝 | 関数 | 17123 | 1：（HTML） |
-| `openRank` 📝 | 関数 | 17133 | 1：（HTML） |
-| `closeRank` 📝 | 関数 | 17145 | 2：`gotoPeak`、（HTML） |
+| `RANK_WINDOW_START` 📝 | 定数 | 16831 | 1：`rankHourWindow` |
+| `RANK_WINDOW_END` | 定数 | 16832 | 1：`rankHourWindow` |
+| `RANK_MAX_AHEAD` | 定数 | 16833 | 1：`openRank` |
+| `rankFetchCache` | 状態 | 16836 | 1：`fetchRankData` |
+| `rankDates` | 状態 | 16837 | 4：`openRank`、`refreshRanking`、`setRankDate`、`updateMapWhen` |
+| `loadAreas` 📝 | 関数 | 16840 | 7：`buildRanking`、`doMapSearch`、`drawAreas`、`ensureMtnIndex`、`fetchRankData`、`fillReliability` ほか1 |
+| `fmtDateISO` | 関数 | 16849 | 7：`fillReliability`、`judgePeakDay`、`openRank`、`rankHourWindow`、`refreshRanking`、`resolveRankDates` ほか1 |
+| `resolveRankDates` 📝 | 関数 | 16854 | 2：`openRank`、`setRankDate` |
+| `fetchRankData` 📝 | 関数 | 16879 | 1：`buildRanking` |
+| `rankHourWindow` 📝 | 関数 | 16922 | 3：`judgePeakDay`、`refreshRanking`、`updateMapWhen` |
+| `judgePeakDay` 📝 | 関数 | 16931 | 1：`buildRanking` |
+| `buildRanking` 📝 | 関数 | 16954 | 1：`refreshRanking` |
+| `rankGradeChar` | 関数 | 16992 | 2：`refreshRanking`、`renderRankList` |
+| `rankDowChar` | 関数 | 16993 | 2：`renderRankList`、`updateMapWhen` |
+| `bestPeakOf` 📝 | 関数 | 16998 | 1：`renderRankList` |
+| `renderRankList` 📝 | 関数 | 17008 | 1：`refreshRanking` |
+| `gotoPeak` 📝 | 関数 | 17092 | 2：`renderRankList`、`renderSnowList` |
+| `refreshRanking` 📝 | 関数 | 17101 | 2：`openRank`、`setRankDate` |
+| `setRankDate` 📝 | 関数 | 17136 | 1：（HTML） |
+| `openRank` 📝 | 関数 | 17146 | 1：（HTML） |
+| `closeRank` 📝 | 関数 | 17158 | 2：`gotoPeak`、（HTML） |
 
 ## 新雪ランキング（直近24hの新雪＋今夜〜明朝12hの予想降雪）
 
-行 17149〜
+行 17162〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `setRankTab` 📝 | 関数 | 17160 | 1：（HTML） |
-| `setWindMode` | 関数 | 17169 | 1：`windModeChips` |
-| `setAmedasElement` 📝 | 関数 | 17176 | 1：`amedasElementChips` |
-| `setSatBand` 📝 | 関数 | 17184 | 1：`satBandChips` |
-| `setSnowFilter` 📝 | 関数 | 17192 | 1：（HTML） |
-| `loadSnowSpots` 📝 | 関数 | 17200 | 1：`refreshSnowRanking` |
-| `refreshSnowRanking` 📝 | 関数 | 17209 | 1：`setRankTab` |
-| `renderSnowList` 📝 | 関数 | 17238 | 2：`refreshSnowRanking`、`setSnowFilter` |
-| `degToDir` 📝 | 関数 | 17296 | 1：`renderSnowList` |
+| `setRankTab` 📝 | 関数 | 17173 | 1：（HTML） |
+| `setWindMode` | 関数 | 17182 | 1：`windModeChips` |
+| `setAmedasElement` 📝 | 関数 | 17189 | 1：`amedasElementChips` |
+| `setSatBand` 📝 | 関数 | 17197 | 1：`satBandChips` |
+| `setSnowFilter` 📝 | 関数 | 17205 | 1：（HTML） |
+| `loadSnowSpots` 📝 | 関数 | 17213 | 1：`refreshSnowRanking` |
+| `refreshSnowRanking` 📝 | 関数 | 17222 | 1：`setRankTab` |
+| `renderSnowList` 📝 | 関数 | 17251 | 2：`refreshSnowRanking`、`setSnowFilter` |
+| `degToDir` 📝 | 関数 | 17309 | 1：`renderSnowList` |
 
 ## LOCALSTORAGE – 最終地点
 
-行 17303〜
+行 17316〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `saveLast` 📝 | 関数 | 17306 | 1：`applyWeatherJson` |
-| `loadLast` 📝 | 関数 | 17309 | 1：（トップレベル） |
+| `saveLast` 📝 | 関数 | 17319 | 1：`applyWeatherJson` |
+| `loadLast` 📝 | 関数 | 17322 | 1：（トップレベル） |
 
 ## LOADING OVERLAY
 
-行 17314〜
+行 17327〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `showLoading` 📝 | 関数 | 17317 | 3：`fetchGPS`、`fetchWeather`、（トップレベル） |
-| `hideLoading` 📝 | 関数 | 17323 | 4：`fetchGPS`、`fetchWeather`、`render`、（トップレベル） |
+| `showLoading` 📝 | 関数 | 17330 | 3：`fetchGPS`、`fetchWeather`、（トップレベル） |
+| `hideLoading` 📝 | 関数 | 17336 | 4：`fetchGPS`、`fetchWeather`、`render`、（トップレベル） |
 
 ## 天気図（気象庁の速報天気図・予想天気図）
 
-行 17368〜
+行 17381〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `WXMAP_LIST_URL` | 定数 | 17384 | 1：`loadWxMapList` |
-| `WXMAP_PNG_BASE` | 定数 | 17385 | 1：`renderWxMap` |
-| `isWxMapOpen` | 関数 | 17395 | 1：`renderWxMap` |
-| `openWxMap` | 関数 | 17400 | 1：（HTML） |
-| `closeWxMap` | 関数 | 17404 | 1：（HTML） |
-| `setWxMapWhen` | 関数 | 17407 | 1：（HTML） |
-| `setWxMapArea` | 関数 | 17413 | 1：（HTML） |
-| `loadWxMapList` | 関数 | 17421 | 1：`renderWxMap` |
-| `wxMapParseName` | 関数 | 17437 | 1：`wxMapPick` |
-| `wxMapJst` | 関数 | 17447 | 1：`renderWxMap` |
-| `wxMapPick` | 関数 | 17456 | 1：`renderWxMap` |
-| `toggleWxMapZoom` | 関数 | 17471 | 2：`renderWxMap`、（HTML） |
-| `renderWxMap` | 関数 | 17481 | 3：`openWxMap`、`setWxMapArea`、`setWxMapWhen` |
+| `WXMAP_LIST_URL` | 定数 | 17397 | 1：`loadWxMapList` |
+| `WXMAP_PNG_BASE` | 定数 | 17398 | 1：`renderWxMap` |
+| `isWxMapOpen` | 関数 | 17408 | 1：`renderWxMap` |
+| `openWxMap` | 関数 | 17413 | 1：（HTML） |
+| `closeWxMap` | 関数 | 17417 | 1：（HTML） |
+| `setWxMapWhen` | 関数 | 17420 | 1：（HTML） |
+| `setWxMapArea` | 関数 | 17426 | 1：（HTML） |
+| `loadWxMapList` | 関数 | 17434 | 1：`renderWxMap` |
+| `wxMapParseName` | 関数 | 17450 | 1：`wxMapPick` |
+| `wxMapJst` | 関数 | 17460 | 1：`renderWxMap` |
+| `wxMapPick` | 関数 | 17469 | 1：`renderWxMap` |
+| `toggleWxMapZoom` | 関数 | 17484 | 2：`renderWxMap`、（HTML） |
+| `renderWxMap` | 関数 | 17494 | 3：`openWxMap`、`setWxMapArea`、`setWxMapWhen` |
 
 ## AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）
 
-行 17510〜
+行 17523〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `toggleOutlook` 📝 | 関数 | 17513 | 1：（HTML） |
-| `loadOutlook` 📝 | 関数 | 17516 | 1：（トップレベル） |
-| `escapeHtml` 📝 | 関数 | 17537 | 14：`drawAmedas`、`drawAreas`、`drawPoi`、`layerEditRows`、`loadOutlook`、`poiTypeChips` ほか8 |
-| `BOOT_GEO_WAIT_MS` 📝 | 定数 | 17547 | 1：（トップレベル） |
+| `toggleOutlook` 📝 | 関数 | 17526 | 1：（HTML） |
+| `loadOutlook` 📝 | 関数 | 17529 | 1：（トップレベル） |
+| `escapeHtml` 📝 | 関数 | 17550 | 14：`drawAmedas`、`drawAreas`、`drawPoi`、`layerEditRows`、`loadOutlook`、`poiTypeChips` ほか8 |
+| `BOOT_GEO_WAIT_MS` 📝 | 定数 | 17560 | 1：（トップレベル） |
 

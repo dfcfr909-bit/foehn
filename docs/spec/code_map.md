@@ -430,7 +430,7 @@ ADR-0011 と同じ形になる。`setWxSource` の帯がその唯一の歯止め
 | `updateMapWhen()` | 山域の色が「いつの判定か」を上部に出す（`#map-when`） | 約 5297 |
 | `areaShape(area)` | 山域の中心（峰の重心）と半径 | 約 5285 |
 | `haversineKm(...)` | 2点間の距離(km)。山域の広がりを測る | 約 5275 |
-| `loadAmedas()` | アメダス実測の取得 | 約 5255 |
+| `loadAmedas()` | アメダス実測の取得。10 分ごとの map に無い項目（積雪など）は正時の map で補う（v4.190.0） | 約 5255 |
 | `drawAmedas(bounds, opacity)` | 表示範囲ぶんの点を描く（最大140地点） | 約 5283 |
 | `WIND_FIELD_LEVELS` / `WIND_FIELD_MODES` | 高度別の風の場の層の表（10m/925/900/850/800/700・どのモデルにあるか）と AUTO＋手動 | 約 7200 |
 | `loadTerrainRef()` / `zRefAt(i, j)` | 地形表（基準標高 z_ref）→ ADR-0012 | 約 7240 |

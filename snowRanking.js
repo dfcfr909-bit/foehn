@@ -55,6 +55,14 @@
     return `${m[1]}${m[2]}${m[3]}${m[4]}${m[5]}00`;
   }
 
+  /** 正時の map のファイル名（YYYYMMDDhh0000）。
+   *  ⚠ 積雪（snow・snow24h など）は**正時の map にしか載らない**。10 分ごとの map には無い
+   *    （2026-12-04 00:40 JST の1回を Actions で確かめた：00:40 の map は snow 0 件、00:00 の map は 333 件）。
+   *    latest_time（10 分刻み）の map を読んでいた頃は、毎時 0〜9 分以外は補正が一度も効かず「季節外」と出ていた */
+  function hourlyStamp(stamp) {
+    return typeof stamp === 'string' && /^\d{14}$/.test(stamp) ? stamp.slice(0, 10) + '0000' : null;
+  }
+
   function haversineKm(lat1, lon1, lat2, lon2) {
     const R = 6371;
     const toRad = d => d * Math.PI / 180;
@@ -395,7 +403,8 @@
       ]);
       const stamp = parseLatestTime(latestText);
       if (!stamp) throw new Error('latest_time.txt を解釈できない');
-      const map = await getJson(`${AMEDAS_BASE}/data/map/${stamp}.json`, fetchImpl);
+      // 積雪は正時の map にしか載らない（hourlyStamp の注記）
+      const map = await getJson(`${AMEDAS_BASE}/data/map/${hourlyStamp(stamp)}.json`, fetchImpl);
       stations = snowStations(map, table);
       if (!stations.length) notes.push('積雪を観測しているアメダスがありません（季節外）。補正なしで表示します。');
     } catch (e) {
@@ -444,7 +453,7 @@
     // 定数
     PAST_HOURS, NEXT_HOURS, K_MIN, K_MAX, K_MIN_MODEL_CM, STATION_MAX_KM, WIND_WARN_MS,
     // 純粋関数
-    dmsToDeg, parseLatestTime, haversineKm,
+    dmsToDeg, parseLatestTime, hourlyStamp, haversineKm,
     slrFromTemp, slrLabel, effectiveSnowCm, computeK,
     snowStations, pickStation, confidenceOf,
     findNowIndex, windowRange, accumulate, sumSnowfall, windStats,
