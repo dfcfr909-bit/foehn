@@ -27,6 +27,7 @@ on:
           - gust-obs
           - snow-thunder
           - snow-verify
+          - snow-rank
           - wind-profile
       peak:
         description: '（wind-vs-report のとき）峰の名前。areas.json の表記どおりに'
@@ -109,6 +110,10 @@ jobs:
       - name: 降雪の目安の標高補正を高標高アメダスで検証
         if: ${{ inputs.target == 'snow-verify' }}
         run: node scripts/probeSnowVerify.mjs | tee result.txt
+
+      - name: 新雪ランキングの答え合わせ・アメダスの補正が効かない原因（#8）
+        if: ${{ inputs.target == 'snow-rank' }}
+        run: node scripts/probeSnowRank.mjs | tee result.txt
 
       - name: 結果をサマリーへ
         if: always()

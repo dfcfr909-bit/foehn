@@ -206,7 +206,8 @@ const fetchStub = async (u) => {
     return { ok: true, json: async () => TABLE };
   }
   if (u.includes('/data/map/')) {
-    ok(u.includes('20260120141000.json'), 'map JSONのファイル名がlatest_timeから作られる', u);
+    // ⚠ 積雪は正時の map にしか載らない。latest_time（14:10）の正時（14:00）を読む（2026-12-03 の不具合）
+    ok(u.includes('20260120140000.json'), '★★map JSONは latest_time の正時のもの（積雪は正時の map にしか載らない）', u);
     return { ok: true, json: async () => MAP };
   }
   if (u.startsWith('https://api.open-meteo.com')) {
@@ -237,6 +238,8 @@ const fetchStub = async (u) => {
 };
 
 const result = await SR.fetchSnowRanking(SPOTS, { fetch: fetchStub, storage: null, now: NOW });
+ok(SR.hourlyStamp('20260120141000') === '20260120140000' && SR.hourlyStamp('20260120140000') === '20260120140000' &&
+   SR.hourlyStamp(null) === null && SR.hourlyStamp('2026012014') === null, '正時のファイル名（純関数）');
 ok(requestCount === 4, '通信は4回（latest_time・地点表・map・Open-Meteo）', requestCount);
 
 const byId = Object.fromEntries(result.rows.map(r => [r.id, r]));

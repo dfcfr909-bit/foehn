@@ -2690,7 +2690,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.189.0</span></a>
+    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.190.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -9290,6 +9290,19 @@ async function loadAmedas() {
   const map = await fetch(`${base}/data/map/${stamp}.json`).then(r => {
     if (!r.ok) throw new Error('HTTP ' + r.status); return r.json();
   });
+  /* ⚠ 積雪（snow）などは正時の map にしか載らない（10 分ごとの map には無い・snowRanking.hourlyStamp の注記）。
+       気温・風・降水は新しい 10 分ごとの値のまま、無い項目だけを正時の map で補う。取れなくても今までどおり出す（v4.190.0） */
+  // ⚠ 古い snowRanking.js（同梱ファイルはキャッシュ優先＋裏で更新）が先に当たると hourlyStamp が無い。そのときは補わずに出す
+  const hourStamp = typeof snowRanking.hourlyStamp === 'function' ? snowRanking.hourlyStamp(stamp) : null;
+  if (hourStamp && hourStamp !== stamp) {
+    try {
+      const hourly = await fetch(`${base}/data/map/${hourStamp}.json`).then(r => (r.ok ? r.json() : null));
+      for (const id of Object.keys(hourly || {})) {
+        const o = map[id] || (map[id] = {});
+        for (const k of Object.keys(hourly[id] || {})) if (!(k in o)) o[k] = hourly[id][k];
+      }
+    } catch (e) { /* 補えなくても 10 分ごとの値は出す */ }
+  }
   const stations = [];
   for (const id of Object.keys(map)) {
     const meta = table[id], obs = map[id];
