@@ -23,7 +23,7 @@
     { "id": "hakkoda-rw",    "name": "八甲田ロープウェー",     "area": "青森",   "type": "resort", "bbox": [40.61, 140.82, 40.69, 140.92] },
     { "id": "hakkoda-odake", "name": "八甲田 大岳",           "area": "青森",   "type": "bc",     "coord": [40.6589, 140.8772], "expectedAlt": 1585 },
     { "id": "geto",          "name": "夏油高原",               "area": "岩手",   "type": "resort", "bbox": [39.11, 140.83, 39.20, 140.95], "osmArea": "夏油" },
-    { "id": "kyozuka",       "name": "経塚山",                 "area": "岩手",   "type": "bc",     "coord": [39.163, 140.803], "expectedAlt": 1373, "osmPeak": "経塚山" },
+    { "id": "kyozuka",       "name": "経塚山",                 "area": "岩手",   "type": "bc",     "coord": [39.1809, 140.8887], "expectedAlt": 1373 },
     { "id": "zao",           "name": "蔵王温泉",               "area": "山形",   "type": "resort", "bbox": [38.14, 140.37, 38.20, 140.47], "osmArea": "蔵王温泉" },
     { "id": "zao-kumano",    "name": "蔵王 熊野岳",           "area": "山形",   "type": "bc",     "coord": [38.1438, 140.4399], "expectedAlt": 1841 },
     { "id": "tengendai",     "name": "天元台高原",             "area": "山形",   "type": "resort", "bbox": [37.73, 140.04, 37.81, 140.14] },
