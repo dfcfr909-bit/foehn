@@ -35,8 +35,9 @@ function decodePng(buf) {
   }
   const raw = inflateSync(Buffer.concat(idat));
   const ch = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
-  if (bitDepth !== 8) throw new Error(`bitDepth ${bitDepth} は読まない（colorType ${colorType}）`);
-  const bpp = ch, stride = w * bpp, out = Buffer.alloc(w * h * 4);
+  if (bitDepth !== 8 && !(colorType === 3 && [1, 2, 4].includes(bitDepth))) throw new Error(`bitDepth ${bitDepth} は読まない（colorType ${colorType}）`);
+  const bpp = Math.max(1, (ch * bitDepth) >> 3), stride = Math.ceil(w * ch * bitDepth / 8), out = Buffer.alloc(w * h * 4);
+  const idx = new Uint8Array(w * h);
   let prev = Buffer.alloc(stride), q = 0;
   for (let y = 0; y < h; y++) {
     const f = raw[q++], line = Buffer.from(raw.subarray(q, q + stride)); q += stride;
@@ -50,14 +51,15 @@ function decodePng(buf) {
     }
     for (let x = 0; x < w; x++) {
       const o = (y * w + x) * 4;
-      if (colorType === 3) { const k = line[x]; out[o] = palette[k * 3]; out[o + 1] = palette[k * 3 + 1]; out[o + 2] = palette[k * 3 + 2]; out[o + 3] = trns && k < trns.length ? trns[k] : 255; }
+      if (colorType === 3) { const k = bitDepth === 8 ? line[x] : (line[(x * bitDepth) >> 3] >> (8 - bitDepth - ((x * bitDepth) & 7))) & ((1 << bitDepth) - 1); idx[y * w + x] = k; out[o] = palette[k * 3]; out[o + 1] = palette[k * 3 + 1]; out[o + 2] = palette[k * 3 + 2]; out[o + 3] = trns && k < trns.length ? trns[k] : 255; }
       else if (colorType === 6) { line.copy(out, o, x * 4, x * 4 + 4); }
       else if (colorType === 2) { out[o] = line[x * 3]; out[o + 1] = line[x * 3 + 1]; out[o + 2] = line[x * 3 + 2]; out[o + 3] = 255; }
       else { out[o] = out[o + 1] = out[o + 2] = line[x * ch]; out[o + 3] = ch === 2 ? line[x * 2 + 1] : 255; }
     }
     prev = line;
   }
-  return { w, h, rgba: out, colorType };
+  const pal = palette ? Array.from({ length: palette.length / 3 }, (_, k) => hex(palette[k * 3], palette[k * 3 + 1], palette[k * 3 + 2], trns && k < trns.length ? trns[k] : 255)) : null;
+  return { w, h, rgba: out, colorType, bitDepth, idx, pal };
 }
 function tilePixel(lat, lon, z) {
   const n = 2 ** z, rad = lat * Math.PI / 180;
@@ -84,6 +86,12 @@ async function partLegend() {
     const idx = [...js.matchAll(/snowd|snowf24h|snowf/g)].map(m => m.index).slice(0, 6);
     console.log(`  ${s}（${js.length} 文字・snow の出現 ${idx.length}）`);
     for (const i of idx) console.log(`    …${js.slice(Math.max(0, i - 250), i + 400).replace(/\s+/g, ' ')}…`);
+  }
+  for (const u of ['https://www.data.jma.go.jp/stats/mdrr/snc_rct/legend.html']) {
+    try { const t = await (await fetch(u, { signal: AbortSignal.timeout(20000) })).text();
+      console.log(`  ${u}：${t.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 1500)}`);
+      for (const m of t.matchAll(/(?:bgcolor|background(?:-color)?)\s*[:=]\s*["']?(#[0-9a-fA-F]{6}|rgb\([^)]+\))/g)) console.log(`    色 ${m[1]}`);
+    } catch (e) { console.log(`  ${u} → ${e.message}`); }
   }
   // 凡例の画像・JSON の置き場の候補
   for (const u of ['https://www.jma.go.jp/bosai/snow/const/legend.json', 'https://www.jma.go.jp/bosai/jmatile/const/legend.json',
@@ -113,7 +121,8 @@ async function partTiles() {
         const k = hex(r.png.rgba[i], r.png.rgba[i + 1], r.png.rgba[i + 2], r.png.rgba[i + 3]);
         counts.set(k, (counts.get(k) || 0) + 1);
       }
-      console.log(`    色の種類 ${counts.size}（colorType ${r.png.colorType}）：${[...counts].sort((a, b) => b[1] - a[1]).slice(0, 16).map(([k, n]) => `${k}×${n}`).join(' ')}`);
+      if (r.png.pal) console.log(`    パレット（番号順）：${r.png.pal.map((c, k) => `${k}:${c}`).join(' ')}`);
+      console.log(`    色の種類 ${counts.size}（colorType ${r.png.colorType}・${r.png.bitDepth}bit）：${[...counts].sort((a, b) => b[1] - a[1]).slice(0, 16).map(([k, n]) => `${k}×${n}`).join(' ')}`);
       // 25 地点の画素（同じズームでタイルが違えば取り直す）
       const cache = new Map();
       const rows = [];
@@ -123,9 +132,10 @@ async function partTiles() {
         const tile = cache.get(key);
         if (!tile.png) { rows.push(`${s.name}=—`); continue; }
         const o = (tp.py * tile.png.w + tp.px) * 4, d = tile.png.rgba;
-        rows.push(`${s.name}=${hex(d[o], d[o + 1], d[o + 2], d[o + 3])}`);
+        rows.push(`${s.name}=${tile.png.pal ? `[${tile.png.idx[tp.py * tile.png.w + tp.px]}]` : ''}${hex(d[o], d[o + 1], d[o + 2], d[o + 3])}`);
       }
       console.log(`    地点の色：${rows.join(' ')}`);
+      // 時系列：同じ地点（西吾妻山）の過去の実況の色（解析の値が時間とともにどう変わるか）
       break;   // 取れたズームで止める
     }
   }
@@ -179,9 +189,26 @@ out geom;` }), headers: { 'User-Agent': 'NagiNavi-probe/1.0 (+https://dfcfr909-b
   }
 }
 
+async function partGsiName() {
+  console.log('\n## 4. 国土地理院の地名検索「経塚山」「夏油高原」');
+  for (const q of ['経塚山', '夏油高原', '夏油高原スキー場']) {
+    try {
+      const j = await (await fetch(`https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(20000) })).json();
+      for (const f of (j || []).slice(0, 12)) {
+        const [lon, lat] = f.geometry.coordinates;
+        let el = null;
+        try { const g = await (await fetch(`https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php?lon=${lon}&lat=${lat}&outtype=JSON`)).json(); el = Math.round(Number(g.elevation)); } catch (e) { /* 無い */ }
+        console.log(`  ${q}：${f.properties.title}（${lat}, ${lon}）標高 ${el}m`);
+        await sleep(250);
+      }
+    } catch (e) { console.log(`  ${q} → ${e.message}`); }
+  }
+}
+
 async function main() {
+  try { await partGsiName(); } catch (e) { console.log(`地名検索：失敗（${e.message}）`); }
   try { await partLegend(); } catch (e) { console.log(`凡例：失敗（${e.message}）`); }
   try { await partTiles(); } catch (e) { console.log(`タイル：失敗（${e.message}）`); }
-  try { await partGeto(); } catch (e) { console.log(`夏油：失敗（${e.message}）`); }
+
 }
 main().catch(e => { console.error(e); process.exit(1); });
