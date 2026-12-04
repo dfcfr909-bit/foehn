@@ -138,7 +138,11 @@ ok(bad.length === 6, '★osmArea は resort・osmPeak は bc・読めない正�
 const usedArea = seed.spots.filter(x => x.osmArea).map(x => x.id);
 ok(['kandatsu', 'iwappara', 'nakazato', 'oguna', 'iwakura', 'zao', 'daikura', 'nango', 'grandeco', 'geto'].every(id => usedArea.includes(id)),
   '★取り違えた地点（湯沢周辺・オグナと岩鞍・蔵王温泉・南会津・グランデコ・夏油）は名前で引く', usedArea);
-ok(['kyozuka', 'maehotaka'].every(id => (seed.spots.find(x => x.id === id) || {}).osmPeak), '★経塚山・前武尊は山名で引く');
+ok((seed.spots.find(x => x.id === 'maehotaka') || {}).osmPeak, '★前武尊は山名で引く');
+// 経塚山（焼石）は OSM に山頂が無い（同名は奥州市の 513m の別の山だけ）。国土地理院の地名検索の座標を種に書く（2026-12-04）
+const kyo = seed.spots.find(x => x.id === 'kyozuka') || {};
+ok(!kyo.osmPeak && Array.isArray(kyo.coord) && Math.abs(kyo.coord[0] - 39.1809) < 0.002 && Math.abs(kyo.coord[1] - 140.8887) < 0.002,
+  '★経塚山は国土地理院の地名検索の座標（OSM の同名の別の山を引かない）', kyo);
 const zao = seed.spots.find(x => x.id === 'zao');
 ok(zao && zao.bbox[0] > 38.131, '蔵王温泉の bbox は宮城側の刈田リフト（38.128〜38.131）を含まない', zao && zao.bbox);
 
