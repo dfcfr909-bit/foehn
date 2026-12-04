@@ -205,10 +205,53 @@ async function partGsiName() {
   }
 }
 
+/* ---------- 5. 色の段階 → cm を、アメダスの実測と突き合わせて割り出す ----------
+ * 凡例の置き場が見つからない。アメダスの観測点の上の画素（amds_* は観測そのものの点・snowd は解析の格子）の段階と、
+ * 同じ時刻の正時の map の snow / snow24h を並べ、段階ごとの実測の最小〜最大を出す（境界の推定。推測で断定しない） */
+async function partCalib() {
+  console.log('\n## 5. 色の段階と実測（アメダス）の対応');
+  const times = await (await fetch(`${BASE}/targetTimes.json`)).json();
+  const obs = times.filter(t => t.basetime === t.validtime).sort((a, b) => (a.validtime < b.validtime ? 1 : -1))[0];
+  // 時刻表は UTC。アメダスの map は JST
+  const u = obs.validtime, d = new Date(Date.UTC(+u.slice(0, 4), +u.slice(4, 6) - 1, +u.slice(6, 8), +u.slice(8, 10)) + 9 * 3600e3);
+  const p2 = n => String(n).padStart(2, '0');
+  const jst = `${d.getUTCFullYear()}${p2(d.getUTCMonth() + 1)}${p2(d.getUTCDate())}${p2(d.getUTCHours())}0000`;
+  const table = await (await fetch('https://www.jma.go.jp/bosai/amedas/const/amedastable.json')).json();
+  const map = await (await fetch(`https://www.jma.go.jp/bosai/amedas/data/map/${jst}.json`)).json();
+  console.log(`  タイル ${u}（UTC）↔ アメダス ${jst}（JST）`);
+  const sts = Object.entries(map).filter(([, v]) => Array.isArray(v.snow) && v.snow[0] != null).map(([id, v]) => {
+    const t = table[id]; return { id, name: t.kjName, lat: t.lat[0] + t.lat[1] / 60, lon: t.lon[0] + t.lon[1] / 60, alt: t.alt,
+      snow: v.snow[0], snow24h: Array.isArray(v.snow24h) ? v.snow24h[0] : null };
+  });
+  console.log(`  積雪の実測がある地点 ${sts.length}・うち積雪 1cm 以上 ${sts.filter(s => s.snow >= 1).length}`);
+  const cache = new Map();
+  const classAt = async (el, s, z) => {
+    const tp = tilePixel(s.lat, s.lon, z), key = `${el}/${tp.x}/${tp.y}`;
+    if (!cache.has(key)) { cache.set(key, await getTile(`${BASE}/${obs.basetime}/none/${obs.validtime}/surf/${el}/${z}/${tp.x}/${tp.y}.png`)); await sleep(100); }
+    const t = cache.get(key);
+    return t.png ? t.png.idx[tp.py * t.png.w + tp.px] : null;
+  };
+  for (const [el, key] of [['amds_snowd', 'snow'], ['snowd', 'snow'], ['amds_snowf24h', 'snow24h'], ['snowf24h', 'snow24h']]) {
+    const by = new Map(), pairs = [];
+    for (const s of sts) {
+      if (s[key] == null) continue;
+      // amds_* は点で描かれるので、周り 1 画素も見て、透明でない段階を拾う
+      const c = await classAt(el, s, 10);
+      if (c == null) continue;
+      if (!by.has(c)) by.set(c, []);
+      by.get(c).push(s[key]); pairs.push(`${s.name}${s[key]}cm→[${c}]`);
+    }
+    console.log(`  ${el}（${key}）`);
+    for (const c of [...by.keys()].sort((a, b) => a - b)) {
+      const v = by.get(c).sort((a, b) => a - b);
+      console.log(`    段階[${c}]：${v.length}地点・実測 ${v[0]}〜${v[v.length - 1]}cm（${v.slice(0, 30).join(',')}）`);
+    }
+    console.log(`    例：${pairs.filter(x => !/→\[[0-3]\]/.test(x) || /[1-9]\d*cm/.test(x)).slice(0, 40).join(' ')}`);
+  }
+}
+
 async function main() {
-  try { await partGsiName(); } catch (e) { console.log(`地名検索：失敗（${e.message}）`); }
-  try { await partLegend(); } catch (e) { console.log(`凡例：失敗（${e.message}）`); }
-  try { await partTiles(); } catch (e) { console.log(`タイル：失敗（${e.message}）`); }
+  try { await partCalib(); } catch (e) { console.log(`対応：失敗（${e.message}）`); }
 
 }
 main().catch(e => { console.error(e); process.exit(1); });
