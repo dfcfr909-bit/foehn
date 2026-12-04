@@ -28,6 +28,7 @@ on:
           - snow-thunder
           - snow-verify
           - snow-rank
+          - snow-sources
           - wind-profile
       peak:
         description: '（wind-vs-report のとき）峰の名前。areas.json の表記どおりに'
@@ -114,6 +115,10 @@ jobs:
       - name: 新雪ランキングの答え合わせ・アメダスの補正が効かない原因（#8）
         if: ${{ inputs.target == 'snow-rank' }}
         run: node scripts/probeSnowRank.mjs | tee result.txt
+
+      - name: 積雪の情報源（夏油・経塚の OSM／気象庁の解析積雪深の置き場と CORS）（#8）
+        if: ${{ inputs.target == 'snow-sources' }}
+        run: node scripts/probeSnowSources.mjs | tee result.txt
 
       - name: 結果をサマリーへ
         if: always()
