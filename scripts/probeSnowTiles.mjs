@@ -250,7 +250,35 @@ async function partCalib() {
   }
 }
 
+/* ---------- 0. タイルの CORS（ブラウザの canvas で画素を読めるか） ----------
+ * 時刻表（JSON）の Access-Control-Allow-Origin は確かめたが、タイル（PNG）は未確認だった（2026-12-19 のレビューの指摘）。
+ * アプリは fetch → blob → createImageBitmap で読むので、PNG に ACAO が無いとブラウザでは読めない */
+async function partCors() {
+  console.log('## 0. タイルの CORS・パレット');
+  const times = await (await fetch(`${BASE}/targetTimes.json`)).json();
+  const obs = times.filter(t => t.basetime === t.validtime).sort((a, b) => (a.validtime < b.validtime ? 1 : -1))[0];
+  console.log(`  実況 ${obs.validtime}（UTC）`);
+  const sp = SPOTS.find(x => x.id === 'nishiazuma') || SPOTS[0];
+  for (const el of ['snowd', 'snowf24h']) {
+    for (const z of [10, 8]) {
+      const t = tilePixel(sp.lat, sp.lon, z);
+      const url = `${BASE}/${obs.basetime}/none/${obs.validtime}/surf/${el}/${z}/${t.x}/${t.y}.png`;
+      try {
+        const r = await fetch(url, { headers: { Origin: 'https://dfcfr909-bit.github.io' }, signal: AbortSignal.timeout(20000) });
+        const h = k => r.headers.get(k) ?? '—';
+        console.log(`  ${el} z${z} → ${r.status} acao=${h('access-control-allow-origin')} type=${h('content-type')} len=${h('content-length')} cache=${h('cache-control')}`);
+        if (r.ok && z === 10) {
+          const png = decodePng(Buffer.from(await r.arrayBuffer()));
+          console.log(`    パレット：${(png.pal || []).map((c, k) => `${k}:${c}`).join(' ')}`);
+        }
+      } catch (e) { console.log(`  ${el} z${z} → ${e.message}`); }
+    }
+  }
+}
+
 async function main() {
+  try { await partCors(); } catch (e) { console.log(`CORS：失敗（${e.message}）`); }
+  if (!process.argv.includes('--all')) return;   // 以下は 2026-12-04 に実施済み（時間がかかる）。要るときだけ --all
   try { await partCalib(); } catch (e) { console.log(`対応：失敗（${e.message}）`); }
 
 }
