@@ -2307,6 +2307,7 @@ html, body {
 }
 .snow-cond .warn { color: var(--c-col); font-weight: 700; }
 .snow-src { font-size: 9px; color: var(--text3); margin-top: 2px; }
+.snow-ana { font-size: 10px; color: var(--text2); margin-top: 2px; }
 .snow-total {
   align-self: center;
   text-align: right;
@@ -2690,7 +2691,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.190.0</span></a>
+    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.191.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -17169,6 +17170,11 @@ let snowSpots = null;      // data/spots.json（初回fetch後キャッシュ）
 let snowResult = null;     // 直近の推定結果
 let snowFilter = 'all';    // all / resort / bc
 let snowLoading = false;
+/* 気象庁の解析積雪深・解析降雪量（照合用。順位には使わない・snowRanking.fetchSnowAnalysis）。
+   ランキングとは別に取り、フィルタを替えても消えないようにここに持つ。
+   連続で取り直したとき古い応答が後から上書きしないよう、世代の番号で捨てる */
+let snowAnalysis = null;
+let snowAnalysisGen = 0;
 
 function setRankTab(tab) {
   document.querySelectorAll('.rank-tab').forEach(b =>
@@ -17234,6 +17240,7 @@ async function refreshSnowRanking() {
         '<code>node scripts/buildSpots.mjs</code> を実行してください。</div>';
       return;
     }
+    startSnowAnalysis(spots);   // ランキングの成否と切り離して取る（圏外でも控えを出せるように）
     snowResult = await snowRanking.fetchSnowRanking(spots);
     renderSnowList();
   } catch (e) {
@@ -17242,15 +17249,62 @@ async function refreshSnowRanking() {
       ? '<br>地点データが未生成です。<code>node scripts/buildSpots.mjs</code> を実行して<br>' +
         '<code>data/spots.json</code> をコミットしてください。'
       : '';
-    list.innerHTML = `<div class="snow-msg">取得失敗: ${e.message}${hint}</div>`;
+    list.innerHTML = `<div class="snow-msg">取得失敗: ${e.message}${hint}</div>` +
+      '<div id="snow-ana-only"></div>';
+    renderSnowAnalysisOnly();
   } finally {
     snowLoading = false;
   }
 }
 
+// 解析を取りに行く。届いたら一覧を描き直す（ランキングが失敗していれば解析だけを出す）
+function startSnowAnalysis(spots) {
+  // ⚠ 古い snowRanking.js（SW の控え）には fetchSnowAnalysis が無い。そのときは黙って出さない
+  if (typeof snowRanking === 'undefined' || typeof snowRanking.fetchSnowAnalysis !== 'function') return;
+  const gen = ++snowAnalysisGen;
+  snowRanking.fetchSnowAnalysis(spots).then(a => {
+    if (gen !== snowAnalysisGen) return;   // 新しい取り直しが始まっている
+    snowAnalysis = a;
+    if (snowResult) renderSnowList(); else renderSnowAnalysisOnly();
+  }).catch(() => { /* 取れず控えも無い。行を出さないだけ */ });
+}
+
+// 地点ごとの解析の1行（無ければ空）。ラベルはエンジンの表から引く（控えには段階の鍵しか入っていない）
+function snowAnalysisLine(id) {
+  if (!snowAnalysis || !snowAnalysis.bySpot || typeof snowRanking.analysisLabel !== 'function') return '';
+  const v = snowAnalysis.bySpot[id];
+  if (!v) return '';
+  const d = snowRanking.analysisLabel('snowd', v.snowd);
+  const f = snowRanking.analysisLabel('snowf24h', v.snowf24h);
+  if (d == null && f == null) return '';
+  const parts = [];
+  if (d != null) parts.push(`積雪 ${escapeHtml(d)}`);
+  if (f != null) parts.push(`24h降雪 ${escapeHtml(f)}`);
+  return `<div class="snow-ana">気象庁解析 ${parts.join(' ／ ')}</div>`;
+}
+
+function snowAnalysisNote() {
+  if (!snowAnalysis) return '';
+  const when = escapeHtml(snowRanking.analysisTimeLabel(snowAnalysis.validtime));
+  return `<div class="snow-msg">積雪・24h降雪は気象庁の解析積雪深・解析降雪量（${when}${snowAnalysis.stale ? '・前回の取得' : ''}）。` +
+    'その地点を含む約5km格子の値で、画像の色を段階に読み替えた推定です。順位には使っていません。</div>';
+}
+
+// ランキングが取れなかったとき（圏外など）に、解析だけを地点名つきで出す
+function renderSnowAnalysisOnly() {
+  const box = document.getElementById('snow-ana-only');
+  if (!box || !snowAnalysis || !snowSpots) return;
+  const rows = snowSpots.filter(s => snowFilter === 'all' || s.type === snowFilter)
+    .map(s => ({ s, line: snowAnalysisLine(s.id) })).filter(x => x.line);
+  if (!rows.length) { box.innerHTML = ''; return; }
+  box.innerHTML = rows.map(({ s, line }) =>
+    `<div class="snow-row"><div class="snow-main"><div class="snow-name-line"><span class="snow-name">${escapeHtml(s.name)}</span>` +
+    `<span class="snow-alt">${escapeHtml(String(s.elevation))}m</span></div>${line}</div></div>`).join('') + snowAnalysisNote();
+}
+
 function renderSnowList() {
   const list = document.getElementById('snow-list');
-  if (!snowResult) return;
+  if (!snowResult) { renderSnowAnalysisOnly(); return; }
   const rows = snowResult.rows.filter(r => snowFilter === 'all' || r.type === snowFilter);
   if (!rows.length) {
     list.innerHTML = '<div class="snow-msg">該当する地点がありません。</div>';
@@ -17288,6 +17342,7 @@ function renderSnowList() {
             <span>${slr}</span><span>${temp}</span>
             <span class="${r.windWarn ? 'warn' : ''}">${wind}</span>
           </div>
+          ${snowAnalysisLine(r.id)}
           <div class="snow-src">${escapeHtml(src)} ／ 信頼度 ${CONF_LABEL[r.confidence]}</div>
         </div>
         <div class="snow-total"><b>${r.totalCm.toFixed(1)}</b><span>cm 合計</span></div>
@@ -17295,7 +17350,7 @@ function renderSnowList() {
   }).join('');
   const notes = (snowResult.notes || []).length
     ? `<div class="snow-msg">${snowResult.notes.map(escapeHtml).join('<br>')}</div>` : '';
-  list.innerHTML = html + notes;
+  list.innerHTML = html + notes + snowAnalysisNote();
   // 地点名を押したらその地点の96hメテオグラムへ（登山指数タブの峰名と同じ振る舞い）
   list.querySelectorAll('.spot-link').forEach(btn => {
     btn.addEventListener('click', () => {

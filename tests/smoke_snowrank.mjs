@@ -354,6 +354,110 @@ for (const name of ['judgePoint', 'abcScore', 'abcScoreInv', 'THRESH']) {
 }
 ok(html.includes('function judgePoint'), '本体のjudgePointは残っている（消していない）');
 
+/* ---------------- 気象庁の解析積雪深・解析降雪量（照合用・v4.191.0） ---------------- */
+{
+  // タイル番号：西吾妻山 (37.7381, 140.1408) の z10（Actions の調べと同じ式）
+  const tp = SR.analysisTilePixel(37.7381, 140.1408, 10);
+  ok(tp.z === 10 && tp.x === 910 && tp.y === 395, '解析のタイル番号（z10・西吾妻山は 910/395）', tp);
+  ok(tp.px >= 0 && tp.px <= 255 && tp.py >= 0 && tp.py <= 255, 'タイルの中の画素は 0〜255', tp);
+  ok(SR.ANALYSIS_ZOOM === 10, '★ズームは確かめた z10（z8 は縮小で色が混ざるか未確認）', SR.ANALYSIS_ZOOM);
+  // 色の分類（パレットは Actions run 50427888308 の値）
+  const C = (el, hex, a = 255) => SR.classifyAnalysisColor(el, [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16), a]);
+  ok(C('snowd', 'a0d2ff') === 4 && C('snowd', '218cff') === 5 && C('snowd', '0041ff') === 6 && C('snowd', 'faf500') === 7 && C('snowd', 'b40068') === 10,
+    '★積雪深のパレット色→段階（4〜10）');
+  ok(C('snowf24h', 'f2f2ff') === 4 && C('snowf24h', 'a0d2ff') === 5 && C('snowf24h', '218cff') === 6 && C('snowf24h', 'b40068') === 11,
+    '★24h降雪のパレット色→段階（要素ごとに番号がずれる：#a0d2ff は積雪 4・降雪 5）');
+  ok(C('snowd', 'ffffff', 0) === 'none' && C('snowf24h', '000000', 0) === 'none', '透明は「なし」');
+  ok(C('snowd', '238afb') === 5, '色管理の僅かなずれは最寄りの色に寄せる');
+  ok(C('snowd', '808080') === null && C('snowd', '00ff00') === null, '★どのパレット色からも遠い色は読めない扱い（別の段階として黙って読まない）');
+  ok(SR.classifyAnalysisColor('nope', [0, 0, 0, 255]) === null, '知らない要素は null');
+  // ラベル（区切りは docs/snow_ranking.md の突き合わせ）
+  const L = SR.analysisLabel;
+  ok(L('snowd', 4) === '5cm未満' && L('snowd', 5) === '5〜20cm' && L('snowd', 6) === '20〜50cm' && L('snowd', 7) === '50cm以上' && L('snowd', 10) === '50cm以上',
+    '★積雪の区切り（7以上は境界未確認なので「50cm以上」にまとめる）');
+  ok(/目安/.test(L('snowf24h', 4)) && /目安/.test(L('snowf24h', 5)) && /目安/.test(L('snowf24h', 11)) && !/^\d/.test(L('snowf24h', 5)),
+    '★24h降雪は cm を言い切らない（少・中・多＋目安）', [L('snowf24h', 4), L('snowf24h', 5), L('snowf24h', 6)]);
+  ok(L('snowd', 'none') === 'なし' && L('snowd', 3) === null && L('snowd', null) === null, 'なし／知らない鍵／null');
+  // 時刻の選択と JST の表示
+  const times = [
+    { basetime: '20261219010000', validtime: '20261219040000', elements: ['snowd', 'snowf24h'] },   // 予報（使わない）
+    { basetime: '20261219000000', validtime: '20261219000000', elements: ['snowd', 'snowf24h'] },
+    { basetime: '20261219010000', validtime: '20261219010000', elements: ['snowd', 'snowf24h', 'snowf12h'] },
+    { basetime: '20261219020000', validtime: '20261219020000', elements: ['snowd'] },                // 24h が無い
+  ];
+  const pick = SR.pickAnalysisTime(times);
+  ok(pick && pick.validtime === '20261219010000', '★実況（basetime=validtime）で両方の要素を含む最新を選ぶ', pick);
+  ok(SR.pickAnalysisTime([]) === null && SR.pickAnalysisTime(null) === null, '時刻表が空なら null');
+  ok(SR.analysisTimeLabel('20261219010000') === '12/19 10時' && SR.analysisTimeLabel('20261231150000') === '1/1 0時',
+    '★時刻は JST（UTC+9・日付の繰り上がり）', [SR.analysisTimeLabel('20261219010000'), SR.analysisTimeLabel('20261231150000')]);
+
+  // 取得：偽の fetch と readPixels（画素の座標 px → 色を決める）
+  const ASPOTS = [
+    { id: 'a', name: 'A', lat: 37.7381, lon: 140.1408 },
+    { id: 'b', name: 'B', lat: 37.7300, lon: 140.1500 },   // a と同じ z10 タイル
+    { id: 'c', name: 'C', lat: 40.6589, lon: 140.8772 },   // 別のタイル
+  ];
+  const T = { basetime: '20261219010000', validtime: '20261219010000', elements: ['snowd', 'snowf24h'] };
+  const mkStore = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), m }; };
+  const okRes = body => ({ ok: true, status: 200, json: async () => body, blob: async () => body });
+  const reqs = [];
+  const fetchA = (fail = () => false) => async url => {
+    reqs.push(url);
+    if (url.endsWith('/targetTimes.json')) return okRes([T]);
+    if (fail(url)) return { ok: false, status: 404 };
+    const m = url.match(/surf\/(snowd|snowf24h)\/10\/(\d+)\/(\d+)\.png$/);
+    return okRes({ el: m[1], x: +m[2], y: +m[3] });
+  };
+  // 積雪は #0041ff（段階6）、24h降雪は #f2f2ff（段階4）
+  const readPx = async (blob, pts) => pts.map(() => (blob.el === 'snowd' ? [0x00, 0x41, 0xff, 255] : [0xf2, 0xf2, 0xff, 255]));
+  const NOW_A = new Date(Date.UTC(2026, 11, 19, 1, 30));
+  reqs.length = 0;
+  const st = mkStore();
+  const a1 = await SR.fetchSnowAnalysis(ASPOTS, { fetch: fetchA(), readPixels: readPx, cache: st, now: NOW_A });
+  ok(a1.validtime === '20261219010000' && !a1.stale && a1.failedTiles === 0, '解析を取得できる', a1);
+  ok(a1.bySpot.a.snowd === 6 && a1.bySpot.a.snowf24h === 4 && a1.bySpot.c.snowd === 6, '地点ごとに段階の鍵', a1.bySpot);
+  const tiles = reqs.filter(u => u.endsWith('.png'));
+  ok(tiles.length === 4, '★同じタイルの地点はまとめて1枚（3地点・2タイル × 2要素 = 4枚）', tiles);
+  ok(tiles.every(u => u.startsWith('https://www.jma.go.jp/bosai/jmatile/data/snow/20261219010000/none/20261219010000/surf/')), 'タイルの URL の形', tiles[0]);
+  const saved = JSON.parse(st.getItem(SR.ANALYSIS_CACHE_KEY));
+  ok(saved && saved.validtime === '20261219010000' && saved.bySpot.a.snowd === 6 && !/cm|目安/.test(JSON.stringify(saved)),
+    '★控えには段階の鍵だけ（ラベルを入れない＝区切りを直しても古い表記が残らない）', saved);
+  // 一部のタイルだけ失敗：その地点のその要素だけ null・控えは上書きしない
+  const st2 = mkStore();
+  st2.setItem(SR.ANALYSIS_CACHE_KEY, JSON.stringify({ validtime: '20261219000000', bySpot: { a: { snowd: 5, snowf24h: 5 } } }));
+  const a2 = await SR.fetchSnowAnalysis(ASPOTS, { fetch: fetchA(u => /snowf24h\/10\/910\//.test(u)), readPixels: readPx, cache: st2, now: NOW_A });
+  ok(!a2.stale && a2.failedTiles === 1 && a2.bySpot.a.snowf24h === null && a2.bySpot.a.snowd === 6 && a2.bySpot.c.snowf24h === 4,
+    '★一部のタイルだけ失敗：その地点のその要素だけ出さない（控えへは戻さない）', a2);
+  ok(JSON.parse(st2.getItem(SR.ANALYSIS_CACHE_KEY)).validtime === '20261219000000', '★一部失敗では控えを上書きしない');
+  // 全部失敗（圏外）：控えを stale で返す
+  const offline = async () => { throw new Error('offline'); };
+  const a3 = await SR.fetchSnowAnalysis(ASPOTS, { fetch: offline, readPixels: readPx, cache: st, now: NOW_A });
+  ok(a3.stale === true && a3.validtime === '20261219010000' && a3.bySpot.a.snowd === 6, '★圏外では控えを「前回の取得」として返す', a3);
+  const a3b = await SR.fetchSnowAnalysis(ASPOTS, { fetch: fetchA(u => u.endsWith('.png')), readPixels: readPx, cache: st, now: NOW_A });
+  ok(a3b.stale === true, '全タイルの失敗も控えへ戻る', a3b);
+  // 7日より古い控えは使わない
+  const late = new Date(NOW_A.getTime() + 8 * 86400e3);
+  let threw = false;
+  try { await SR.fetchSnowAnalysis(ASPOTS, { fetch: offline, readPixels: readPx, cache: st, now: late }); } catch (e) { threw = true; }
+  ok(threw, '★7日より古い控えは出さない（投げる）');
+  // 控えが無ければ投げる・壊れた控え・知らない鍵
+  threw = false;
+  try { await SR.fetchSnowAnalysis(ASPOTS, { fetch: offline, readPixels: readPx, cache: mkStore(), now: NOW_A }); } catch (e) { threw = true; }
+  ok(threw, '控えも無ければ投げる（表示側は行を出さない）');
+  const st3 = mkStore();
+  st3.setItem(SR.ANALYSIS_CACHE_KEY, '{壊れ');
+  threw = false;
+  try { await SR.fetchSnowAnalysis(ASPOTS, { fetch: offline, readPixels: readPx, cache: st3, now: NOW_A }); } catch (e) { threw = true; }
+  ok(threw, '壊れた控えは使わない');
+  const st4 = mkStore();
+  st4.setItem(SR.ANALYSIS_CACHE_KEY, JSON.stringify({ validtime: '20261219010000', bySpot: { a: { snowd: 99, snowf24h: '<img>' } } }));
+  const a4 = await SR.fetchSnowAnalysis(ASPOTS, { fetch: offline, readPixels: readPx, cache: st4, now: NOW_A });
+  ok(a4.bySpot.a.snowd === null && a4.bySpot.a.snowf24h === null, '★控えの知らない鍵・文字列は null に落とす', a4.bySpot);
+  // 推定（順位）には使わない：rankSpots・fetchSnowRanking のコードは解析に触れない
+  const rankSrc = SR.rankSpots.toString() + SR.fetchSnowRanking.toString();
+  ok(!/analysis|Analysis/.test(rankSrc), '★解析は順位・合計（rankSpots / fetchSnowRanking）に使わない');
+}
+
 /* ---------------- 結果 ---------------- */
 if (fails.length) {
   console.log(`FAILED ${fails.length}件:`);

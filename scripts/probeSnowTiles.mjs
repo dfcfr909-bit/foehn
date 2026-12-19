@@ -250,7 +250,65 @@ async function partCalib() {
   }
 }
 
+/* ---------- 0. タイルの CORS（ブラウザの canvas で画素を読めるか） ----------
+ * 時刻表（JSON）の Access-Control-Allow-Origin は確かめたが、タイル（PNG）は未確認だった（2026-12-19 のレビューの指摘）。
+ * アプリは fetch → blob → createImageBitmap で読むので、PNG に ACAO が無いとブラウザでは読めない */
+async function partCors() {
+  console.log('## 0. タイルの CORS・パレット');
+  const times = await (await fetch(`${BASE}/targetTimes.json`)).json();
+  const obs = times.filter(t => t.basetime === t.validtime).sort((a, b) => (a.validtime < b.validtime ? 1 : -1))[0];
+  console.log(`  実況 ${obs.validtime}（UTC）`);
+  const sp = SPOTS.find(x => x.id === 'nishiazuma') || SPOTS[0];
+  for (const el of ['snowd', 'snowf24h']) {
+    for (const z of [10, 8]) {
+      const t = tilePixel(sp.lat, sp.lon, z);
+      const url = `${BASE}/${obs.basetime}/none/${obs.validtime}/surf/${el}/${z}/${t.x}/${t.y}.png`;
+      try {
+        const r = await fetch(url, { headers: { Origin: 'https://dfcfr909-bit.github.io' }, signal: AbortSignal.timeout(20000) });
+        const h = k => r.headers.get(k) ?? '—';
+        console.log(`  ${el} z${z} → ${r.status} acao=${h('access-control-allow-origin')} type=${h('content-type')} len=${h('content-length')} cache=${h('cache-control')}`);
+        if (r.ok && z === 10) {
+          const png = decodePng(Buffer.from(await r.arrayBuffer()));
+          console.log(`    パレット：${(png.pal || []).map((c, k) => `${k}:${c}`).join(' ')}`);
+        }
+      } catch (e) { console.log(`  ${el} z${z} → ${e.message}`); }
+    }
+  }
+}
+
+/* ---------- 0b. 雪の無い所のタイルは 404 か（2026-12-19 のレビューの指摘） ----------
+ * 突き合わせの地点数が 333 に届かない（積雪 215・24h 183）。タイルの取れなかった地点を黙って飛ばしていたため。
+ * 「雪の無いタイルは配信されない（404）」なら、アプリは 404 を「なし」と扱う必要がある */
+async function partStatus() {
+  console.log('\n## 0b. タイルの応答の状態（雪の無い所・全地点）');
+  const times = await (await fetch(`${BASE}/targetTimes.json`)).json();
+  const obs = times.filter(t => t.basetime === t.validtime).sort((a, b) => (a.validtime < b.validtime ? 1 : -1))[0];
+  const places = [['東京', 35.68, 139.77], ['房総沖の海', 34.5, 141.5], ['宇都宮', 36.56, 139.88], ['那覇', 26.21, 127.68]]
+    .concat(SPOTS.map(s => [s.name, s.lat, s.lon]));
+  for (const el of ['snowd', 'snowf24h']) {
+    const seen = new Map(), counts = {};
+    for (const [name, lat, lon] of places) {
+      const t = tilePixel(lat, lon, 10), key = `${t.x}/${t.y}`;
+      if (!seen.has(key)) {
+        try {
+          const r = await fetch(`${BASE}/${obs.basetime}/none/${obs.validtime}/surf/${el}/10/${key}.png`, { signal: AbortSignal.timeout(20000) });
+          let note = '';
+          if (r.ok) { const png = decodePng(Buffer.from(await r.arrayBuffer())); note = `段階 ${png.idx[t.py * png.w + t.px]}`; }
+          seen.set(key, `${r.status}${note ? ' ' + note : ''}`);
+        } catch (e) { seen.set(key, `ERR ${e.message}`); }
+        await sleep(100);
+      }
+      const v = seen.get(key); counts[v.split(' ')[0]] = (counts[v.split(' ')[0]] || 0) + 1;
+      console.log(`  ${el} ${name}（${key}）→ ${v}`);
+    }
+    console.log(`  ${el} の状態の内訳：${JSON.stringify(counts)}`);
+  }
+}
+
 async function main() {
+  try { await partCors(); } catch (e) { console.log(`CORS：失敗（${e.message}）`); }
+  try { await partStatus(); } catch (e) { console.log(`状態：失敗（${e.message}）`); }
+  if (!process.argv.includes('--all')) return;   // 以下は 2026-12-04 に実施済み（時間がかかる）。要るときだけ --all
   try { await partCalib(); } catch (e) { console.log(`対応：失敗（${e.message}）`); }
 
 }

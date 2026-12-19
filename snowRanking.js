@@ -449,6 +449,198 @@
     };
   }
 
+
+  /* ---------------- 気象庁の解析積雪深・解析降雪量（照合用・#8） ----------------
+   * 順位・合計（rankSpots）には使わない。ランキングの各地点に「気象庁の解析ではこの段階」と添えるだけ。
+   *
+   * データ（docs/snow_ranking.md「気象庁の解析積雪深・解析降雪量」）:
+   *   時刻表  jmatile/data/snow/targetTimes.json（実況は basetime===validtime・UTC 14桁）
+   *   タイル  jmatile/data/snow/{basetime}/none/{validtime}/surf/{snowd|snowf24h}/{z}/{x}/{y}.png
+   *           4ビットのパレット PNG。CORS は *（Actions run 50427888308 で確かめた）
+   * 色→段階の区切りは、凡例の置き場が見つからないため、アメダス 333 地点の実測との突き合わせからの**推定**
+   * （Actions run 47284721851・2026-12-04 15:00 JST の1回分）。区切りを直すときはここのラベルだけを直す
+   * （控えには段階の鍵だけを入れ、表示のときにラベルへ引くので、古い表記が残らない）。
+   */
+  const ANALYSIS_BASE = 'https://www.jma.go.jp/bosai/jmatile/data/snow';
+  const ANALYSIS_ZOOM = 10;              // パレットと突き合わせを確かめたズーム（z8 は縮小で境目の色が混ざるおそれ・未確認）。1画素 約0.13km
+  const ANALYSIS_CACHE_KEY = 'snowAnalysis_v1';
+  const ANALYSIS_CACHE_MAX_DAYS = 7;     // 圏外の控え7日（#228）に合わせる
+  const ANALYSIS_COLOR_TOL = 40;         // 最寄りのパレット色までの距離（RGB）。ブラウザの色管理の僅かなずれを吸う
+  const ANALYSIS_ELEMENTS = ['snowd', 'snowf24h'];
+  // 要素ごとの段階（パレットの番号＝鍵）。8 以上の境界は未確認なのでラベルをまとめている
+  const ANALYSIS_CLASSES = {
+    snowd: [
+      { key: 4, rgb: [0xa0, 0xd2, 0xff], label: '5cm未満' },
+      { key: 5, rgb: [0x21, 0x8c, 0xff], label: '5〜20cm' },
+      { key: 6, rgb: [0x00, 0x41, 0xff], label: '20〜50cm' },
+      { key: 7, rgb: [0xfa, 0xf5, 0x00], label: '50cm以上' },
+      { key: 8, rgb: [0xff, 0x99, 0x00], label: '50cm以上' },
+      { key: 9, rgb: [0xff, 0x28, 0x00], label: '50cm以上' },
+      { key: 10, rgb: [0xb4, 0x00, 0x68], label: '50cm以上' },
+    ],
+    snowf24h: [
+      { key: 4, rgb: [0xf2, 0xf2, 0xff], label: '少（目安10cm未満）' },
+      { key: 5, rgb: [0xa0, 0xd2, 0xff], label: '中（目安10〜20cm）' },
+      { key: 6, rgb: [0x21, 0x8c, 0xff], label: '多（目安20cm以上）' },
+      { key: 7, rgb: [0x00, 0x41, 0xff], label: '多（目安20cm以上）' },
+      { key: 8, rgb: [0xfa, 0xf5, 0x00], label: '多（目安20cm以上）' },
+      { key: 9, rgb: [0xff, 0x99, 0x00], label: '多（目安20cm以上）' },
+      { key: 10, rgb: [0xff, 0x28, 0x00], label: '多（目安20cm以上）' },
+      { key: 11, rgb: [0xb4, 0x00, 0x68], label: '多（目安20cm以上）' },
+    ],
+  };
+
+  /** Webメルカトルのタイル番号と、その中の画素（0〜255） */
+  function analysisTilePixel(lat, lon, z) {
+    const n = 2 ** z, rad = lat * Math.PI / 180;
+    const wx = (lon + 180) / 360 * n;
+    const wy = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * n;
+    const x = Math.floor(wx), y = Math.floor(wy);
+    return { z, x, y, px: Math.min(255, Math.floor((wx - x) * 256)), py: Math.min(255, Math.floor((wy - y) * 256)) };
+  }
+
+  /** 画素の色 → 段階の鍵。透明は 'none'（解析で雪なし）。どのパレット色からも遠ければ null（読めない） */
+  function classifyAnalysisColor(el, rgba) {
+    const classes = ANALYSIS_CLASSES[el];
+    if (!classes || !rgba) return null;
+    const [r, g, b, a] = rgba;
+    if (a < 128) return 'none';
+    let best = null, bestD = Infinity;
+    for (const c of classes) {
+      const d = Math.hypot(r - c.rgb[0], g - c.rgb[1], b - c.rgb[2]);
+      if (d < bestD) { bestD = d; best = c; }
+    }
+    return best && bestD <= ANALYSIS_COLOR_TOL ? best.key : null;
+  }
+
+  /** 段階の鍵 → 表示のラベル。知らない鍵は null */
+  function analysisLabel(el, key) {
+    if (key === 'none') return 'なし';
+    const c = (ANALYSIS_CLASSES[el] || []).find(x => x.key === key);
+    return c ? c.label : null;
+  }
+
+  /** 時刻表から実況の最新の組（snowd と snowf24h を両方含む）を選ぶ */
+  function pickAnalysisTime(times) {
+    if (!Array.isArray(times)) return null;
+    const cands = times.filter(t => t && t.basetime && t.basetime === t.validtime && /^\d{14}$/.test(t.validtime) &&
+      Array.isArray(t.elements) && ANALYSIS_ELEMENTS.every(e => t.elements.includes(e)));
+    cands.sort((a, b) => (a.validtime < b.validtime ? 1 : a.validtime > b.validtime ? -1 : 0));
+    return cands[0] || null;
+  }
+
+  /** UTC の 14桁 → JST の「12/19 10時」。Date の端末 TZ に依らない（UTC の数で計算する） */
+  function analysisTimeLabel(utc14) {
+    const m = String(utc14 || '').match(/^(\d{4})(\d{2})(\d{2})(\d{2})/);
+    if (!m) return '';
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4]) + 9 * 3600e3);
+    return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${d.getUTCHours()}時`;
+  }
+
+  function utc14ToMs(utc14) {
+    const m = String(utc14 || '').match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/);
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : NaN;
+  }
+
+  /** ブラウザで PNG の画素を読む（既定）。Node のテストでは差し込む */
+  async function readPixelsBrowser(blob, points) {
+    const bmp = await createImageBitmap(blob);
+    let ctx = null;
+    if (typeof OffscreenCanvas !== 'undefined') {
+      try { ctx = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d', { willReadFrequently: true }); } catch (e) { ctx = null; }
+    }
+    if (!ctx) {   // OffscreenCanvas が無い・あっても 2D が取れない（古い iOS の一部）ときは canvas 要素で
+      const cv = document.createElement('canvas');
+      cv.width = bmp.width; cv.height = bmp.height;
+      ctx = cv.getContext('2d', { willReadFrequently: true });
+    }
+    ctx.drawImage(bmp, 0, 0);
+    if (bmp.close) bmp.close();
+    const img = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+    return points.map(([px, py]) => {
+      const o = (py * img.width + px) * 4;
+      return [img.data[o], img.data[o + 1], img.data[o + 2], img.data[o + 3]];
+    });
+  }
+
+  /** 控え（鍵だけ）を読み、形を検査する。7日より古いもの・壊れたものは null */
+  function readAnalysisCache(cache, now) {
+    if (!cache) return null;
+    try {
+      const j = JSON.parse(cache.getItem(ANALYSIS_CACHE_KEY) || 'null');
+      if (!j || typeof j !== 'object' || !/^\d{14}$/.test(j.validtime) || !j.bySpot || typeof j.bySpot !== 'object') return null;
+      const age = now.getTime() - utc14ToMs(j.validtime);
+      if (!(age >= -3600e3 && age <= ANALYSIS_CACHE_MAX_DAYS * 86400e3)) return null;
+      const bySpot = {};
+      for (const [id, v] of Object.entries(j.bySpot)) {
+        if (!v || typeof v !== 'object') continue;
+        const o = {};
+        // 知らない鍵（区切りを直した後の古い控えなど）は null に落とす
+        for (const el of ANALYSIS_ELEMENTS) o[el] = analysisLabel(el, v[el]) != null ? v[el] : null;
+        bySpot[String(id)] = o;
+      }
+      return { validtime: j.validtime, bySpot, stale: true, failedTiles: 0 };
+    } catch (e) { return null; }
+  }
+
+  /**
+   * 地点ごとに、気象庁の解析積雪深（snowd）と解析降雪量 24h（snowf24h）の段階の鍵を返す。
+   *   通信：時刻表1本 ＋ タイル（要素2 × 地点が散らばるタイルの数。z10・25 地点で十数枚ずつ）。同時6本まで
+   *   一部のタイルだけ失敗：その地点のその要素だけ null（控えへは戻さない。控えの上書きもしない＝全部読めたときだけ保存）
+   *   時刻表の失敗・全タイルの失敗：7日以内の控えを stale:true で返す。控えも無ければ投げる
+   */
+  async function fetchSnowAnalysis(spots, opts) {
+    const o = opts || {};
+    const fetchImpl = o.fetch || ((...a) => fetch(...a));
+    const readPixels = o.readPixels || readPixelsBrowser;
+    const cache = o.cache !== undefined ? o.cache : (typeof localStorage !== 'undefined' ? localStorage : null);
+    const now = o.now || new Date();
+    const z = ANALYSIS_ZOOM;
+    try {
+      const res = await fetchImpl(`${ANALYSIS_BASE}/targetTimes.json`);
+      if (!res.ok) throw new Error(`HTTP ${res.status} targetTimes.json`);
+      const t = pickAnalysisTime(await res.json());
+      if (!t) throw new Error('時刻表に実況の組が無い');
+      // タイルごとに地点をまとめる
+      const groups = new Map();
+      for (const s of spots) {
+        if (!Number.isFinite(s.lat) || !Number.isFinite(s.lon)) continue;
+        const p = analysisTilePixel(s.lat, s.lon, z);
+        for (const el of ANALYSIS_ELEMENTS) {
+          const k = `${el}/${p.x}/${p.y}`;
+          if (!groups.has(k)) groups.set(k, { el, x: p.x, y: p.y, items: [] });
+          groups.get(k).items.push({ id: s.id, px: p.px, py: p.py });
+        }
+      }
+      const bySpot = {};
+      for (const s of spots) bySpot[s.id] = { snowd: null, snowf24h: null };
+      const jobs = [...groups.values()];
+      let failed = 0, next = 0;
+      const worker = async () => {
+        while (next < jobs.length) {
+          const g = jobs[next++];
+          try {
+            const r = await fetchImpl(`${ANALYSIS_BASE}/${t.basetime}/none/${t.validtime}/surf/${g.el}/${z}/${g.x}/${g.y}.png`);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            const px = await readPixels(await r.blob(), g.items.map(it => [it.px, it.py]));
+            g.items.forEach((it, i) => { bySpot[it.id][g.el] = classifyAnalysisColor(g.el, px[i]); });
+          } catch (e) { failed++; }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(6, jobs.length) }, worker));
+      if (jobs.length && failed === jobs.length) throw new Error('タイルを1枚も読めない');
+      const out = { validtime: t.validtime, bySpot, stale: false, failedTiles: failed };
+      if (cache && failed === 0) {
+        try { cache.setItem(ANALYSIS_CACHE_KEY, JSON.stringify({ validtime: out.validtime, bySpot })); } catch (e) { /* 容量超過は無視 */ }
+      }
+      return out;
+    } catch (e) {
+      const c = readAnalysisCache(cache, now);
+      if (c) return c;
+      throw e;
+    }
+  }
+
   return {
     // 定数
     PAST_HOURS, NEXT_HOURS, K_MIN, K_MAX, K_MIN_MODEL_CM, STATION_MAX_KM, WIND_WARN_MS,
@@ -458,7 +650,10 @@
     snowStations, pickStation, confidenceOf,
     findNowIndex, windowRange, accumulate, sumSnowfall, windStats,
     buildOpenMeteoUrl, normalizeSeries, rankSpots,
+    // 気象庁の解析（照合用）
+    ANALYSIS_ZOOM, ANALYSIS_CLASSES, ANALYSIS_CACHE_KEY, ANALYSIS_CACHE_MAX_DAYS,
+    analysisTilePixel, classifyAnalysisColor, analysisLabel, pickAnalysisTime, analysisTimeLabel,
     // 通信
-    fetchSnowRanking,
+    fetchSnowRanking, fetchSnowAnalysis,
   };
 });
