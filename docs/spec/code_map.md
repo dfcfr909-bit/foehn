@@ -683,6 +683,9 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `loadSnowSpots()` | `data/spots.json`（無ければ案内文だけ） | 約 6909 |
 | `refreshSnowRanking()` | `snowRanking.js` を呼ぶ | 約 6918 |
 | `renderSnowList()` | 一覧の描画（`.spot-link` で飛べる） | 約 6947 |
+| `startSnowAnalysis(spots)` | 気象庁の解析を、推定と切り離して取る（世代の番号で古い応答を捨てる・古いエンジンでは何もしない） | 約 17261 |
+| `snowAnalysisLine(id)` / `snowAnalysisNote()` | 地点の「気象庁解析 積雪…／24h降雪…」の1行／一覧の下の注記（時刻は JST） | 約 17273 |
+| `renderSnowAnalysisOnly()` | 推定が取れないとき（圏外）に解析の控えだけを地点名つきで出す | 約 17294 |
 | `setSnowFilter(kind)` | 絞り込み | 約 6901 |
 | `degToDir(deg)` | 度→方位名 | 約 7004 |
 
