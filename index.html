@@ -17,8 +17,21 @@
 // 起動の内訳の計測（v4.185.0）：この入口の出発時刻を、移った先（sotoki_v4.html）が読んで差を取る。
 // ⚠ 置けなくても必ず移る（計測は脇の仕事）
 try {
-  sessionStorage.setItem('sotoki.boot.hop', JSON.stringify({
-    o: performance.timeOrigin || (Date.now() - performance.now()), now: Math.round(performance.now()) }));
+  var hop = { o: performance.timeOrigin || (Date.now() - performance.now()), now: Math.round(performance.now()), d: Date.now() };
+  // 入口の内訳（v4.192.0・起動の入口が約10秒の切り分け）。⚠ ここが失敗しても上の o / now / d は残す（今の計測を後退させない）
+  try {
+    var n = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (n) {
+      var r = function (v) { return Math.round(v || 0); };
+      hop.nav = { rs0: r(n.redirectStart), re0: r(n.redirectEnd), rc: n.redirectCount || 0, ws: r(n.workerStart), fs: r(n.fetchStart),
+        ds: r(n.domainLookupStart), de: r(n.domainLookupEnd), cs: r(n.connectStart), ce: r(n.connectEnd),
+        rq: r(n.requestStart), rs: r(n.responseStart), re: r(n.responseEnd), sz: r(n.transferSize) };
+    }
+    // 開いた URL の形だけ（URL そのものは入れない）
+    hop.p = /\/index\.html$/.test(location.pathname) ? 'index' : (/\/$/.test(location.pathname) ? 'slash' : 'other');
+    hop.c = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+  } catch (e) {}
+  sessionStorage.setItem('sotoki.boot.hop', JSON.stringify(hop));
 } catch (e) {}
 location.replace('sotoki_v4.html');
 </script>

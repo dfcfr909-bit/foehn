@@ -18,6 +18,7 @@
 const TARGETS = [
   ['本体（HTML）',      'https://dfcfr909-bit.github.io/foehn/sotoki_v4.html'],
   ['入口（リダイレクト）', 'https://dfcfr909-bit.github.io/foehn/'],
+  ['入口（index.html）', 'https://dfcfr909-bit.github.io/foehn/index.html'],
   ['Service Worker',    'https://dfcfr909-bit.github.io/foehn/sw.js'],
   ['山のデータ',        'https://dfcfr909-bit.github.io/foehn/areas.json'],
 ];
@@ -52,6 +53,22 @@ for (const [label, url] of TARGETS) {
   } catch (e) {
     console.log(`   ✗ 取得できない: ${e.message}`);
   }
+}
+
+/* 入口の往復（2026-12-20・起動の「入口」が約10秒の切り分け）。
+   ホーム画面のアイコンが末尾の / の無い URL を覚えていると、GitHub Pages の 301 を1往復はさむ。
+   リダイレクトを辿らずに、状態と行き先・かかった時間を出す（ランナーの回線なので、時間は iPhone の 4G とは違う。参考） */
+console.log('\n── 入口の往復（リダイレクトを辿らない）');
+for (const url of ['https://dfcfr909-bit.github.io/foehn', 'https://dfcfr909-bit.github.io/foehn/',
+                   'https://dfcfr909-bit.github.io/foehn/index.html', 'https://dfcfr909-bit.github.io/foehn/sotoki_v4.html']) {
+  const t0 = performance.now();
+  try {
+    const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(20000) });
+    const t1 = performance.now();
+    const len = (await r.arrayBuffer()).byteLength;
+    console.log(`   ${url} → HTTP ${r.status}${r.headers.get('location') ? ` 行き先 ${r.headers.get('location')}` : ''}` +
+      ` 応答まで ${Math.round(t1 - t0)}ms・全部 ${Math.round(performance.now() - t0)}ms・${len}B・cache-control ${r.headers.get('cache-control') || '(無し)'}`);
+  } catch (e) { console.log(`   ${url} → ${e.message}`); }
 }
 
 console.log('\n── まとめ');

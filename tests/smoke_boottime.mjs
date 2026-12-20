@@ -199,6 +199,73 @@ const ordered = (m, keys) => {
   ok(p.failWx.dur === null && p.failWx.note === '通信で取れなかった', '純: 通信で取れなかったと言う', p.failWx);
   ok(p.clamp.every(d => d === null || d >= 0), '純: 所要を負にしない', p.clamp);
   ok(p.empty, '純: 空の記録でも落ちない');
+
+  /* ---- 入口の内訳（v4.192.0・起動の入口が約10秒の切り分け） ---- */
+  const q = await s.page.evaluate(() => {
+    const out = {};
+    out.extras = bootHopExtras({ o: 1000.4, now: 10700, d: 11701, p: 'slash', c: true,
+      nav: { rs0: 0, re0: 0, rc: 0, ws: 3, fs: 9000, rs: 10500, re: 10650, sz: -5, ds: 'x' } });
+    out.extrasBad = [bootHopExtras(null), bootHopExtras('x'), bootHopExtras({ o: 1, now: 2 }), bootHopExtras({ p: 'evil', c: 'yes', nav: 'x' })];
+    const base = { t: 0, v: 'v', out: 'net', sw: true, on: true, m: { script: 900, boot: 1400, wx0: 1400, wxJson: 2000, apply: 2010, render0: 2050, render1: 2800, paint: 2830 },
+      nav: { fs: 5, ws: 2, rs: 0, re: 440, type: 'navigate' } };
+    // SW 経由・応答の始まりがある入口
+    const withNav = { ...base, hop: { ms: 10710, now: 10700, o: 1000, d: 11700, p: 'slash', c: true,
+      nav: { rc: 0, ws: 3, fs: 9000, rs: 10500, re: 10650 }, sw: { age: 12, open: 8000, match: 900, hit: true } } };
+    out.rows = bootRows(withNav).map(r => [r.label, r.start, r.dur, r.note]);
+    out.total = bootTotal(withNav);
+    // iPhone の形：応答の始まりが 0（SW が返した応答）。負になる「受信後」
+    const zero = { ...base, hop: { ms: 10710, now: 10600, nav: { ws: 3, fs: 50, rs: 0, re: 10650 } } };
+    out.zeroRows = bootRows(zero).map(r => [r.label, r.start, r.dur, r.note]);
+    // リダイレクト・SW なし・名前解決と接続・時計のずれ
+    const redir = { ...base, hop: { ms: 3000, now: 2900, o: 1000, d: 1000 + 2900 + 5000, c: false,
+      nav: { rc: 1, rs0: 10, re0: 810, ws: 0, fs: 820, ds: 830, de: 1030, cs: 1030, ce: 1330, rq: 1340, rs: 2500, re: 2600 } } };
+    out.redirRows = bootRows(redir).map(r => [r.label, r.start, r.dur, r.note]);
+    // SW の返事を窓の外で捨てたとき：時刻の差だけ出す
+    out.outRows = bootRows({ ...base, hop: { ms: 10710, now: 10700, o: 1000, swOut: -2500 } }).map(r => [r.label, r.start, r.dur, r.note]);
+    // 旧い入口（nav 無し）
+    out.oldRows = bootRows({ ...base, hop: { ms: 1200, now: 700 } }).map(r => r[0] === undefined ? r.label : r.label);
+    // 画面（HTML）の取得：応答の始まりが 0 なら分けて読めないと書く（合計は変えない）
+    out.htmlZero = bootRows(base).find(r => r.label === '画面（HTML）の取得');
+    // SW の返事を採るか捨てるか
+    const hop = { o: 100000, ms: 10000 };
+    out.acc = [
+      bootAcceptSwEntry(hop, 110000, { at: 100050, age: 12, open: 8000, match: 900, hit: true }),
+      bootAcceptSwEntry(hop, 110000, { at: 98500, age: 1, open: 1, match: 1, hit: true }),     // 入口の出発より前（前の起動の値）
+      bootAcceptSwEntry(hop, 110000, { at: 111500, age: 1, open: 1, match: 1, hit: true }),    // 本体の読み込みより後
+      bootAcceptSwEntry(hop, 110000, null),
+      bootAcceptSwEntry(hop, 110000, { age: 1 }),
+      bootAcceptSwEntry({ ms: 1 }, 110000, { at: 100050 }),                                   // 旧い入口（o 無し）
+      bootAcceptSwEntry(hop, 110000, { at: 100050, age: -3, open: 'x', match: null, hit: 'yes' }),
+    ];
+    return out;
+  });
+  ok(q.extras && q.extras.o === 1000 && q.extras.d === 11701 && q.extras.p === 'slash' && q.extras.c === true &&
+     q.extras.nav.fs === 9000 && q.extras.nav.ws === 3 && !('sz' in q.extras.nav) && !('ds' in q.extras.nav), '純: 入口の内訳を検査して取り込む（負・数でない値は捨てる）', q.extras);
+  ok(q.extrasBad[0] === null && q.extrasBad[1] === null && JSON.stringify(q.extrasBad[2]) === '{"o":1}' && q.extrasBad[3] === null,
+    '純: 壊れた入口の内訳は捨てる（o だけでも残す）', q.extrasBad);
+  const r2 = (rows, label) => rows.find(r => r[0] === label);
+  ok(r2(q.rows, '入口（index.html）')[2] === 10710 && /開いた URL …\//.test(r2(q.rows, '入口（index.html）')[3]), '純: 入口の行は変えず、開いた URL の形を注記', r2(q.rows, '入口（index.html）'));
+  ok(q.total === 10710 + 2830, '★純: 合計は今までどおり（入口＋画面に出るまで）', q.total);
+  ok(q.rows.filter(r => r[0].startsWith('└ ')).every(r => r[1] === null), '★純: 入口の内訳の行は start を持たない（入口の時計の値を本体の「開始」として出さない）', q.rows);
+  ok(r2(q.rows, '└ 取得の開始まで')[2] === 9000 && /SW の起動の開始 0\.00/.test(r2(q.rows, '└ 取得の開始まで')[3]), '純: 取得の開始まで', q.rows);
+  ok(r2(q.rows, '└ 応答まで')[2] === 1500 && r2(q.rows, '└ 受信')[2] === 150 && r2(q.rows, '└ 受信後〜移るまで')[2] === 50, '純: 応答まで・受信・受信後', q.rows);
+  ok(r2(q.rows, '└ SW の中（控えを開く＋引く）')[2] === 8900 && /開く 8\.00・引く 0\.90・控えに当たり・SW は起動して 0\.01/.test(r2(q.rows, '└ SW の中（控えを開く＋引く）')[3]),
+    '★純: SW の中の時間（控えを開く・引く・当たり・起動からの経過）', q.rows);
+  ok(!r2(q.rows, '└ リダイレクト') && !r2(q.rows, '└ 時計のずれ'), '純: リダイレクト・時計のずれは無ければ出さない', q.rows);
+  ok(r2(q.zeroRows, '└ 取得（応答＋受信）')[2] === 10600 && !r2(q.zeroRows, '└ 応答まで') && !r2(q.zeroRows, '└ 受信'),
+    '★純: 応答の始まりが 0（iPhone の SW 経由）なら応答と受信を分けない', q.zeroRows);
+  ok(r2(q.zeroRows, '└ 受信後〜移るまで')[2] === 0, '純: 負の所要は 0', q.zeroRows);
+  ok(r2(q.redirRows, '└ リダイレクト')[2] === 800 && r2(q.redirRows, '└ リダイレクト')[3] === '1回', '★純: リダイレクトの往復を出す', q.redirRows);
+  ok(r2(q.redirRows, '└ 名前解決・接続')[2] === 500 && r2(q.redirRows, '└ 取得の開始まで')[3] === 'SW なし', '純: SW なしの名前解決・接続', q.redirRows);
+  ok(r2(q.redirRows, '└ 時計のずれ')[2] === 5000, '純: 時計のずれ（1秒超）を出す', q.redirRows);
+  ok(r2(q.outRows, '└ SW の中（採らず）') && r2(q.outRows, '└ SW の中（採らず）')[2] === null && /2\.50 前/.test(r2(q.outRows, '└ SW の中（採らず）')[3]),
+    '★純: 窓の外で捨てた SW の返事は、時刻の差だけ出す（iOS の原点のずれの切り分け）', q.outRows);
+  ok(!q.oldRows.some(l => l.startsWith('└ ')), '純: 旧い入口（nav 無し）では内訳の行を出さない', q.oldRows);
+  ok(q.htmlZero.dur === 440 && /分けて読めない/.test(q.htmlZero.note) && !/受信 0\.44/.test(q.htmlZero.note),
+    '★純: 画面（HTML）の取得も、応答の始まりが 0 なら分けて読めないと書く（合計は変えない）', q.htmlZero);
+  ok(JSON.stringify(q.acc[0]) === JSON.stringify({ age: 12, open: 8000, match: 900, hit: true }), '★純: SW の返事は時刻の窓の内なら採る', q.acc[0]);
+  ok(q.acc.slice(1, 6).every(v => v === null), '★純: 窓の外（前の起動の値）・null・欠けた値・旧い入口は捨てる', q.acc);
+  ok(JSON.stringify(q.acc[6]) === JSON.stringify({ age: null, open: null, match: null, hit: false }), '純: 数でない・負の値は null', q.acc[6]);
   ok(s.errors.length === 0, 'A: 例外が出ない', s.errors);
   await s.ctx.close();
 }
@@ -214,6 +281,9 @@ const ordered = (m, keys) => {
   ok(rec.hop && rec.hop.ms >= 0 && rec.hop.ms < 10000 && Number.isFinite(rec.hop.now), 'B: 入口を経由した時間が入る', rec.hop);
   // 入口の出発から数えて、本体の HTML が届くまで 400ms 以上かかっている
   ok(rec.hop && rec.nav && rec.hop.ms + rec.nav.re >= 380, 'B: 入口＋本体の取得が、遅らせた時間より短くならない', [rec.hop, rec.nav]);
+  ok(rec.hop && rec.hop.nav && Number.isFinite(rec.hop.nav.fs) && rec.hop.p === 'index' && Number.isFinite(rec.hop.d) && Number.isFinite(rec.hop.o),
+    'B: 入口の内訳（Navigation Timing・開いた URL の形・時計）が入る', rec.hop);
+  ok(rec.hop && !rec.hop.sw, 'B: SW が担当していなければ SW の中の時間は無い（問い合わせない）', rec.hop);
   const left = await s.page.evaluate(() => sessionStorage.getItem('sotoki.boot.hop'));
   ok(left === null, 'B: 出発時刻は読んだら消す', left);
   const label = await s.page.evaluate(() => bootRows(loadBootLog()[0])[0].label);
@@ -224,6 +294,20 @@ const ordered = (m, keys) => {
   const log = await s.log();
   ok(log.length === 2 && log[1].hop === null, 'B: 再読み込みに前の入口の時間を付けない', log[1] && log[1].hop);
   ok(s.errors.length === 0, 'B: 例外が出ない', s.errors);
+  await s.ctx.close();
+}
+
+/* ============ B2. 入口で Navigation Timing が読めない端末 ============ */
+{
+  const s = await open();
+  await s.page.addInitScript(() => { performance.getEntriesByType = () => { throw new Error('読めない'); }; });
+  await s.page.goto('https://sotoki.test/index.html');
+  await s.page.waitForURL('**/sotoki_v4.html');
+  await s.rendered();
+  const rec = (await s.log())[0] || { m: {} };
+  ok(rec.hop && Number.isFinite(rec.hop.ms) && Number.isFinite(rec.hop.now) && !rec.hop.nav,
+    '★B2: Navigation Timing が例外でも、入口の時間（今までの計測）は残る', rec.hop);
+  ok(s.errors.length === 0, 'B2: 例外が出ない', s.errors);
   await s.ctx.close();
 }
 
