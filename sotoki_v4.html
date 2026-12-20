@@ -2204,6 +2204,46 @@ html, body {
 }
 #wxmap-credit { font-family: var(--font-mono); }
 
+/* 3Dで見る（段1・ADR-0021）。天気図と同じかぶせ画面。地図（100）より上 */
+#map3d-overlay {
+  position: absolute; inset: 0; z-index: 110;
+  background: var(--surface);
+  display: none; flex-direction: column;
+}
+#map3d-overlay.open { display: flex; }
+#map3d-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: calc(12px + var(--sa-top)) 14px 12px;
+  border-bottom: 2px solid var(--border); flex-shrink: 0;
+}
+#map3d-header h2 { flex: 1; font-size: 16px; }
+#btn-map3d-close { font-size: 22px; border: none; background: none; cursor: pointer; color: var(--text); padding: 4px 8px; }
+#map3d-bases { display: flex; gap: 8px; padding: 8px 12px; flex-shrink: 0; }
+.map3d-base {
+  flex: 1; min-height: 40px;      /* グローブ操作前提のタップ領域 */
+  border: 2px solid var(--border); background: var(--surface); border-radius: var(--radius);
+  font-size: 13px; font-weight: 700; cursor: pointer; font-family: var(--font-ui); color: var(--text2);
+}
+.map3d-base.active { background: var(--text); color: #fff; border-color: var(--text); }
+#map3d-wrap { flex: 1; min-height: 0; position: relative; background: var(--bg2); }
+#map3d-stage { position: absolute; inset: 0; }
+#map3d-msg {
+  position: absolute; left: 10px; right: 10px; top: 10px; z-index: 2;
+  background: rgba(255,255,255,0.92); color: #333; border-radius: var(--radius);
+  padding: 8px 10px; font-size: 12px; line-height: 1.5; box-shadow: 0 1px 5px rgba(0,0,0,0.25);
+}
+#map3d-msg:empty { display: none; }
+#map3d-exag-row { display: flex; align-items: center; gap: 10px; padding: 8px 14px; font-size: 12px; color: var(--text2); flex-shrink: 0; }
+#map3d-exag { flex: 1; }
+#map3d-foot {
+  padding: 6px 14px calc(6px + var(--sa-bottom)); border-top: 1px solid var(--border);
+  font-size: 11px; color: var(--text2); flex-shrink: 0;
+}
+#btn-map3d { font-size: 14px; letter-spacing: -0.5px; }
+/* ⚠ スマホの横向き（低い画面）ではボタン列が画面に収まらず、末尾の「隠す」ボタンが押せなくなる・出典の帯と重なる。
+   段1では横向きの低い画面に 3D の入口を出さない（縦にすれば出る） */
+@media (orientation: landscape) and (max-height: 500px) { #btn-map3d { display: none; } }
+
 .rank-tab {
   flex: 1;
   min-height: 40px;              /* グローブ操作前提のタップ領域 */
@@ -2544,7 +2584,7 @@ html, body {
   #time-scroll { margin-bottom: var(--sa-bottom); }
   #charts-outer { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
   #charts-wrapper { height: auto; }
-  #fav-overlay, #rank-overlay, #wxmap-overlay, #coord-sheet {
+  #fav-overlay, #rank-overlay, #wxmap-overlay, #map3d-overlay, #coord-sheet {
     left: max(0px, calc(50% - 240px)); right: max(0px, calc(50% - 240px));
   }
 }
@@ -2691,7 +2731,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.192.0</span></a>
+    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.193.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -2826,6 +2866,9 @@ html, body {
              ⚠ 天気図は地図に**重ねない**（別の図法の1枚絵。ADR参照）ので、かぶせ画面で開く -->
         <button id="btn-wxmap" class="map-round map-emoji" onclick="openWxMap()"
                 aria-label="天気図" title="天気図"><span aria-hidden="true">🌐</span></button>
+        <!-- 3Dで見る（段1・ADR-0021）。MapLibre は押したときだけ読む（起動の流れに載せない・#227） -->
+        <button id="btn-map3d" class="map-round" onclick="openMap3d()"
+                aria-label="3Dで見る" title="3Dで見る（地形を立体で）">3D</button>
         <button id="btn-about" class="map-round map-emoji" onclick="location.href='about.html'"
                 aria-label="このアプリについて" title="このアプリについて（判定の基準・データの参照元・妥協点）"><span aria-hidden="true">ℹ️</span></button>
         <!-- 地図の上の情報をいったん隠す（#185）。列の末尾に置く。
@@ -2982,6 +3025,29 @@ html, body {
       <span id="wxmap-hint">タップで拡大</span>
       <span id="wxmap-credit">気象庁</span>
     </div>
+  </div>
+
+  <div id="map3d-overlay">
+    <div id="map3d-header">
+      <h2>3Dで見る</h2>
+      <button id="btn-map3d-close" onclick="closeMap3d()" aria-label="閉じる">✕</button>
+    </div>
+    <div id="map3d-bases">
+      <button class="map3d-base" data-base="std" onclick="setMap3dBase('std')">標準地図</button>
+      <button class="map3d-base" data-base="pale" onclick="setMap3dBase('pale')">淡色地図</button>
+      <button class="map3d-base" data-base="photo" onclick="setMap3dBase('photo')">航空写真</button>
+    </div>
+    <div id="map3d-wrap">
+      <div id="map3d-stage"></div>
+      <div id="map3d-msg"></div>
+    </div>
+    <div id="map3d-exag-row">
+      <span>高さの強調</span>
+      <input id="map3d-exag" type="range" min="1" max="2" step="0.1" value="1" oninput="setMap3dExag(this.value)">
+      <span id="map3d-exag-val">1.0倍</span>
+      <button id="btn-map3d-reset" class="map3d-base" style="flex:0 0 auto;padding:0 10px" onclick="resetMap3dView()">北・60°</button>
+    </div>
+    <div id="map3d-foot">地理院タイル（標高タイル・<span id="map3d-credit-base">標準地図</span>）。2本指で傾ける・回す</div>
   </div>
 
 </div><!-- #app -->
@@ -17535,6 +17601,258 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 /* ============================================================
    BOOT
    ============================================================ */
+/* ============================================================
+   3Dで見る（段1・ADR-0021）
+   2D の地図（Leaflet）はそのまま。3D は MapLibre GL JS（vendor/maplibre・ESM）を**押したときだけ** import する別画面。
+   ・タイルはすべて addProtocol 経由でメインの fetch に通す（MapLibre の worker に直接取らせない）→ sw.js の
+     地図タイルの箱・保存した山域の箱を必ず通る。⚠ v6 の addProtocol はメインスレッドで動く（d.ts の removeProtocol の説明）
+   ・地形：z13〜15 は DEM5A、404 なら DEM10B（z15 は z14 の親を切り出す）、z12 以下は DEM10B。順は csRenderTile と同じ（ADR-0018）：
+     5A は圏内ではいつも取りに行く／404 は csMissMark／通信の失敗のときだけ csMissAny・areaMissHas が当たれば 10B、外れなら reject
+   ・取得の失敗は reject（MapLibre に偽の平地を覚えさせない）。10B の 404・画素の欠けは 0m（10B は陸を覆っていて、欠けは海＝要確認）
+   ・ciBlobCache（CS・CIマップと共有）は使わない。2D の CS の覚えを押し出さない
+   ・vendor/maplibre は PRECACHE に入れない。一度開けば sw.js の同梱ファイルの枝で控える（大きな更新で消える）
+   ============================================================ */
+const MAP3D_LIB = './vendor/maplibre/maplibre-gl.mjs';
+const MAP3D_CSS = 'vendor/maplibre/maplibre-gl.css';
+const MAP3D_LS = 'sotoki.map3d';            // { exag }。端末だけ
+const MAP3D_PITCH = 60;
+const MAP3D_DEM_MAXZOOM = 15;
+/* 3Dで貼れる下地。⚠ 地理院の3つだけ（OSM・Esri は傾けると地平線側のタイルを大量に引く・利用者の決定 2026-12-20） */
+const MAP3D_BASES = Object.fromEntries(['std', 'pale', 'photo'].map(id => {
+  // ⚠ URL・ズーム範囲は MAP_BASES から取る（書き写さない。地理院の URL を変えたら 3D も追従する）
+  const b = MAP_BASES.find(d => d.id === id);
+  return [id, { name: b.name, url: b.url, minzoom: b.minNativeZoom, maxzoom: b.maxNativeZoom }];
+}));
+const map3dState = { map: null, lib: null, libP: null, base: 'std', exag: 1, demFail: 0, protocols: false, opening: false };
+const map3dDemCache = new Map();             // 'z/x/y' → Promise<Float32Array>（地形と陰影の2つの源で共有・上限64）
+const MAP3D_DEM_CACHE_MAX = 64;
+
+function map3dLoadPrefs() {
+  try { const o = JSON.parse(localStorage.getItem(MAP3D_LS) || '{}'); const e = +o.exag; return { exag: e >= 1 && e <= 2 ? e : 1 }; }
+  catch (e) { return { exag: 1 }; }
+}
+function map3dSavePrefs() { try { localStorage.setItem(MAP3D_LS, JSON.stringify({ exag: map3dState.exag })); } catch (e) { /* 覚えないだけ */ } }
+function map3dMsg(t) { const el = document.getElementById('map3d-msg'); if (el) el.textContent = t || ''; }
+
+/* 標高（m・NaN は欠け）を terrarium の RGBA へ。標高＝R·256＋G＋B/256−32768。欠け・null は 0m（海） */
+function gsiToTerrarium(elev, n) {
+  const out = new Uint8ClampedArray(n * n * 4);
+  for (let i = 0, j = 0; i < n * n; i++, j += 4) {
+    let h = elev ? elev[i] : 0;
+    if (!(h === h)) h = 0;
+    const v = Math.min(65535.99, Math.max(0, h + 32768));
+    const r = Math.floor(v / 256), g = Math.floor(v) - r * 256, b = Math.floor((v - Math.floor(v)) * 256);
+    out[j] = r; out[j + 1] = g; out[j + 2] = b; out[j + 3] = 255;
+  }
+  return out;
+}
+/* 親の 1/k（左上から qx, qy 番目）を n×n に双線形で引き伸ばす（標高の配列のまま・NaN は近い方を使う） */
+function map3dCropElev(src, n, k, qx, qy) {
+  const out = new Float32Array(n * n), h = n / k, ox = qx * h, oy = qy * h;
+  const at = (x, y) => src[Math.min(n - 1, Math.max(0, y)) * n + Math.min(n - 1, Math.max(0, x))];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const fx = ox + (i + 0.5) / k - 0.5, fy = oy + (j + 0.5) / k - 0.5;
+    const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+    const a = at(x0, y0), b = at(x0 + 1, y0), c = at(x0, y0 + 1), d = at(x0 + 1, y0 + 1);
+    const v = (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
+    out[j * n + i] = v === v ? v : (tx < 0.5 ? (ty < 0.5 ? a : c) : (ty < 0.5 ? b : d));
+  }
+  return out;
+}
+/* 1枚を取る → { blob } ／ { missing }（403・404）／ { error }（通信の失敗・504）。取り消しはそのまま投げる */
+async function map3dFetch(url, signal) {
+  try {
+    const r = await fetch(url, { signal });
+    if (r.ok) return { blob: await r.blob() };
+    return (r.status === 403 || r.status === 404) ? { missing: true } : { error: true };
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw e;
+    return { error: true };
+  }
+}
+let map3dCv = null, map3dCx = null;
+async function map3dDecode(blob) {
+  const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  if (!map3dCv) { map3dCv = document.createElement('canvas'); map3dCv.width = map3dCv.height = 256; map3dCx = map3dCv.getContext('2d', { willReadFrequently: true }); }
+  map3dCx.clearRect(0, 0, 256, 256); map3dCx.drawImage(bmp, 0, 0, 256, 256); if (bmp.close) bmp.close();
+  return decodeGsiDem(map3dCx.getImageData(0, 0, 256, 256).data, 256);   // 全部欠けなら null
+}
+function map3dNetError() { return Object.assign(new Error('通信できません'), { network: true }); }
+const map3dUrl = (src, z, x, y) => DEM_SRC[src].url.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+// DEM10B の1枚（z14 まで）。404・全部欠けは 0m の面（海）
+async function map3dDem10b(z, x, y, signal) {
+  const r = await map3dFetch(map3dUrl('gsi10b', z, x, y), signal);
+  if (r.error) throw map3dNetError();
+  if (r.missing) return null;
+  return map3dDecode(r.blob);
+}
+/* 地形の1枚（標高の配列か null＝0m）。源の選び方は csRenderTile と同じ（ADR-0018）。
+   ⚠ 2D の CS は「9枚のうち1枚でも 404 なら9枚とも 10B」だが、3D は1枚ずつ（隣と混ざっても計算に使わない） */
+async function map3dDemElev(z, x, y, signal) {
+  if (z >= 13) {
+    const key5 = ciTileKey(z, x, y, 'gsi5a');
+    const r5 = await map3dFetch(map3dUrl('gsi5a', z, x, y), signal);
+    let use10b = false;
+    if (r5.blob) { const e = await map3dDecode(r5.blob); if (e) return e; use10b = true; }
+    else if (r5.missing) { csMissMark([key5]); use10b = true; }
+    else if (csMissAny([key5]) || areaMissHas([key5])) use10b = true;   // 圏外：5A が無いと記録した所だけ 10B
+    else throw map3dNetError();
+    if (use10b && z > DEM_SRC.gsi10b.zmax) {
+      const k = 2 ** (z - DEM_SRC.gsi10b.zmax), pz = DEM_SRC.gsi10b.zmax;
+      const pe = await map3dDem10b(pz, Math.floor(x / k), Math.floor(y / k), signal);
+      return pe ? map3dCropElev(pe, 256, k, x % k, y % k) : null;
+    }
+  }
+  return map3dDem10b(z, x, y, signal);
+}
+async function map3dDemTile(params, abort) {
+  const m = /^gsidem:\/\/(\d+)\/(\d+)\/(\d+)/.exec(params.url);
+  if (!m) throw new Error('bad url');
+  const [z, x, y] = m.slice(1).map(Number), key = `${z}/${x}/${y}`;
+  let p = map3dDemCache.get(key);
+  if (!p) {
+    // 取り消しは共有の覚えに残さない（もう一方の源が使うかもしれない）ので、signal は渡さず最後まで取る
+    p = map3dDemElev(z, x, y, undefined);
+    map3dDemCache.set(key, p);
+    p.catch(() => { if (map3dDemCache.get(key) === p) map3dDemCache.delete(key); });
+    if (map3dDemCache.size > MAP3D_DEM_CACHE_MAX) map3dDemCache.delete(map3dDemCache.keys().next().value);
+  }
+  let elev;
+  try { elev = await p; }
+  catch (e) { map3dState.demFail++; map3dShowDemFail(); throw e; }
+  if (abort && abort.signal && abort.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+  const bmp = await createImageBitmap(new ImageData(gsiToTerrarium(elev, 256), 256, 256));
+  return { data: bmp };
+}
+async function map3dBaseTile(params, abort) {
+  const m = /^gsimap:\/\/(\w+)\/(\d+)\/(\d+)\/(\d+)/.exec(params.url);
+  const def = m && MAP3D_BASES[m[1]];
+  if (!def) throw new Error('bad url');
+  const url = def.url.replace('{z}', m[2]).replace('{x}', m[3]).replace('{y}', m[4]);
+  const r = await fetch(url, { signal: abort && abort.signal });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return { data: await r.arrayBuffer() };
+}
+function map3dShowDemFail() {
+  map3dMsg(navigator.onLine === false
+    ? '圏外です。一度見た範囲と保存した山域の地形だけ立体になります（ほかは平らに出ることがあります）'
+    : '地形の一部を取得できませんでした（電波の弱い所では平らに出ることがあります）');
+}
+function map3dWebGL() {
+  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
+}
+function map3dLoadLib() {
+  if (map3dState.libP) return map3dState.libP;
+  if (!document.getElementById('map3d-css')) {
+    const l = document.createElement('link');
+    l.id = 'map3d-css'; l.rel = 'stylesheet'; l.href = MAP3D_CSS;
+    document.head.appendChild(l);
+  }
+  map3dState.libP = import(MAP3D_LIB).then(mod => {
+    const lib = mod.default && mod.default.Map ? mod.default : mod;
+    if (!map3dState.protocols) {
+      lib.addProtocol('gsidem', map3dDemTile);
+      lib.addProtocol('gsimap', map3dBaseTile);
+      map3dState.protocols = true;
+    }
+    map3dState.lib = lib;
+    return lib;
+  }).catch(e => { map3dState.libP = null; throw e; });
+  return map3dState.libP;
+}
+function map3dPaintControls() {
+  document.querySelectorAll('.map3d-base').forEach(b => b.classList.toggle('active', b.dataset.base === map3dState.base));
+  const cb = document.getElementById('map3d-credit-base'); if (cb) cb.textContent = MAP3D_BASES[map3dState.base].name;
+  const ex = document.getElementById('map3d-exag'); if (ex) ex.value = map3dState.exag;
+  const ev = document.getElementById('map3d-exag-val'); if (ev) ev.textContent = map3dState.exag.toFixed(1) + '倍';
+}
+function map3dStyle() {
+  const b = MAP3D_BASES[map3dState.base];
+  const dem = { type: 'raster-dem', tiles: ['gsidem://{z}/{x}/{y}'], tileSize: 256, encoding: 'terrarium', maxzoom: MAP3D_DEM_MAXZOOM };
+  return {
+    version: 8,
+    sources: {
+      base: { type: 'raster', tiles: [`gsimap://${map3dState.base}/{z}/{x}/{y}`], tileSize: 256, minzoom: b.minzoom, maxzoom: b.maxzoom },
+      dem,
+      demHs: Object.assign({}, dem),   // 陰影用（地形と同じ源を使い回すと MapLibre が警告する。取得は map3dDemCache で共有）
+    },
+    layers: [
+      { id: 'base', type: 'raster', source: 'base' },
+      { id: 'hs', type: 'hillshade', source: 'demHs', paint: { 'hillshade-exaggeration': 0.35 } },
+    ],
+    terrain: { source: 'dem', exaggeration: map3dState.exag },
+  };
+}
+function isMap3dOpen() { const el = document.getElementById('map3d-overlay'); return !!el && el.classList.contains('open'); }
+async function openMap3d() {
+  const ov = document.getElementById('map3d-overlay');
+  if (map3dState.map) { ov.classList.add('open'); return; }
+  // 読み込み中に閉じて押し直したとき：開いて待つ（読み込みが終われば下の続きで地図ができる）
+  if (map3dState.opening) { ov.classList.add('open'); map3dMsg('読み込み中…'); return; }
+  ov.classList.add('open');
+  map3dState.exag = map3dLoadPrefs().exag;
+  map3dState.base = MAP3D_BASES[mapPrefs.base] ? mapPrefs.base : 'std';   // OSM・Esri なら標準地図（保存した山域にあるのは std だけ）
+  map3dState.demFail = 0;
+  map3dPaintControls();
+  if (!map3dWebGL()) { map3dMsg('この端末・ブラウザでは 3D を表示できません（WebGL が使えません）'); return; }
+  map3dMsg('読み込み中…');
+  map3dState.opening = true;
+  let lib;
+  try { lib = await map3dLoadLib(); }
+  catch (e) {
+    map3dState.opening = false;
+    map3dMsg(navigator.onLine === false
+      ? '3D の部品がまだ端末にありません。電波のある所で一度開くと、次からは圏外でも開けます'
+      : '3D の部品を読み込めませんでした（' + (e && e.message || e) + '）');
+    return;
+  }
+  map3dState.opening = false;
+  if (!isMap3dOpen()) return;   // 読み込み中に閉じた
+  const c = leafletMap ? leafletMap.getCenter() : { lat: state.lat, lng: state.lon };
+  const z = leafletMap ? leafletMap.getZoom() : 12;
+  try {
+    const map = new lib.Map({
+      container: 'map3d-stage', style: map3dStyle(),
+      center: [c.lng, c.lat], zoom: Math.max(0, z - 1),   // MapLibre は 512px の世界で数える＝Leaflet（256px）の −1 が同じ縮尺
+      pitch: MAP3D_PITCH, bearing: 0, maxPitch: 80, attributionControl: false,
+    });
+    map3dState.map = map;
+    map.addControl(new lib.NavigationControl({ visualizePitch: true }), 'top-right');
+    if (Number.isFinite(state.lat) && Number.isFinite(state.lon)) new lib.Marker({ color: '#d33' }).setLngLat([state.lon, state.lat]).addTo(map);
+    map.on('load', () => { if (!map3dState.demFail) map3dMsg(''); });
+    map.on('error', e => { if (e && e.error && !e.error.network && e.error.name !== 'AbortError') console.warn('map3d', e.error); });
+  } catch (e) {
+    map3dState.map = null;
+    map3dMsg('3D の地図を作れませんでした（' + (e && e.message || e) + '）');
+  }
+}
+function closeMap3d() {
+  document.getElementById('map3d-overlay').classList.remove('open');
+  // WebGL の文脈を返す（iOS は同時に持てる数が少ない。風の粒子の WebGL と取り合わない）
+  if (map3dState.map) { try { map3dState.map.remove(); } catch (e) { /* 消えていれば良い */ } map3dState.map = null; }
+  map3dMsg('');
+}
+function setMap3dBase(id) {
+  if (!MAP3D_BASES[id]) return;
+  map3dState.base = id;
+  map3dPaintControls();
+  const map = map3dState.map, src = map && map.getSource('base');
+  if (!src) return;
+  if (typeof src.setTiles === 'function') src.setTiles([`gsimap://${id}/{z}/{x}/{y}`]);
+  else map.setStyle(map3dStyle());
+}
+// 北を上・傾き 60° に戻す（MapLibre の方位ボタンは傾きを 0＝真上に戻すので、別に置く）
+function resetMap3dView() {
+  if (map3dState.map) map3dState.map.easeTo({ bearing: 0, pitch: MAP3D_PITCH, duration: 500 });
+}
+function setMap3dExag(v) {
+  const e = Math.min(2, Math.max(1, +v || 1));
+  map3dState.exag = e;
+  map3dSavePrefs();
+  map3dPaintControls();
+  if (map3dState.map) map3dState.map.setTerrain({ source: 'dem', exaggeration: e });
+}
+
 /* ============================================================
    天気図（気象庁の速報天気図・予想天気図）
 
