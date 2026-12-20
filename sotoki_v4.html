@@ -2691,7 +2691,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.191.0</span></a>
+    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.192.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -3003,6 +3003,38 @@ const BOOT_SS_HOP = 'sotoki.boot.hop';   // index.html が置く出発時刻（{
 const BOOT_LOG_KEEP = 10;
 const BOOT_HOP_MAX_MS = 120000;          // これより古い出発時刻は別の起動の残りとみなして捨てる
 const bootTime = { m: {}, done: false, out: null, hidden: false, err: false, over: false, hop: null };
+/* 入口（index.html）が置いた内訳を検査して取り込む（純関数・v4.192.0）。
+   o：入口の時刻の原点（hop.ms の計算に使う）・d：入口の script が動いた時の Date.now()（時計の見かけのずれを見る）・
+   nav：入口の Navigation Timing（入口の時計の ms）・p：開いた URL の形・c：SW が担当していたか */
+function bootHopExtras(h) {
+  if (!h || typeof h !== 'object') return null;
+  const out = {};
+  const num = v => (typeof v === 'number' && isFinite(v) ? Math.round(v) : null);
+  if (num(h.o) != null) out.o = num(h.o);
+  if (num(h.d) != null) out.d = num(h.d);
+  if (h.p === 'slash' || h.p === 'index' || h.p === 'other') out.p = h.p;
+  if (typeof h.c === 'boolean') out.c = h.c;
+  if (h.nav && typeof h.nav === 'object') {
+    const nav = {};
+    for (const k of ['rs0', 're0', 'rc', 'ws', 'fs', 'ds', 'de', 'cs', 'ce', 'rq', 'rs', 're', 'sz']) {
+      const v = num(h.nav[k]);
+      if (v != null && v >= 0) nav[k] = v;
+    }
+    if (Object.keys(nav).length) out.nav = nav;
+  }
+  return Object.keys(out).length ? out : null;
+}
+/* SW が覚えている入口の処理の時間（message 'entry-timing'）を採るか捨てるか（純関数・v4.192.0）。
+   ⚠ SW の変数は SW が生きている限り前の起動の値を持ち続ける。at が「入口の出発 − 1秒」〜「このページの読み込み開始 ＋ 1秒」の内だけ採る */
+function bootAcceptSwEntry(hop, origin, reply) {
+  if (!hop || !reply || typeof reply !== 'object') return null;
+  const num = v => (typeof v === 'number' && isFinite(v) ? Math.round(v) : null);
+  const at = num(reply.at), o = num(hop.o), org = num(origin);
+  if (at == null || o == null || org == null) return null;
+  if (at < o - 1000 || at > org + 1000) return null;
+  const nn = v => { const x = num(v); return x != null && x >= 0 ? x : null; };
+  return { age: nn(reply.age), open: nn(reply.open), match: nn(reply.match), hit: reply.hit === true };
+}
 function bootMark(key) {
   if (key in bootTime.m) return;
   try { bootTime.m[key] = Math.round(performance.now()); } catch (e) { /* 測れなくても起動は続ける */ }
@@ -3018,7 +3050,12 @@ try {
   if (hopRaw) {
     sessionStorage.removeItem(BOOT_SS_HOP);
     const h = JSON.parse(hopRaw), ms = bootOrigin() - Math.round(h.o);
-    if (ms >= 0 && ms < BOOT_HOP_MAX_MS) bootTime.hop = { ms, now: Number.isFinite(h.now) ? Math.round(h.now) : null };
+    if (ms >= 0 && ms < BOOT_HOP_MAX_MS) {
+      bootTime.hop = { ms, now: Number.isFinite(h.now) ? Math.round(h.now) : null };
+      // 入口の内訳（v4.192.0）。壊れた・欠けた値は捨てる（無くても上の ms / now で今までどおり動く）
+      const ex = bootHopExtras(h);
+      if (ex) Object.assign(bootTime.hop, ex);
+    }
   }
   // 起動の途中で画面が隠れると描画（rAF）が止まり、数字が伸びる。記録に印を残す
   if (document.hidden) bootTime.hidden = true;
@@ -14225,6 +14262,20 @@ function refreshMapOpensView() {
    ・最初の描画で一度書き（bootFinish）、あとから分かったこと（先出しの後に届いた通信・画面に出た頃）は同じ記録に足す（bootAmend）
    ⚠ **外へは送らない。緯度経度・地点名は入れない。** */
 function bootOut(v) { if (!bootTime.done && !bootTime.out) bootTime.out = v; }
+/* 入口の処理の時間を SW に問い合わせる（v4.192.0）。boot の先頭（bootMark('boot') の直後）から呼ぶ。
+   ⚠ script の先頭では呼ばない（後で宣言される const の手前＝TDZ）。届かなければ（3秒・古い SW）何もしない */
+function bootAskSwEntry() {
+  try {
+    if (!bootTime.hop || !(navigator.serviceWorker && navigator.serviceWorker.controller)) return;
+    const origin = bootOrigin();
+    swMessage({ type: 'entry-timing' }, 3000).then(reply => {
+      const sw = bootAcceptSwEntry(bootTime.hop, origin, reply);
+      if (!sw || !bootTime.hop) return;
+      bootTime.hop.sw = sw;
+      bootAmend();   // 記録を閉じた後に届いたら同じ1件に足す（閉じる前なら閉じるときに入る）
+    }).catch(() => {});
+  } catch (e) { /* 測れなくても起動は続ける */ }
+}
 function bootNavInfo() {
   const o = { nav: null, res: {}, fcp: null };
   try {
@@ -14296,12 +14347,18 @@ function bootRows(rec) {
     rows.push({ label, start: a, dur: (a == null || b == null) ? null : Math.max(0, b - a), note: note || '' });
   };
   if (hop && num(hop.ms) != null) {
+    const P = { slash: '開いた URL …/', index: '開いた URL …/index.html', other: '開いた URL その他' };
     rows.push({ label: '入口（index.html）', start: null, dur: hop.ms,
-                note: num(hop.now) != null ? `うち入口の取得 ${bootSec(hop.now)}` : '' });
+                note: [num(hop.now) != null ? `うち入口の取得 ${bootSec(hop.now)}` : '', P[hop.p] || ''].filter(Boolean).join('・') });
+    rows.push(...bootHopRows(hop));
   }
   if (nav && nav.re > 0) {
     const sw = nav.ws > 0 ? `SW の起動 ${bootSec(nav.ws)}・` : '';
-    add('画面（HTML）の取得', 0, nav.re, `${sw}応答まで ${bootSec(nav.rs)}／受信 ${bootSec(Math.max(0, nav.re - nav.rs))}`);
+    // ⚠ iPhone では SW が返した応答の応答の始まりが 0 になる（2026-12-20 の実測「応答まで 0.00／受信 0.44」）。分けて読めないと書く
+    const split = num(nav.rs) != null && nav.rs > 0 && nav.rs >= (num(nav.fs) || 0);
+    add('画面（HTML）の取得', 0, nav.re, split
+      ? `${sw}応答まで ${bootSec(nav.rs)}／受信 ${bootSec(Math.max(0, nav.re - nav.rs))}`
+      : `${sw}応答と受信は分けて読めない（端末が値を返さない）`);
     add('解析〜プログラム開始', nav.re, m.script);
   } else {
     add('画面の取得〜プログラム開始', 0, m.script, '内訳は読めない端末');
@@ -14316,6 +14373,42 @@ function bootRows(rec) {
   add('描画の準備', m.apply, m.render0);
   add('描画', m.render0, m.render1);
   if (num(m.paint) != null) add('画面に出るまで', m.render1, m.paint);
+  return rows;
+}
+/* 入口（index.html）の内訳の行（純関数・v4.192.0）。
+   ⚠ start は null（値は入口の時計の ms。このページの時計の「開始」として出さない）。負は 0、欠け・0 は「—」 */
+function bootHopRows(hop) {
+  const rows = [];
+  if (!hop) return rows;
+  const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
+  const pos = v => (num(v) != null && v > 0 ? v : null);
+  const sub = (label, dur, note) => rows.push({ label: `└ ${label}`, start: null, dur: dur == null ? null : Math.max(0, Math.round(dur)), note: note || '' });
+  const n = hop.nav;
+  if (n) {
+    if (num(n.rc) > 0) sub('リダイレクト', pos(n.re0) != null && num(n.rs0) != null ? n.re0 - n.rs0 : null, `${n.rc}回`);
+    sub('取得の開始まで', num(n.fs), pos(n.ws) != null ? `SW の起動の開始 ${bootSec(n.ws)}` : (hop.c === false ? 'SW なし' : ''));
+    const dns = pos(n.de) != null && num(n.ds) != null ? n.de - n.ds : 0, con = pos(n.ce) != null && num(n.cs) != null ? n.ce - n.cs : 0;
+    if (dns > 0 || con > 0) sub('名前解決・接続', dns + con, `名前解決 ${bootSec(dns)}・接続 ${bootSec(con)}`);
+    const fs = num(n.fs) || 0;
+    if (pos(n.rs) != null && n.rs >= fs) {
+      sub('応答まで', n.rs - fs);
+      sub('受信', pos(n.re) != null ? n.re - n.rs : null);
+    } else {
+      sub('取得（応答＋受信）', pos(n.re) != null ? n.re - fs : null, '応答と受信は分けて読めない（端末が値を返さない）');
+    }
+    sub('受信後〜移るまで', pos(n.re) != null && num(hop.now) != null ? hop.now - n.re : null);
+  }
+  const sw = hop.sw;
+  if (sw) {
+    const parts = [sw.hit ? '控えに当たり' : '控えに外れ（通信で取得）', num(sw.age) != null ? `SW は起動して ${bootSec(sw.age)}` : ''].filter(Boolean).join('・');
+    sub('SW の中（控えを開く＋引く）', num(sw.open) != null || num(sw.match) != null ? (num(sw.open) || 0) + (num(sw.match) || 0) : null,
+      `開く ${num(sw.open) != null ? bootSec(sw.open) : '—'}・引く ${num(sw.match) != null ? bootSec(sw.match) : '—'}・${parts}`);
+  }
+  // 時計のずれ：入口の script が動いた時の Date.now() と、時刻の原点＋経過の差（アプリが止められていた・原点がずれている）
+  if (num(hop.d) != null && num(hop.o) != null && num(hop.now) != null) {
+    const gap = hop.d - (hop.o + hop.now);
+    if (Math.abs(gap) > 1000) sub('時計のずれ', Math.abs(gap), gap > 0 ? '端末の時計が計測の時計より進んでいる' : '端末の時計が計測の時計より遅れている');
+  }
   return rows;
 }
 function bootWhen(t) {
@@ -17615,6 +17708,7 @@ loadOutlook();
 const BOOT_GEO_WAIT_MS = 8000;
 (function boot() {
   bootMark('boot');
+  bootAskSwEntry();
   hideLoading();
   // お気に入りの予報と風を裏で控える（#228）。最初の取得に回線を譲ってから
   setTimeout(() => prefetchFavs(), FAV_PREFETCH_DELAY_MS);

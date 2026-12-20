@@ -45,7 +45,7 @@ function makeCaches(base) {
 const makeResponse = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, type: 'basic', body,
   clone() { return makeResponse(body, status); }, async blob() { return { size: 10 }; } });
 
-function loadSw({ base = '/', fetchImpl, noHref = false }) {
+function loadSw({ base = '/', fetchImpl, noHref = false, perf = null }) {
   const handlers = {};
   const caches = makeCaches(base);
   const self = {
@@ -56,6 +56,7 @@ function loadSw({ base = '/', fetchImpl, noHref = false }) {
   const ctx = { self, caches, indexedDB: { open: () => ({}) }, fetch: fetchImpl, URL,
     Response: class { constructor(body, init) { Object.assign(this, init || {}); this.body = body; this.ok = false; } },
     setTimeout, clearTimeout, setImmediate, Promise, console };
+  if (perf) ctx.performance = perf;   // 既定は performance 無し（無い環境でも落ちないことを見る）
   ctx.globalThis = ctx;
   vm.createContext(ctx);
   vm.runInContext(SW_SRC, ctx);
@@ -203,6 +204,34 @@ const SHELL = 'sotoki-v2';
     await (await bare.caches.open(SHELL)).put(`${ORIGIN}/`, makeResponse('控えの入口'));
     const res = await fire(bare, `${ORIGIN}/`).responded;
     ok(res && res.body === '新しい入口', '置き場が読めなければネットワーク優先のまま', res && res.body);
+  }
+
+  /* ---------- 6. 入口の中の時間（起動の内訳の問い合わせ・v4.192.0） ---------- */
+  {
+    const ask = sw => new Promise(res => {
+      sw.handlers.message({ data: { type: 'entry-timing' }, ports: [{ postMessage: res }], waitUntil: () => {} });
+      setTimeout(() => res('返事なし'), 500);
+    });
+    // performance の無い環境
+    const sw = loadSw({ fetchImpl: async () => makeResponse('新しい入口') });
+    ok((await ask(sw)) === null, '入口を担当する前は null を返す');
+    await (await sw.caches.open(SHELL)).put(`${ORIGIN}/`, makeResponse('控えの入口'));
+    const res = await fire(sw, `${ORIGIN}/`).responded;
+    ok(res && res.body === '控えの入口', '計測を足しても入口は控え優先のまま', res && res.body);
+    const t = await ask(sw);
+    ok(t && t.hit === true && Number.isFinite(t.at) && t.age === null && t.open === null && t.match === null,
+      '★performance が無くても落ちず、当たり・時刻だけ返す', t);
+    // 入口でない要求では書き換えない
+    await fire(sw, `${ORIGIN}/sotoki_v4.html`).responded;
+    ok(JSON.stringify(await ask(sw)) === JSON.stringify(t), '入口でない要求では入口の時間を書き換えない');
+    // performance のある環境（時計を進める偽物）
+    let clock = 100;
+    const sw2 = loadSw({ fetchImpl: async () => makeResponse('新しい入口'), perf: { now: () => (clock += 7) } });
+    const res2 = await fire(sw2, `${ORIGIN}/`).responded;
+    ok(res2 && res2.body === '新しい入口', '控えが無ければ通信の入口', res2 && res2.body);
+    const t2 = await ask(sw2);
+    ok(t2 && t2.hit === false && t2.age === 107 && Number.isFinite(t2.open) && t2.open >= 0 && Number.isFinite(t2.match) && t2.match >= 0,
+      '★SW の起動からの経過・控えを開く・引く・外れを返す', t2);
   }
 
   if (fails.length) {

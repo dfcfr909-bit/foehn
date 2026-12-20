@@ -87,6 +87,14 @@ function isEntry(url) {
   return isAppAsset(url) && ENTRY_PATHS.includes(url.pathname);
 }
 
+/* 入口の処理の時間（v4.192.0・起動の入口が約10秒の切り分け。**測るだけ**）。
+   iPhone では SW が返した応答の Navigation Timing が欠ける（応答の始まりが 0）ので、SW の中で測る。
+   本体の起動の内訳が message 'entry-timing' で問い合わせる。前の起動の値かどうかは本体が at で判定する。
+   ⚠ performance が無い環境では時間は null（応答はいつもどおり返す） */
+let lastEntryTiming = null;
+const swNow = () => (typeof performance !== 'undefined' && performance && typeof performance.now === 'function' ? performance.now() : null);
+const msBetween = (a, b) => (a == null || b == null ? null : Math.max(0, Math.round(b - a)));
+
 /* ============================================================
    地図タイルのキャッシュ（訪問済みのみ。事前ダウンロードはしない）
 
@@ -232,6 +240,8 @@ self.addEventListener('message', e => {
     e.waitUntil(areaFetch(msg.urls || []).then(reply).catch(() => reply(null)));
   } else if (msg.type === 'area-delete') {
     e.waitUntil(areaDelete(msg.urls || []).then(reply).catch(() => reply(null)));
+  } else if (msg.type === 'entry-timing') {
+    reply(lastEntryTiming);
   }
 });
 
@@ -300,8 +310,10 @@ self.addEventListener('fetch', e => {
 
   // 入口（./ と index.html）は控えを即返し、裏で取り直す（isEntry の注記）
   if (isEntry(url)) {
+    const t0 = swNow(), at = Date.now();
     e.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
+      const t1 = swNow();
       /* ./ でも index.html でも中身は同じ。?付きで開かれても同じものを返す。
          ⚠ **引く鍵と入れる鍵を、? を落とした同じ鍵にそろえる。** ignoreSearch で引いて req のまま入れると、
            ?付きの古い控えが先に当たり、取り直しは別の鍵に入って、古い入口を返し続ける（控えも ? の種類ごとに増える） */
@@ -310,6 +322,7 @@ self.addEventListener('fetch', e => {
       const usable = r => (r && !r.redirected ? r : null);
       const cached = usable(await cache.match(key)) ||
                      usable(await cache.match('./index.html')) || usable(await cache.match('./'));
+      lastEntryTiming = { at, age: t0 == null ? null : Math.round(t0), open: msBetween(t0, t1), match: msBetween(t1, swNow()), hit: !!cached };
       // ⚠ res.ok を見てから控える（404や500を焼き付けない）
       // ⚠ 控えに入れ終わるまでを1つの仕事にする（waitUntil が書き込みの完了まで SW を生かす）。書けなくても応答は返す
       const refresh = fetch(req).then(async res => {

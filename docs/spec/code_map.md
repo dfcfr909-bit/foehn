@@ -587,6 +587,8 @@ SW 側の実装は `sw.js` → `pwa.md`
 | `bootRows(rec)` / `bootTotal(rec)` / `bootHeadline(rec)` / `bootSec` / `bootWhen` | 純関数：記録 → 表の行・合計・見出し。⚠ 経路ごとに印の有無と順序が違う（ある印だけで組む） | 同上 |
 | `refreshBootLogView()` / `bootLogText()` / `copyBootLog()` | パネルの表示（直近1件は表・以前は1行ずつ）と、貼り付け用の文面（行＋生の値） | 同上 |
 
+入口の内訳（v4.192.0）：`bootHopExtras(h)`（`index.html` が置いた Navigation Timing・URL の形・時計を検査して取り込む）／`bootHopRows(hop)`（入口の行の下の `└ ` の行・start は持たない）／`bootAcceptSwEntry(hop, origin, reply)`（SW の返事を時刻の窓で採るか捨てる）／`bootAskSwEntry()`（`boot` の印の直後に SW へ message `entry-timing`）。いずれも純関数（最後だけ問い合わせ）。
+
 印を付けている所：`boot`（`boot`・`geo0`・`geo1`）／`fetchWeather` の1本目だけ（`wx0`・`wxRes`・`wxJson`・`dem1`）／`applyWeatherJson`（`apply`）／`render`（`render0`・`render1`・`paint`）。
 
 ### 地図を開いた回数（#210 段階0・v4.167.0）
