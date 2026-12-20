@@ -91,6 +91,7 @@
 | 6559 | [全国山域ランキング](#全国山域ランキング) | `judge.md` |
 | 6857 | [新雪ランキング（表示）](#新雪ランキング表示) | `docs/snow_ranking.md` |
 | 7011 | [雑多（保存・読込・リサイズ・SW・BOOT）](#雑多保存読込リサイズswboot) | — |
+| 約 17860 | [3Dで見る](#3dで見る) | `map.md`・ADR-0021 |
 | 7072 | [AI全国概況](#ai全国概況) | `docs/ai_outlook.md` |
 
 ---
@@ -701,6 +702,20 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | resize ハンドラ | 150ms デバウンスでチャートを組み直す | 約 7038 |
 | Service Worker 登録 | 失敗してもアプリの動作に影響させない | 約 7058 |
 | BOOT | 起動 | 約 7069 |
+
+## 3Dで見る
+
+天気図の後ろ・AI全国概況の前。仕様は `map.md`「3Dで見る」・ADR-0021。検査は `tests/smoke_map3d.mjs`。
+
+| 名前 | 役割 |
+|---|---|
+| `MAP3D_LIB` / `MAP3D_CSS` / `MAP3D_BASES` / `map3dState` | 部品の場所（押したときだけ import）／下地は地理院の3つだけ／開いている地図・部品・下地・強調 |
+| `openMap3d()` / `closeMap3d()` / `isMap3dOpen()` | 開く（WebGL・部品の読み込み・Leaflet の中心とズーム −1）／閉じる（`map.remove()`） |
+| `setMap3dBase(id)` / `setMap3dExag(v)` | 下地の切り替え（`setTiles`）／高さの強調（`sotoki.map3d` に覚える） |
+| `map3dLoadLib()` | `import()` と css の `<link>`。初回に `addProtocol('gsidem'／'gsimap')` |
+| `map3dDemTile` / `map3dDemElev` / `map3dDem10b` | 地形の protocol。源の選び方は `csRenderTile` と同じ（5A→404 は記録して 10B→通信の失敗は記録があれば 10B・無ければ reject） |
+| `map3dBaseTile` | 下地の protocol（メインの fetch） |
+| `gsiToTerrarium(elev, n)` / `map3dCropElev` | 標高 → terrarium（欠けは 0m）／z15 の 10B は z14 の親を双線形で切り出す |
 
 ## AI全国概況
 

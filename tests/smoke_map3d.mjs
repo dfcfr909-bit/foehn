@@ -1,0 +1,236 @@
+/* 3Dで見る（段1・v4.193.0・ADR-0021）。
+ *
+ * ⚠⚠ MapLibre は「3D」を押したときだけ読む。起動で vendor/maplibre を取りに行かない・sw.js の PRECACHE に入れない（#227）。
+ * ⚠⚠ 地形の源の選び方は csRenderTile と同じ（ADR-0018）：z13〜15 は DEM5A をいつも取る／404 は記録して DEM10B／
+ *    通信の失敗（504）のときだけ、記録（csMissAny・areaMissHas）があれば DEM10B、無ければ reject（偽の平地を覚えさせない）。
+ *    DEM10B の 404 は 0m の面（海）。z15 の DEM10B は z14 の親を切り出す。
+ * ⚠ タイルはすべて addProtocol（メインの fetch）を通す＝sw.js の箱を通る。下地は地理院の3つだけ。
+ * ⚠ 閉じたら map.remove()（WebGL の文脈を返す）。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const HTML = fs.readFileSync(path.join(ROOT, 'sotoki_v4.html'), 'utf8');
+const SW = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+const NM = path.join(ROOT, 'tests/node_modules');
+const UPLOT_JS = fs.readFileSync(NM + '/uplot/dist/uPlot.iife.min.js', 'utf8');
+const UPLOT_CSS = fs.readFileSync(NM + '/uplot/dist/uPlot.min.css', 'utf8');
+const LEAFLET_JS = fs.readFileSync(NM + '/leaflet/dist/leaflet.js', 'utf8');
+const LEAFLET_CSS = fs.readFileSync(NM + '/leaflet/dist/leaflet.css', 'utf8');
+const ML = NM + '/maplibre-gl/dist/';
+
+const fails = [];
+const ok = (c, label, extra) => { if (!c) fails.push(label + (extra !== undefined ? ` … ${JSON.stringify(extra).slice(0, 300)}` : '')); };
+
+/* ============ 0. 静的な検査 ============ */
+ok(!/maplibre/i.test(SW), '★★sw.js の PRECACHE に maplibre を入れない（遅延の方針・ADR-0021）');
+ok(!/<script[^>]+maplibre/i.test(HTML) && !/<link[^>]+maplibre/i.test(HTML), '★★本体の <script>・<link> で maplibre を読まない（押したときだけ import）');
+ok(['maplibre-gl.mjs', 'maplibre-gl-worker.mjs', 'maplibre-gl.css'].every(f =>
+  fs.readFileSync(path.join(ROOT, 'vendor/maplibre', f)).equals(fs.readFileSync(ML + f))), '★同梱の maplibre はテストの npm と同じ中身');
+ok(fs.existsSync(path.join(ROOT, 'vendor/maplibre/LICENSE.txt')), '★BSD の著作権表示（LICENSE.txt）を同梱');
+
+const browser = await chromium.launch({
+  executablePath: process.env.PW_CHROMIUM || '/opt/pw-browsers/chromium', headless: true,
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+
+/* ---- 作り物の標高タイル（平らな 1000m・地理院の符号化 0.01m） ---- */
+const gen = await ctx.newPage();
+await gen.setContent('<canvas id="c" width="256" height="256"></canvas>');
+const pngCache = new Map();
+async function demPng(h) {
+  if (pngCache.has(h)) return pngCache.get(h);
+  const buf = Buffer.from(await gen.evaluate(h => {
+    const c = document.getElementById('c'), g = c.getContext('2d'), img = g.createImageData(256, 256), d = img.data;
+    const v = Math.round(h * 100);
+    for (let k = 0; k < d.length; k += 4) { d[k] = (v >> 16) & 255; d[k + 1] = (v >> 8) & 255; d[k + 2] = v & 255; d[k + 3] = 255; }
+    g.putImageData(img, 0, 0);
+    return c.toDataURL('image/png').split(',')[1];
+  }, h), 'base64');
+  pngCache.set(h, buf);
+  return buf;
+}
+const basePng = await demPng(0);
+
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+const reqs = [];   // { kind, z, x, y } と url
+let mode5a = 'ok', mode10b = 'ok';
+await page.route('**/*', async route => {
+  const url = route.request().url();
+  reqs.push(url);
+  if (url === 'https://sotoki.test/') return route.fulfill({ contentType: 'text/html', body: HTML });
+  if (url.includes('uPlot.iife.min.js')) return route.fulfill({ contentType: 'application/javascript', body: UPLOT_JS });
+  if (url.includes('uPlot.min.css')) return route.fulfill({ contentType: 'text/css', body: UPLOT_CSS });
+  if (url.includes('/vendor/leaflet/') && url.endsWith('.js')) return route.fulfill({ contentType: 'application/javascript', body: LEAFLET_JS });
+  if (url.includes('/vendor/leaflet/') && url.endsWith('.css')) return route.fulfill({ contentType: 'text/css', body: LEAFLET_CSS });
+  const mm = url.match(/\/vendor\/maplibre\/([\w.-]+?)(\?|$)/);
+  if (mm) {
+    const f = ML + mm[1];
+    if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
+    return route.fulfill({ contentType: f.endsWith('.css') ? 'text/css' : 'application/javascript', body: fs.readFileSync(f) });
+  }
+  if (url.includes('api.open-meteo.com')) return route.fulfill({ contentType: 'application/json', body: '{}' });
+  const m = url.match(/xyz\/(dem5a_png|dem_png)\/(\d+)\/(\d+)\/(\d+)\.png/);
+  if (m) {
+    const mode = m[1] === 'dem5a_png' ? mode5a : mode10b;
+    if (mode === 'off') return route.fulfill({ status: 504, body: '' });
+    if (mode === 'none') return route.fulfill({ status: 404, body: '' });
+    return route.fulfill({ contentType: 'image/png', body: await demPng(m[1] === 'dem5a_png' ? 1500 : 1000), headers: { 'Access-Control-Allow-Origin': '*' } });
+  }
+  if (/xyz\/(std|pale|seamlessphoto)\//.test(url)) return route.fulfill({ contentType: 'image/png', body: basePng, headers: { 'Access-Control-Allow-Origin': '*' } });
+  return route.fulfill({ status: 404, body: '' });
+});
+await page.addInitScript(() => {
+  localStorage.setItem('sotoki_last', JSON.stringify({ lat: 36.9, lon: 139.2, name: 'テスト' }));
+});
+await page.goto('https://sotoki.test/');
+await page.waitForTimeout(900);
+await page.evaluate(() => { openMap(); });
+await page.waitForTimeout(500);
+ok(!reqs.some(u => u.includes('maplibre')), '★★起動と地図を開いただけでは vendor/maplibre を取りに行かない', reqs.filter(u => u.includes('maplibre')));
+
+/* ============ 1. 純関数 ============ */
+const pure = await page.evaluate(() => {
+  const back = (d, i) => d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
+  const e = new Float32Array([0, 1234.56, -5.12, NaN]);
+  const t = gsiToTerrarium(e, 2);
+  const tn = gsiToTerrarium(null, 1);
+  // 親の 1/2 の切り出し：左上・右上・左下・右下で値の違う面
+  const n = 256, src = new Float32Array(n * n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) src[y * n + x] = (y >= 128 ? 2 : 0) + (x >= 128 ? 1 : 0);
+  const tr = map3dCropElev(src, n, 2, 1, 0), bl = map3dCropElev(src, n, 2, 0, 1);
+  return {
+    vals: [0, 1, 2, 3].map(i => Math.round(back(t, i) * 100) / 100), alpha: t[3], nullTile: back(tn, 0),
+    crop: [tr[128 * n + 128], bl[128 * n + 128]],
+    bases: Object.keys(MAP3D_BASES),
+  };
+});
+ok(JSON.stringify(pure.vals) === JSON.stringify([0, 1234.56, -5.12, 0]), '★★地理院の標高 → terrarium（正・負・欠けは 0m）', pure.vals);
+ok(pure.alpha === 255 && pure.nullTile === 0, '★null（全部欠け・10B の 404）は 0m の面', pure);
+ok(pure.crop[0] === 1 && pure.crop[1] === 2, '★z15 の 10B は z14 の親の自分の 1/4 を切り出す', pure.crop);
+ok(JSON.stringify(pure.bases) === JSON.stringify(['std', 'pale', 'photo']), '★★3D の下地は地理院の3つだけ（OSM・Esri は出さない）', pure.bases);
+
+/* ============ 2. 源の選び方（protocol の中身を直に呼ぶ） ============ */
+async function demAt(z, x, y) {
+  return page.evaluate(async ([z, x, y]) => {
+    map3dDemCache.clear();
+    try {
+      const r = await map3dDemTile({ url: `gsidem://${z}/${x}/${y}` }, new AbortController());
+      const c = document.createElement('canvas'); c.width = c.height = 256;
+      const g = c.getContext('2d'); g.drawImage(r.data, 0, 0);
+      const d = g.getImageData(128, 128, 1, 1).data;
+      return { h: Math.round(d[0] * 256 + d[1] + d[2] / 256 - 32768) };
+    } catch (e) { return { err: e.message, network: !!e.network }; }
+  }, [z, x, y]);
+}
+const count = re => reqs.filter(u => re.test(u)).length;
+const clearMiss = () => page.evaluate(() => { localStorage.removeItem('demMiss5a'); localStorage.removeItem('sotoki.areas'); storeSavedAreas([]); });
+
+await clearMiss();
+mode5a = 'ok'; mode10b = 'ok';
+let r = await demAt(14, 14514, 6440);
+ok(r.h === 1500, '★★z13〜15 は DEM5A', r);
+r = await demAt(12, 3628, 1610);
+ok(r.h === 1000 && count(/dem5a_png\/12\//) === 0, '★z12 以下は DEM10B（5A を取りに行かない）', r);
+
+mode5a = 'none';
+r = await demAt(14, 14514, 6441);
+const marked = await page.evaluate(() => csMissAny([ciTileKey(14, 14514, 6441, 'gsi5a')]));
+ok(r.h === 1000 && marked, '★★5A が 404 なら記録して DEM10B', [r, marked]);
+
+// 圏外（504）：記録のある所だけ 10B、無い所は reject
+mode5a = 'off'; mode10b = 'ok';
+const before5a = count(/dem5a_png\/14\/14514\/6441/);
+r = await demAt(14, 14514, 6441);
+ok(r.h === 1000, '★★圏外でも、5A が無いと記録した所は DEM10B', r);
+ok(count(/dem5a_png\/14\/14514\/6441/) > before5a, '★★記録があっても 5A をまず取りに行く（圏内はいつも取る・ADR-0018）');
+r = await demAt(14, 14514, 6442);
+ok(r.err && r.network, '★★圏外で記録の無い所は reject（偽の平地を返さない）', r);
+// 保存した山域の 404 の記録（期限なし）も根拠にする
+await page.evaluate(() => storeSavedAreas([{ id: 'x', lat: 36.9, lon: 139.2, name: 't', miss: [ciTileKey(14, 14514, 6443, 'gsi5a')] }]));
+r = await demAt(14, 14514, 6443);
+ok(r.h === 1000, '★保存した山域の 404 の記録があれば、圏外でも DEM10B', r);
+
+// z15 で 10B：z14 の親を取る（z15 の 10B は配信されない）
+await clearMiss();
+mode5a = 'none'; mode10b = 'ok';
+r = await demAt(15, 29028, 12882);
+ok(r.h === 1000 && count(/dem_png\/15\//) === 0 && count(/dem_png\/14\/14514\/6441/) > 0, '★z15 の 10B は z14 の親から（z15 の 10B は取りに行かない）', r);
+
+// 10B の 404 は 0m、10B の失敗は reject
+mode5a = 'none'; mode10b = 'none';
+r = await demAt(12, 3600, 1600);
+ok(r.h === 0, '★10B の 404 は 0m の面（海）', r);
+mode10b = 'off';
+r = await demAt(12, 3601, 1600);
+ok(r.err && r.network, '★10B の通信の失敗は reject', r);
+
+/* ============ 3. 画面を開く・閉じる ============ */
+await clearMiss();
+mode5a = 'ok'; mode10b = 'ok';
+await page.evaluate(() => { mapPrefs.base = 'osm'; });
+await page.click('#btn-map3d');
+await page.waitForFunction(() => !!map3dState.map || /できません|作れません|読み込めません/.test(document.getElementById('map3d-msg').textContent), null, { timeout: 15000 }).catch(() => {});
+const opened = await page.evaluate(() => ({
+  open: isMap3dOpen(), map: !!map3dState.map, msg: document.getElementById('map3d-msg').textContent,
+  base: map3dState.base, css: !!document.getElementById('map3d-css'),
+  pitch: map3dState.map && map3dState.map.getPitch(),
+  zoom: map3dState.map && map3dState.map.getZoom(), lz: leafletMap.getZoom(),
+  terrain: map3dState.map && map3dState.map.getTerrain && map3dState.map.getTerrain(),
+  tiles: map3dState.map && map3dState.map.getStyle().sources.base.tiles[0],
+}));
+ok(opened.open, '★★3D ボタンでかぶせ画面が開く', opened);
+ok(reqs.some(u => u.includes('/vendor/maplibre/maplibre-gl.mjs')), '★★押したときに vendor/maplibre を読む');
+if (opened.map) {
+  ok(opened.base === 'std' && /^gsimap:\/\/std\//.test(opened.tiles), '★★2D の下地が OSM なら 3D は標準地図（保存した山域にあるのは std だけ）', opened);
+  ok(opened.pitch === 60 && Math.abs(opened.zoom - (opened.lz - 1)) < 0.01, '★傾き 60°・縮尺は Leaflet の −1（512px の世界）', opened);
+  ok(opened.terrain && opened.terrain.source === 'dem', '★地形は dem の源', opened.terrain);
+  await page.waitForTimeout(2500);
+  ok(!reqs.some(u => /tile\.openstreetmap|arcgisonline/.test(u)), '★★3D は OSM・Esri のタイルを取りに行かない');
+  ok(reqs.some(u => /xyz\/std\//.test(u)) && reqs.some(u => /xyz\/(dem5a_png|dem_png)\//.test(u)), '★★下地と地形のタイルが protocol 経由（メインの fetch）で取られる');
+  // 下地の切り替え・高さの強調
+  await page.click('.map3d-base[data-base="photo"]');
+  await page.evaluate(() => setMap3dExag(1.6));
+  const sw = await page.evaluate(() => ({
+    tiles: map3dState.map.getStyle().sources.base.tiles[0], ex: map3dState.map.getTerrain().exaggeration,
+    saved: JSON.parse(localStorage.getItem('sotoki.map3d')).exag, credit: document.getElementById('map3d-credit-base').textContent }));
+  ok(/^gsimap:\/\/photo\//.test(sw.tiles) && sw.credit === '航空写真', '★下地を写真に替える・出典も替わる', sw);
+  ok(Math.abs(sw.ex - 1.6) < 1e-6 && sw.saved === 1.6, '★高さの強調を替える・端末に覚える', sw);
+} else {
+  // ヘッドレスで WebGL が無いときは「作られる直前まで」を見る（実機確認に回す）
+  console.log('  ⚠ ヘッドレスで 3D の地図を作れませんでした（' + opened.msg + '）。作る直前までを検査');
+  ok(/WebGL|作れません/.test(opened.msg), '★作れないときは理由を出す（黙らない）', opened);
+}
+await page.click('#btn-map3d-close');
+const closed = await page.evaluate(() => ({ open: isMap3dOpen(), map: map3dState.map, children: document.getElementById('map3d-stage').querySelectorAll('canvas').length }));
+ok(!closed.open && closed.map === null && closed.children === 0, '★★閉じたら map.remove()（WebGL の文脈を返す）', closed);
+// 読み込み中に閉じて押し直しても開く（電波が弱いと 1.6MB の読み込み中に起きやすい）
+const reopen = await page.evaluate(async () => {
+  map3dState.opening = true;
+  closeMap3d(); openMap3d();
+  const r = { open: isMap3dOpen(), msg: document.getElementById('map3d-msg').textContent };
+  map3dState.opening = false; closeMap3d();
+  return r;
+});
+ok(reopen.open && /読み込み中/.test(reopen.msg), '★読み込み中に閉じて押し直すと、画面が開いて待つ', reopen);
+// もう一度開ける
+await page.click('#btn-map3d');
+await page.waitForTimeout(800);
+const again = await page.evaluate(() => isMap3dOpen());
+ok(again, '★閉じたあともう一度開ける');
+await page.evaluate(() => closeMap3d());
+
+ok(errors.length === 0, 'ページのエラーが無い', errors);
+await browser.close();
+
+if (fails.length) {
+  console.log('✗ smoke_map3d');
+  fails.forEach(f => console.log('  ✗ ' + f));
+  process.exit(1);
+}
+console.log('✓ smoke_map3d（3Dで見る：遅延読み込み・源の選び方・地理院の3つだけ・開閉）');

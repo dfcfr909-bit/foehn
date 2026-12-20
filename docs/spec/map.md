@@ -636,6 +636,21 @@ JMA モデルでの確認が済んでいない → `docs/decisions.md` 2026-10-0
 
 関数: `clearThunderIcons` / `updateThunderIcons` / `paintThunderIcons`
 
+## 3Dで見る（段1・v4.193.0・ADR-0021）
+
+- 入口：右側のボタン列の「3D」（天気図の下・ℹ️ の上）。かぶせ画面 `#map3d-overlay`（天気図と同じ z-index 110）
+- 部品：MapLibre GL JS 6.23.0（`vendor/maplibre/`・ESM）。**押したときだけ** `import()`。css も押したときに `<link id="map3d-css">` を足す
+- 開く位置：Leaflet の中心・ズーム −1（MapLibre は 512px の世界で数える）・傾き 60°（`MAP3D_PITCH`・最大 80°）・北が上。選択地点に赤いピン
+- 操作：2本指で傾ける・回す・寄る。右上の方位（MapLibre の標準：押すと北・傾き 0＝真上）と ±、下の「北・60°」（北を上・傾き 60° に戻す・`resetMap3dView`）。高さの強調 1.0〜2.0 倍（`sotoki.map3d` に覚える）
+- 下地：地理院の3つだけ（`MAP3D_BASES`＝std / pale / photo）。2D の下地が地理院ならそれ、OSM・Esri なら標準地図で開く（保存した山域にあるのは std だけ）
+- 陰影：地形と同じタイルから MapLibre の hillshade（強さ 0.35）。源は `dem` と `demHs` の2つだが取得は `map3dDemCache`（64枚）で共有
+- タイルの経路：`gsidem://z/x/y`・`gsimap://{base}/z/x/y` を `addProtocol` で受け、メインの `fetch`（sw.js の箱を通る）。`ciBlobCache` は使わない
+- 地形の源（`map3dDemElev`）：z13〜15 は DEM5A（いつも取る）→ 404 は `csMissMark` して DEM10B → 通信の失敗は `csMissAny`・`areaMissHas` が当たれば DEM10B・外れなら reject。
+  z15 の DEM10B は z14 の親を双線形で切り出す（`map3dCropElev`）。z12 以下は DEM10B。DEM10B の 404・欠けの画素は 0m（`gsiToTerrarium`）
+- 失敗：WebGL が無い・部品が読めない（圏外で未取得）・地形が取れない → `#map3d-msg` に理由
+- 閉じる：`map.remove()`（WebGL の文脈を返す）
+- 検査：`tests/smoke_map3d.mjs`
+
 ## 操作
 
 ### 地点を選んだときの倍率（#216・v4.170.0）
