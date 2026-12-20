@@ -4,7 +4,7 @@
 > 関数・定数を足す・消す・改名したら作り直す（`tests/smoke_codeindex.mjs` が顔ぶれのずれで落とす。行番号のずれでは落とさない）。
 > 説明・地雷・「なぜ」は手書きの [`code_map.md`](code_map.md) と `docs/adr/`。ここは「どこに何があり、誰が使うか」だけ。
 
-- `sotoki_v4.html`：17,755行／本体の `<script>` は 2989〜17752 行
+- `sotoki_v4.html`：17,764行／本体の `<script>` は 2989〜17761 行
 - トップレベルの宣言 1111（関数 792・定数と状態 319）／ブロック 40
 - `code_map.md` に説明があるもの：640／1111（📝 印）
 - **参照元**＝その名前を使っているトップレベルの関数（推定。文字列の中の `onclick="名前()"` も数える。コメントは除く）。
@@ -38,18 +38,18 @@
 - 行 10972：段階3a：風下の遮蔽（v4.133.0〜・実験・**既定は切**。計測表示の「補正」で入れる）（13）
 - 行 11177：段階2：地形の構造の抽出（尾根・沢・鞍部）— 検証用（v4.122.0〜v4.124.0）（188）
 - 行 13930：標高タイル（国土地理院 dem_png）から選択地点の標高を読む（69）
-- 行 14706：現在地の追跡と、地図の向き（ノースアップ／ヘディングアップ）（67）
-- 行 15718：検索の履歴（選んだ地点）（8）
-- 行 15846：手元の山の検索（#171・第1段階）（33）
-- 行 16256：座標の表記（DD・DMS・DDM・度分秒）— v4.109.0（11）
-- 行 16394：座標の入力を読む（v4.158.0・findings-09 の B・第1段）（21）
-- 行 16608：FAVORITES（18）
-- 行 16919：RANKING（全国山域ランキング）（21）
-- 行 17256：新雪ランキング（直近24hの新雪＋今夜〜明朝12hの予想降雪）（13）
-- 行 17464：LOCALSTORAGE – 最終地点（2）
-- 行 17475：LOADING OVERLAY（2）
-- 行 17529：天気図（気象庁の速報天気図・予想天気図）（13）
-- 行 17671：AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）（4）
+- 行 14715：現在地の追跡と、地図の向き（ノースアップ／ヘディングアップ）（67）
+- 行 15727：検索の履歴（選んだ地点）（8）
+- 行 15855：手元の山の検索（#171・第1段階）（33）
+- 行 16265：座標の表記（DD・DMS・DDM・度分秒）— v4.109.0（11）
+- 行 16403：座標の入力を読む（v4.158.0・findings-09 の B・第1段）（21）
+- 行 16617：FAVORITES（18）
+- 行 16928：RANKING（全国山域ランキング）（21）
+- 行 17265：新雪ランキング（直近24hの新雪＋今夜〜明朝12hの予想降雪）（13）
+- 行 17473：LOCALSTORAGE – 最終地点（2）
+- 行 17484：LOADING OVERLAY（2）
+- 行 17538：天気図（気象庁の速報天気図・予想天気図）（13）
+- 行 17680：AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）（4）
 
 ## 起動の内訳の計測（v4.185.0・#227）
 
@@ -1085,339 +1085,339 @@
 | `refreshMapOpensView` 📝 | 関数 | 14241 | 1：`toggleLayerPanel` |
 | `bootOut` 📝 | 関数 | 14264 | 2：`bootFinish`、`fetchWeather` |
 | `bootAskSwEntry` 📝 | 関数 | 14267 | 1：（トップレベル） |
-| `bootNavInfo` 📝 | 関数 | 14279 | 1：`bootRecord` |
-| `bootRecord` 📝 | 関数 | 14295 | 1：`bootSave` |
-| `bootLogPush` 📝 | 関数 | 14305 | 1：`bootSave` |
-| `loadBootLog` 📝 | 関数 | 14310 | 3：`bootLogText`、`bootSave`、`refreshBootLogView` |
-| `bootSave` 📝 | 関数 | 14316 | 2：`bootAmend`、`bootFinish` |
-| `bootFinish` 📝 | 関数 | 14321 | 2：`fetchWeather`、`render` |
-| `bootAmend` 📝 | 関数 | 14329 | 3：`bootAskSwEntry`、`fetchWeather`、`render` |
-| `BOOT_OUT_LABEL` | 定数 | 14331 | 2：`bootHeadline`、`bootRows` |
-| `bootSec` 📝 | 関数 | 14332 | 5：`bootHeadline`、`bootHopRows`、`bootLogText`、`bootRows`、`refreshBootLogView` |
-| `bootTotal` 📝 | 関数 | 14334 | 1：`bootHeadline` |
-| `bootRows` 📝 | 関数 | 14341 | 2：`bootLogText`、`refreshBootLogView` |
-| `bootHopRows` 📝 | 関数 | 14380 | 1：`bootRows` |
-| `bootWhen` 📝 | 関数 | 14414 | 1：`bootHeadline` |
-| `bootHeadline` 📝 | 関数 | 14419 | 2：`bootLogText`、`refreshBootLogView` |
-| `refreshBootLogView` 📝 | 関数 | 14426 | 1：`toggleLayerPanel` |
-| `bootLogText` 📝 | 関数 | 14444 | 1：`copyBootLog` |
-| `copyBootLog` 📝 | 関数 | 14451 | 1：（HTML） |
-| `clearTileCache` 📝 | 関数 | 14459 | 1：（HTML） |
-| `AREA_LS` | 定数 | 14474 | 2：`loadSavedAreas`、`storeSavedAreas` |
-| `AREA_DEM_MAX` 📝 | 定数 | 14475 | 2：`areaPlan`、`saveArea` |
-| `AREA_FETCH_TIMEOUT_MS` | 定数 | 14476 | 2：`deleteArea`、`saveArea` |
-| `AREA_STD_URL` | 定数 | 14477 | 1：`areaTile` |
-| `areaTileRange` 📝 | 関数 | 14479 | 1：`areaTilesIn` |
-| `areaTile` 📝 | 関数 | 14486 | 2：`areaTiles10b`、`areaTilesIn` |
-| `areaTilesIn` 📝 | 関数 | 14491 | 1：`areaPlan` |
-| `areaTiles10b` 📝 | 関数 | 14501 | 1：`areaPlan` |
-| `areaPlan` 📝 | 関数 | 14516 | 2：`deleteArea`、`saveArea` |
-| `loadSavedAreas` 📝 | 関数 | 14526 | 4：`areaMissHas`、`deleteArea`、`renderAreaPanel`、`saveArea` |
-| `storeSavedAreas` 📝 | 関数 | 14531 | 2：`deleteArea`、`saveArea` |
-| `areaMissHas` 📝 | 関数 | 14536 | 3：`csRender1m`、`csRenderTile`、`sxRenderTile` |
-| `areaJob` | 状態 | 14541 | 3：`deleteArea`、`renderAreaPanel`、`saveArea` |
-| `areaIdOf` | 関数 | 14542 | 2：`renderAreaPanel`、`saveArea` |
-| `saveArea` 📝 | 関数 | 14543 | 1：`renderAreaPanel` |
-| `deleteArea` 📝 | 関数 | 14621 | 1：`renderAreaPanel` |
-| `renderAreaPanel` 📝 | 関数 | 14634 | 3：`deleteArea`、`saveArea`、`toggleLayerPanel` |
-| `pickMapPoint` 📝 | 関数 | 14676 | 4：`drawAreas`、`pickMtn`、`renderMapResults`、`renderSearchHist` |
-| `setPickedName` 📝 | 関数 | 14691 | 7：`fetchGPS`、`hideLoading`、`openMap`、`pickMapPoint`、`pickPinPoint`、`selectFav` ほか1 |
-| `mapFlyTo` 📝 | 関数 | 14698 | 4：`fetchGPS`、`goCoordPoint`、`pickMapPoint`、`selectFav` |
+| `bootNavInfo` 📝 | 関数 | 14284 | 1：`bootRecord` |
+| `bootRecord` 📝 | 関数 | 14300 | 1：`bootSave` |
+| `bootLogPush` 📝 | 関数 | 14310 | 1：`bootSave` |
+| `loadBootLog` 📝 | 関数 | 14315 | 3：`bootLogText`、`bootSave`、`refreshBootLogView` |
+| `bootSave` 📝 | 関数 | 14321 | 2：`bootAmend`、`bootFinish` |
+| `bootFinish` 📝 | 関数 | 14326 | 2：`fetchWeather`、`render` |
+| `bootAmend` 📝 | 関数 | 14334 | 3：`bootAskSwEntry`、`fetchWeather`、`render` |
+| `BOOT_OUT_LABEL` | 定数 | 14336 | 2：`bootHeadline`、`bootRows` |
+| `bootSec` 📝 | 関数 | 14337 | 5：`bootHeadline`、`bootHopRows`、`bootLogText`、`bootRows`、`refreshBootLogView` |
+| `bootTotal` 📝 | 関数 | 14339 | 1：`bootHeadline` |
+| `bootRows` 📝 | 関数 | 14346 | 2：`bootLogText`、`refreshBootLogView` |
+| `bootHopRows` 📝 | 関数 | 14385 | 1：`bootRows` |
+| `bootWhen` 📝 | 関数 | 14423 | 1：`bootHeadline` |
+| `bootHeadline` 📝 | 関数 | 14428 | 2：`bootLogText`、`refreshBootLogView` |
+| `refreshBootLogView` 📝 | 関数 | 14435 | 1：`toggleLayerPanel` |
+| `bootLogText` 📝 | 関数 | 14453 | 1：`copyBootLog` |
+| `copyBootLog` 📝 | 関数 | 14460 | 1：（HTML） |
+| `clearTileCache` 📝 | 関数 | 14468 | 1：（HTML） |
+| `AREA_LS` | 定数 | 14483 | 2：`loadSavedAreas`、`storeSavedAreas` |
+| `AREA_DEM_MAX` 📝 | 定数 | 14484 | 2：`areaPlan`、`saveArea` |
+| `AREA_FETCH_TIMEOUT_MS` | 定数 | 14485 | 2：`deleteArea`、`saveArea` |
+| `AREA_STD_URL` | 定数 | 14486 | 1：`areaTile` |
+| `areaTileRange` 📝 | 関数 | 14488 | 1：`areaTilesIn` |
+| `areaTile` 📝 | 関数 | 14495 | 2：`areaTiles10b`、`areaTilesIn` |
+| `areaTilesIn` 📝 | 関数 | 14500 | 1：`areaPlan` |
+| `areaTiles10b` 📝 | 関数 | 14510 | 1：`areaPlan` |
+| `areaPlan` 📝 | 関数 | 14525 | 2：`deleteArea`、`saveArea` |
+| `loadSavedAreas` 📝 | 関数 | 14535 | 4：`areaMissHas`、`deleteArea`、`renderAreaPanel`、`saveArea` |
+| `storeSavedAreas` 📝 | 関数 | 14540 | 2：`deleteArea`、`saveArea` |
+| `areaMissHas` 📝 | 関数 | 14545 | 3：`csRender1m`、`csRenderTile`、`sxRenderTile` |
+| `areaJob` | 状態 | 14550 | 3：`deleteArea`、`renderAreaPanel`、`saveArea` |
+| `areaIdOf` | 関数 | 14551 | 2：`renderAreaPanel`、`saveArea` |
+| `saveArea` 📝 | 関数 | 14552 | 1：`renderAreaPanel` |
+| `deleteArea` 📝 | 関数 | 14630 | 1：`renderAreaPanel` |
+| `renderAreaPanel` 📝 | 関数 | 14643 | 3：`deleteArea`、`saveArea`、`toggleLayerPanel` |
+| `pickMapPoint` 📝 | 関数 | 14685 | 4：`drawAreas`、`pickMtn`、`renderMapResults`、`renderSearchHist` |
+| `setPickedName` 📝 | 関数 | 14700 | 7：`fetchGPS`、`hideLoading`、`openMap`、`pickMapPoint`、`pickPinPoint`、`selectFav` ほか1 |
+| `mapFlyTo` 📝 | 関数 | 14707 | 4：`fetchGPS`、`goCoordPoint`、`pickMapPoint`、`selectFav` |
 
 ## 現在地の追跡と、地図の向き（ノースアップ／ヘディングアップ）
 
-行 14706〜
+行 14715〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `HEADING_GPS_MIN_SPEED` | 定数 | 14732 | 1：`gpsCourseUsable` |
-| `HEADING_GPS_HOLD_MS` | 定数 | 14733 | 1：`compassHeadingAllowed` |
-| `gpsCourseUsable` 📝 | 関数 | 14739 | 1：`onGeoUpdate` |
-| `compassHeadingAllowed` 📝 | 関数 | 14744 | 1：`enableHeading` |
-| `updatePinVisibility` 📝 | 関数 | 14750 | 5：`openMap`、`releaseFollow`、`setLocateMode`、`startTracking`、`stopTracking` |
-| `updateMapToolButtons` 📝 | 関数 | 14757 | 5：`releaseFollow`、`setHeadingUp`、`setLocateMode`、`startTracking`、`stopTracking` |
-| `paintCompass` 📝 | 関数 | 14779 | 2：`applyMapRotation`、`updateMapToolButtons` |
-| `LOCATE_FLY_S` | 定数 | 14797 | 1：`locateFlyToMe` |
-| `locateFlyToMe` 📝 | 関数 | 14799 | 2：`onGeoUpdate`、`setLocateMode` |
-| `cycleLocate` 📝 | 関数 | 14805 | 1：（HTML） |
-| `setLocateMode` 📝 | 関数 | 14811 | 2：`cycleLocate`、`toggleOrientation` |
-| `startTracking` 📝 | 関数 | 14829 | 1：`setLocateMode` |
-| `releaseFollow` 📝 | 関数 | 14848 | 3：`pickMapPoint`、`pickPinPoint`、`selectFav` |
-| `stopTracking` 📝 | 関数 | 14861 | 3：`closeMap`、`setLocateMode`、`startTracking` |
-| `onGeoUpdate` 📝 | 関数 | 14878 | 1：`startTracking` |
-| `drawMe` 📝 | 関数 | 14899 | 3：`applyMapRotation`、`onGeoUpdate`、`setHeading` |
-| `enableHeading` 📝 | 関数 | 14932 | 1：`toggleOrientation` |
-| `screenAngle` | 関数 | 14964 | 3：`applyNotchSide`、`enableHeading`、`showOrientDiag` |
-| `screenTiltDeg` 📝 | 関数 | 14983 | 1：`showOrientDiag` |
-| `showOrientDiag` 📝 | 関数 | 14989 | 2：`enableHeading`、`onGeoUpdate` |
-| `applyNotchSide` | 関数 | 15006 | 1：（トップレベル） |
-| `setHeading` 📝 | 関数 | 15014 | 2：`enableHeading`、`onGeoUpdate` |
-| `updateMapDiag` | 関数 | 15022 | 2：`setHeadingUp`、（トップレベル） |
-| `applyMapRotation` 📝 | 関数 | 15033 | 2：`setHeading`、`setHeadingUp` |
-| `toggleOrientation` 📝 | 関数 | 15045 | 1：（HTML） |
-| `setHeadingUp` 📝 | 関数 | 15055 | 3：`releaseFollow`、`stopTracking`、`toggleOrientation` |
-| `ME_DOT_R` 📝 | 定数 | 15091 | 2：`SPOT_CLEAR_PX`、`SPOT_FADE_PX` |
-| `SPOT_CLEAR_PX` | 定数 | 15092 | 1：`paintSpotlightPane` |
-| `SPOT_FADE_PX` | 定数 | 15093 | 1：`paintSpotlightPane` |
-| `updateMeSpotlight` 📝 | 関数 | 15096 | 3：`onGeoUpdate`、`openMap`、`stopTracking` |
-| `SPOT_PANES` | 定数 | 15102 | 1：`paintMeSpotlight` |
-| `paintMeSpotlight` 📝 | 関数 | 15103 | 1：`updateMeSpotlight` |
-| `paintSpotlightPane` 📝 | 関数 | 15109 | 1：`paintMeSpotlight` |
-| `DTAP_MS` 📝 | 定数 | 15151 | 2：`bindDoubleTapZoom`、`flashPinHint` |
-| `DTAP_SLOP_PX` 📝 | 定数 | 15152 | 1：`bindDoubleTapZoom` |
-| `DTAP_PX_PER_ZOOM` 📝 | 定数 | 15153 | 1：`bindDoubleTapZoom` |
-| `zoomAnchor` 📝 | 関数 | 15159 | 1：`bindDoubleTapZoom` |
-| `bindDoubleTapZoom` 📝 | 関数 | 15164 | 1：`openMap` |
-| `PIN_HOLD_MS` 📝 | 定数 | 15238 | 2：`bindPinLongPress`、`showPinHold` |
-| `PIN_HOLD_SLOP_PX` 📝 | 定数 | 15239 | 1：`bindPinLongPress` |
-| `showPinHold` 📝 | 関数 | 15244 | 1：`bindPinLongPress` |
-| `hidePinHold` 📝 | 関数 | 15256 | 2：`bindPinLongPress`、`cancelPinHold` |
-| `cancelPinHold` 📝 | 関数 | 15260 | 2：`bindPinLongPress`、`closeMap` |
-| `flashPinHint` 📝 | 関数 | 15268 | 1：`bindPinLongPress` |
-| `MAP_HINT_MS` 📝 | 定数 | 15285 | 1：`showMapHint` |
-| `showMapHint` 📝 | 関数 | 15286 | 1：`openMap` |
-| `pickPinPoint` 📝 | 関数 | 15300 | 2：`bindPinLongPress`、`goCoordPoint` |
-| `bindPinLongPress` 📝 | 関数 | 15318 | 1：`openMap` |
-| `patchRotatedInput` 📝 | 関数 | 15370 | 1：`openMap` |
-| `NAME_VARIANT_GROUPS` | 定数 | 15391 | 2：`nameSearchVariants`、`normalizeSearchName` |
-| `SEARCH_VARIANT_MAX` | 定数 | 15395 | 1：`nameSearchVariants` |
-| `nameSearchVariants` | 関数 | 15399 | 1：`doMapSearch` |
-| `KANJI_VARIANT_PAIRS` | 定数 | 15418 | 2：`mtnKey`、`normalizeSearchName` |
-| `normalizeSearchName` | 関数 | 15421 | 5：`doMapSearch`、`findHyakumeizan`、`isShownMtn`、`renderSearchHist`、`sameHistPlace` |
-| `HYAKU_MATCH_KM` | 定数 | 15434 | 1：`findHyakumeizan` |
-| `findHyakumeizan` | 関数 | 15435 | 1：`renderMapResults` |
-| `gsiPlaceSearch` | 関数 | 15461 | 1：`doMapSearch` |
-| `mapSearchItems` | 状態 | 15478 | 3：`doMapSearch`、`renderMapResults`、`renderSearchHist` |
-| `setMapSearchSort` | 関数 | 15481 | 1：`renderMapResults` |
-| `renderMapResults` | 関数 | 15487 | 2：`doMapSearch`、`setMapSearchSort` |
-| `SEARCH_TIMEOUT_MS` 📝 | 定数 | 15548 | 1：`fetchJsonWithTimeout` |
-| `fetchJsonWithTimeout` 📝 | 関数 | 15549 | 2：`doMapSearch`、`gsiPlaceSearch` |
-| `doMapSearch` 📝 | 関数 | 15566 | 2：（HTML）、（トップレベル） |
-| `COORD_GO_ZOOM` | 定数 | 15689 | 1：`goCoordPoint` |
-| `COORD_OUT_MSG` | 定数 | 15690 | 1：`doMapSearch` |
-| `goCoordPoint` 📝 | 関数 | 15691 | 3：`coordGoRow`、`doMapSearch`、`renderSearchHist` |
-| `coordGoRow` 📝 | 関数 | 15698 | 1：`renderSearchHist` |
+| `HEADING_GPS_MIN_SPEED` | 定数 | 14741 | 1：`gpsCourseUsable` |
+| `HEADING_GPS_HOLD_MS` | 定数 | 14742 | 1：`compassHeadingAllowed` |
+| `gpsCourseUsable` 📝 | 関数 | 14748 | 1：`onGeoUpdate` |
+| `compassHeadingAllowed` 📝 | 関数 | 14753 | 1：`enableHeading` |
+| `updatePinVisibility` 📝 | 関数 | 14759 | 5：`openMap`、`releaseFollow`、`setLocateMode`、`startTracking`、`stopTracking` |
+| `updateMapToolButtons` 📝 | 関数 | 14766 | 5：`releaseFollow`、`setHeadingUp`、`setLocateMode`、`startTracking`、`stopTracking` |
+| `paintCompass` 📝 | 関数 | 14788 | 2：`applyMapRotation`、`updateMapToolButtons` |
+| `LOCATE_FLY_S` | 定数 | 14806 | 1：`locateFlyToMe` |
+| `locateFlyToMe` 📝 | 関数 | 14808 | 2：`onGeoUpdate`、`setLocateMode` |
+| `cycleLocate` 📝 | 関数 | 14814 | 1：（HTML） |
+| `setLocateMode` 📝 | 関数 | 14820 | 2：`cycleLocate`、`toggleOrientation` |
+| `startTracking` 📝 | 関数 | 14838 | 1：`setLocateMode` |
+| `releaseFollow` 📝 | 関数 | 14857 | 3：`pickMapPoint`、`pickPinPoint`、`selectFav` |
+| `stopTracking` 📝 | 関数 | 14870 | 3：`closeMap`、`setLocateMode`、`startTracking` |
+| `onGeoUpdate` 📝 | 関数 | 14887 | 1：`startTracking` |
+| `drawMe` 📝 | 関数 | 14908 | 3：`applyMapRotation`、`onGeoUpdate`、`setHeading` |
+| `enableHeading` 📝 | 関数 | 14941 | 1：`toggleOrientation` |
+| `screenAngle` | 関数 | 14973 | 3：`applyNotchSide`、`enableHeading`、`showOrientDiag` |
+| `screenTiltDeg` 📝 | 関数 | 14992 | 1：`showOrientDiag` |
+| `showOrientDiag` 📝 | 関数 | 14998 | 2：`enableHeading`、`onGeoUpdate` |
+| `applyNotchSide` | 関数 | 15015 | 1：（トップレベル） |
+| `setHeading` 📝 | 関数 | 15023 | 2：`enableHeading`、`onGeoUpdate` |
+| `updateMapDiag` | 関数 | 15031 | 2：`setHeadingUp`、（トップレベル） |
+| `applyMapRotation` 📝 | 関数 | 15042 | 2：`setHeading`、`setHeadingUp` |
+| `toggleOrientation` 📝 | 関数 | 15054 | 1：（HTML） |
+| `setHeadingUp` 📝 | 関数 | 15064 | 3：`releaseFollow`、`stopTracking`、`toggleOrientation` |
+| `ME_DOT_R` 📝 | 定数 | 15100 | 2：`SPOT_CLEAR_PX`、`SPOT_FADE_PX` |
+| `SPOT_CLEAR_PX` | 定数 | 15101 | 1：`paintSpotlightPane` |
+| `SPOT_FADE_PX` | 定数 | 15102 | 1：`paintSpotlightPane` |
+| `updateMeSpotlight` 📝 | 関数 | 15105 | 3：`onGeoUpdate`、`openMap`、`stopTracking` |
+| `SPOT_PANES` | 定数 | 15111 | 1：`paintMeSpotlight` |
+| `paintMeSpotlight` 📝 | 関数 | 15112 | 1：`updateMeSpotlight` |
+| `paintSpotlightPane` 📝 | 関数 | 15118 | 1：`paintMeSpotlight` |
+| `DTAP_MS` 📝 | 定数 | 15160 | 2：`bindDoubleTapZoom`、`flashPinHint` |
+| `DTAP_SLOP_PX` 📝 | 定数 | 15161 | 1：`bindDoubleTapZoom` |
+| `DTAP_PX_PER_ZOOM` 📝 | 定数 | 15162 | 1：`bindDoubleTapZoom` |
+| `zoomAnchor` 📝 | 関数 | 15168 | 1：`bindDoubleTapZoom` |
+| `bindDoubleTapZoom` 📝 | 関数 | 15173 | 1：`openMap` |
+| `PIN_HOLD_MS` 📝 | 定数 | 15247 | 2：`bindPinLongPress`、`showPinHold` |
+| `PIN_HOLD_SLOP_PX` 📝 | 定数 | 15248 | 1：`bindPinLongPress` |
+| `showPinHold` 📝 | 関数 | 15253 | 1：`bindPinLongPress` |
+| `hidePinHold` 📝 | 関数 | 15265 | 2：`bindPinLongPress`、`cancelPinHold` |
+| `cancelPinHold` 📝 | 関数 | 15269 | 2：`bindPinLongPress`、`closeMap` |
+| `flashPinHint` 📝 | 関数 | 15277 | 1：`bindPinLongPress` |
+| `MAP_HINT_MS` 📝 | 定数 | 15294 | 1：`showMapHint` |
+| `showMapHint` 📝 | 関数 | 15295 | 1：`openMap` |
+| `pickPinPoint` 📝 | 関数 | 15309 | 2：`bindPinLongPress`、`goCoordPoint` |
+| `bindPinLongPress` 📝 | 関数 | 15327 | 1：`openMap` |
+| `patchRotatedInput` 📝 | 関数 | 15379 | 1：`openMap` |
+| `NAME_VARIANT_GROUPS` | 定数 | 15400 | 2：`nameSearchVariants`、`normalizeSearchName` |
+| `SEARCH_VARIANT_MAX` | 定数 | 15404 | 1：`nameSearchVariants` |
+| `nameSearchVariants` | 関数 | 15408 | 1：`doMapSearch` |
+| `KANJI_VARIANT_PAIRS` | 定数 | 15427 | 2：`mtnKey`、`normalizeSearchName` |
+| `normalizeSearchName` | 関数 | 15430 | 5：`doMapSearch`、`findHyakumeizan`、`isShownMtn`、`renderSearchHist`、`sameHistPlace` |
+| `HYAKU_MATCH_KM` | 定数 | 15443 | 1：`findHyakumeizan` |
+| `findHyakumeizan` | 関数 | 15444 | 1：`renderMapResults` |
+| `gsiPlaceSearch` | 関数 | 15470 | 1：`doMapSearch` |
+| `mapSearchItems` | 状態 | 15487 | 3：`doMapSearch`、`renderMapResults`、`renderSearchHist` |
+| `setMapSearchSort` | 関数 | 15490 | 1：`renderMapResults` |
+| `renderMapResults` | 関数 | 15496 | 2：`doMapSearch`、`setMapSearchSort` |
+| `SEARCH_TIMEOUT_MS` 📝 | 定数 | 15557 | 1：`fetchJsonWithTimeout` |
+| `fetchJsonWithTimeout` 📝 | 関数 | 15558 | 2：`doMapSearch`、`gsiPlaceSearch` |
+| `doMapSearch` 📝 | 関数 | 15575 | 2：（HTML）、（トップレベル） |
+| `COORD_GO_ZOOM` | 定数 | 15698 | 1：`goCoordPoint` |
+| `COORD_OUT_MSG` | 定数 | 15699 | 1：`doMapSearch` |
+| `goCoordPoint` 📝 | 関数 | 15700 | 3：`coordGoRow`、`doMapSearch`、`renderSearchHist` |
+| `coordGoRow` 📝 | 関数 | 15707 | 1：`renderSearchHist` |
 
 ## 検索の履歴（選んだ地点）
 
-行 15718〜
+行 15727〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `SEARCH_HIST_KEY` | 定数 | 15726 | 2：`loadSearchHist`、`saveSearchHist` |
-| `SEARCH_HIST_MAX` | 定数 | 15727 | 1：`addSearchHist` |
-| `loadSearchHist` | 関数 | 15729 | 3：`addSearchHist`、`removeSearchHist`、`renderSearchHist` |
-| `saveSearchHist` | 関数 | 15736 | 3：`addSearchHist`、`mtnClearButton`、`removeSearchHist` |
-| `sameHistPlace` | 関数 | 15740 | 1：`addSearchHist` |
-| `addSearchHist` 📝 | 関数 | 15744 | 3：`goCoordPoint`、`renderMapResults`、`renderSearchHist` |
-| `removeSearchHist` | 関数 | 15754 | 1：`renderSearchHist` |
-| `renderSearchHist` 📝 | 関数 | 15763 | 3：`mtnClearButton`、`renderMtnSection`、（トップレベル） |
+| `SEARCH_HIST_KEY` | 定数 | 15735 | 2：`loadSearchHist`、`saveSearchHist` |
+| `SEARCH_HIST_MAX` | 定数 | 15736 | 1：`addSearchHist` |
+| `loadSearchHist` | 関数 | 15738 | 3：`addSearchHist`、`removeSearchHist`、`renderSearchHist` |
+| `saveSearchHist` | 関数 | 15745 | 3：`addSearchHist`、`mtnClearButton`、`removeSearchHist` |
+| `sameHistPlace` | 関数 | 15749 | 1：`addSearchHist` |
+| `addSearchHist` 📝 | 関数 | 15753 | 3：`goCoordPoint`、`renderMapResults`、`renderSearchHist` |
+| `removeSearchHist` | 関数 | 15763 | 1：`renderSearchHist` |
+| `renderSearchHist` 📝 | 関数 | 15772 | 3：`mtnClearButton`、`renderMtnSection`、（トップレベル） |
 
 ## 手元の山の検索（#171・第1段階）
 
-行 15846〜
+行 15855〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `MTN_SEARCH` 📝 | 定数 | 15854 | 7：`addMtnHist`、`mtnHistBoost`、`mtnMatchKey`、`mtnTagChip`、`mtnTierBoost`、`mtnTopTier` ほか1 |
-| `MTN_HIST_KEY` | 定数 | 15864 | 2：`loadMtnHist`、`saveMtnHist` |
-| `MTN_KA_GROUP` | 定数 | 15872 | 1：`mtnKey` |
-| `mtnKey` 📝 | 関数 | 15873 | 2：`buildPeakIndex`、`mtnSearch` |
-| `editDistance` | 関数 | 15883 | 1：`mtnMatchKey` |
-| `mtnMatchKey` | 関数 | 15898 | 1：`mtnMatchScore` |
-| `mtnMatchScore` | 関数 | 15913 | 1：`mtnSearch` |
-| `mtnTopTier` | 関数 | 15920 | 3：`mtnTagChip`、`mtnTierBoost`、`renderMtnSection` |
-| `mtnTierBoost` | 関数 | 15924 | 1：`mtnSearch` |
-| `mtnHistBoost` | 関数 | 15930 | 1：`mtnSearch` |
-| `mtnRoleInfo` | 関数 | 15941 | 1：`buildPeakIndex` |
-| `buildPeakIndex` 📝 | 関数 | 15960 | 1：`ensureMtnIndex` |
-| `loadPeakMeta` | 関数 | 15988 | 1：`ensureMtnIndex` |
-| `ensureMtnIndex` | 関数 | 15995 | 2：`doMapSearch`、`renderSearchHist` |
-| `mtnById` | 関数 | 16005 | 1：`renderMtnSection` |
-| `loadMtnHist` | 関数 | 16010 | 4：`addMtnHist`、`mtnSearch`、`removeMtnHist`、`renderMtnSection` |
-| `saveMtnHist` | 関数 | 16017 | 3：`addMtnHist`、`mtnClearButton`、`removeMtnHist` |
-| `addMtnHist` 📝 | 関数 | 16020 | 1：`pickMtn` |
-| `removeMtnHist` | 関数 | 16028 | 1：`renderMtnSection` |
-| `mtnDistOrigin` | 関数 | 16034 | 1：`renderMtnSection` |
-| `mtnSearch` 📝 | 関数 | 16043 | 1：`renderMtnSection` |
-| `mtnNameCmp` | 関数 | 16058 | 2：`mtnSortList`、`renderMtnSection` |
-| `mtnSortList` | 関数 | 16063 | 1：`renderMtnSection` |
-| `mtnDisplayName` | 関数 | 16074 | 1：`mtnRowEl` |
-| `pickMtn` 📝 | 関数 | 16080 | 1：`mtnRowEl` |
-| `mtnTagChip` | 関数 | 16090 | 1：`mtnRowEl` |
-| `mtnRowEl` | 関数 | 16107 | 1：`renderMtnSection` |
-| `mtnHead` | 関数 | 16143 | 1：`renderMtnSection` |
-| `mtnClearButton` | 関数 | 16153 | 2：`renderMtnSection`、`renderSearchHist` |
-| `mtnShown` | 状態 | 16169 | 2：`isShownMtn`、`renderMtnSection` |
-| `renderMtnSection` 📝 | 関数 | 16170 | 2：`doMapSearch`、`renderSearchHist` |
-| `MTN_DUP_KM` | 定数 | 16246 | 1：`isShownMtn` |
-| `isShownMtn` | 関数 | 16247 | 1：`doMapSearch` |
+| `MTN_SEARCH` 📝 | 定数 | 15863 | 7：`addMtnHist`、`mtnHistBoost`、`mtnMatchKey`、`mtnTagChip`、`mtnTierBoost`、`mtnTopTier` ほか1 |
+| `MTN_HIST_KEY` | 定数 | 15873 | 2：`loadMtnHist`、`saveMtnHist` |
+| `MTN_KA_GROUP` | 定数 | 15881 | 1：`mtnKey` |
+| `mtnKey` 📝 | 関数 | 15882 | 2：`buildPeakIndex`、`mtnSearch` |
+| `editDistance` | 関数 | 15892 | 1：`mtnMatchKey` |
+| `mtnMatchKey` | 関数 | 15907 | 1：`mtnMatchScore` |
+| `mtnMatchScore` | 関数 | 15922 | 1：`mtnSearch` |
+| `mtnTopTier` | 関数 | 15929 | 3：`mtnTagChip`、`mtnTierBoost`、`renderMtnSection` |
+| `mtnTierBoost` | 関数 | 15933 | 1：`mtnSearch` |
+| `mtnHistBoost` | 関数 | 15939 | 1：`mtnSearch` |
+| `mtnRoleInfo` | 関数 | 15950 | 1：`buildPeakIndex` |
+| `buildPeakIndex` 📝 | 関数 | 15969 | 1：`ensureMtnIndex` |
+| `loadPeakMeta` | 関数 | 15997 | 1：`ensureMtnIndex` |
+| `ensureMtnIndex` | 関数 | 16004 | 2：`doMapSearch`、`renderSearchHist` |
+| `mtnById` | 関数 | 16014 | 1：`renderMtnSection` |
+| `loadMtnHist` | 関数 | 16019 | 4：`addMtnHist`、`mtnSearch`、`removeMtnHist`、`renderMtnSection` |
+| `saveMtnHist` | 関数 | 16026 | 3：`addMtnHist`、`mtnClearButton`、`removeMtnHist` |
+| `addMtnHist` 📝 | 関数 | 16029 | 1：`pickMtn` |
+| `removeMtnHist` | 関数 | 16037 | 1：`renderMtnSection` |
+| `mtnDistOrigin` | 関数 | 16043 | 1：`renderMtnSection` |
+| `mtnSearch` 📝 | 関数 | 16052 | 1：`renderMtnSection` |
+| `mtnNameCmp` | 関数 | 16067 | 2：`mtnSortList`、`renderMtnSection` |
+| `mtnSortList` | 関数 | 16072 | 1：`renderMtnSection` |
+| `mtnDisplayName` | 関数 | 16083 | 1：`mtnRowEl` |
+| `pickMtn` 📝 | 関数 | 16089 | 1：`mtnRowEl` |
+| `mtnTagChip` | 関数 | 16099 | 1：`mtnRowEl` |
+| `mtnRowEl` | 関数 | 16116 | 1：`renderMtnSection` |
+| `mtnHead` | 関数 | 16152 | 1：`renderMtnSection` |
+| `mtnClearButton` | 関数 | 16162 | 2：`renderMtnSection`、`renderSearchHist` |
+| `mtnShown` | 状態 | 16178 | 2：`isShownMtn`、`renderMtnSection` |
+| `renderMtnSection` 📝 | 関数 | 16179 | 2：`doMapSearch`、`renderSearchHist` |
+| `MTN_DUP_KM` | 定数 | 16255 | 1：`isShownMtn` |
+| `isShownMtn` | 関数 | 16256 | 1：`doMapSearch` |
 
 ## 座標の表記（DD・DMS・DDM・度分秒）— v4.109.0
 
-行 16256〜
+行 16265〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `coordParts` | 関数 | 16261 | 3：`fmtDDM`、`fmtDMS`、`fmtJpDMS` |
-| `fmtDMS` | 関数 | 16266 | 1：`coordFormats` |
-| `fmtDDM` | 関数 | 16271 | 1：`coordFormats` |
-| `fmtJpDMS` | 関数 | 16275 | 1：`coordFormats` |
-| `UTM_BANDS` | 定数 | 16286 | 2：`toUTM`、`utmBandRange` |
-| `utmZone` | 関数 | 16287 | 1：`toUTM` |
-| `toUTM` 📝 | 関数 | 16299 | 2：`coordFormats`、`parseUtmMgrs` |
-| `fmtUTM` | 関数 | 16320 | 1：`coordFormats` |
-| `fmtMGRS` | 関数 | 16323 | 1：`coordFormats` |
-| `fromUTM` 📝 | 関数 | 16337 | 2：`utmCellInBand`、`utmResult` |
-| `coordFormats` | 関数 | 16358 | 1：`openCoordSheet` |
+| `coordParts` | 関数 | 16270 | 3：`fmtDDM`、`fmtDMS`、`fmtJpDMS` |
+| `fmtDMS` | 関数 | 16275 | 1：`coordFormats` |
+| `fmtDDM` | 関数 | 16280 | 1：`coordFormats` |
+| `fmtJpDMS` | 関数 | 16284 | 1：`coordFormats` |
+| `UTM_BANDS` | 定数 | 16295 | 2：`toUTM`、`utmBandRange` |
+| `utmZone` | 関数 | 16296 | 1：`toUTM` |
+| `toUTM` 📝 | 関数 | 16308 | 2：`coordFormats`、`parseUtmMgrs` |
+| `fmtUTM` | 関数 | 16329 | 1：`coordFormats` |
+| `fmtMGRS` | 関数 | 16332 | 1：`coordFormats` |
+| `fromUTM` 📝 | 関数 | 16346 | 2：`utmCellInBand`、`utmResult` |
+| `coordFormats` | 関数 | 16367 | 1：`openCoordSheet` |
 
 ## 座標の入力を読む（v4.158.0・findings-09 の B・第1段）
 
-行 16394〜
+行 16403〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `COORD_JP` | 定数 | 16404 | 1：`coordInJapan` |
-| `COORD_NUM` | 定数 | 16407 | 2：`COORD_COMP_POST`、`COORD_COMP_PRE` |
-| `COORD_LABEL` | 定数 | 16410 | 3：`COORD_COMP_POST`、`COORD_COMP_PRE`、`parseCoordInput` |
-| `COORD_COMP_PRE` | 定数 | 16411 | 1：`parseCoordWith` |
-| `COORD_COMP_POST` | 定数 | 16412 | 1：`parseCoordWith` |
-| `COORD_SEP` | 定数 | 16413 | 1：`parseCoordWith` |
-| `coordInJapan` | 関数 | 16414 | 2：`parseCoordWith`、`utmResult` |
-| `parseCoordComp` | 関数 | 16417 | 1：`parseCoordWith` |
-| `UTM_IN` | 定数 | 16443 | 1：`parseUtmMgrs` |
-| `MGRS_IN` | 定数 | 16444 | 1：`parseUtmMgrs` |
-| `MGRS_ROWS` | 定数 | 16445 | 1：`parseUtmMgrs` |
-| `utmBandRange` | 関数 | 16446 | 2：`parseUtmMgrs`、`utmCellInBand` |
-| `utmCellInBand` 📝 | 関数 | 16451 | 1：`utmResult` |
-| `utmResult` | 関数 | 16456 | 1：`parseUtmMgrs` |
-| `parseUtmMgrs` 📝 | 関数 | 16463 | 1：`parseCoordInput` |
-| `parseCoordInput` 📝 | 関数 | 16487 | 2：`doMapSearch`、`renderSearchHist` |
-| `parseCoordWith` | 関数 | 16499 | 1：`parseCoordInput` |
-| `copyText` | 関数 | 16533 | 2：`copyBootLog`、`openCoordSheet` |
-| `flashCopied` | 関数 | 16546 | 1：`openCoordSheet` |
-| `openCoordSheet` | 関数 | 16554 | 2：`renderFavList`、`renderSearchHist` |
-| `closeCoordSheet` | 関数 | 16596 | 1：（HTML） |
+| `COORD_JP` | 定数 | 16413 | 1：`coordInJapan` |
+| `COORD_NUM` | 定数 | 16416 | 2：`COORD_COMP_POST`、`COORD_COMP_PRE` |
+| `COORD_LABEL` | 定数 | 16419 | 3：`COORD_COMP_POST`、`COORD_COMP_PRE`、`parseCoordInput` |
+| `COORD_COMP_PRE` | 定数 | 16420 | 1：`parseCoordWith` |
+| `COORD_COMP_POST` | 定数 | 16421 | 1：`parseCoordWith` |
+| `COORD_SEP` | 定数 | 16422 | 1：`parseCoordWith` |
+| `coordInJapan` | 関数 | 16423 | 2：`parseCoordWith`、`utmResult` |
+| `parseCoordComp` | 関数 | 16426 | 1：`parseCoordWith` |
+| `UTM_IN` | 定数 | 16452 | 1：`parseUtmMgrs` |
+| `MGRS_IN` | 定数 | 16453 | 1：`parseUtmMgrs` |
+| `MGRS_ROWS` | 定数 | 16454 | 1：`parseUtmMgrs` |
+| `utmBandRange` | 関数 | 16455 | 2：`parseUtmMgrs`、`utmCellInBand` |
+| `utmCellInBand` 📝 | 関数 | 16460 | 1：`utmResult` |
+| `utmResult` | 関数 | 16465 | 1：`parseUtmMgrs` |
+| `parseUtmMgrs` 📝 | 関数 | 16472 | 1：`parseCoordInput` |
+| `parseCoordInput` 📝 | 関数 | 16496 | 2：`doMapSearch`、`renderSearchHist` |
+| `parseCoordWith` | 関数 | 16508 | 1：`parseCoordInput` |
+| `copyText` | 関数 | 16542 | 2：`copyBootLog`、`openCoordSheet` |
+| `flashCopied` | 関数 | 16555 | 1：`openCoordSheet` |
+| `openCoordSheet` | 関数 | 16563 | 2：`renderFavList`、`renderSearchHist` |
+| `closeCoordSheet` | 関数 | 16605 | 1：（HTML） |
 
 ## FAVORITES
 
-行 16608〜
+行 16617〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `loadFavs` 📝 | 関数 | 16611 | 10：`assignSpot`、`favPrefetchTargets`、`migrateSpotsOutOfFavs`、`renderAreaPanel`、`renderFavList`、`returnToFavs` ほか4 |
-| `saveFavs` 📝 | 関数 | 16615 | 6：`assignSpot`、`migrateSpotsOutOfFavs`、`renderFavList`、`returnToFavs`、`saveCurrentAsFav`、`toggleFavStar` |
-| `FAV_PREFETCH_DELAY_MS` | 定数 | 16628 | 1：（トップレベル） |
-| `FAV_PREFETCH_GAP_MS` | 定数 | 16629 | 1：`prefetchFavs` |
-| `FAV_PREFETCH_FRESH_MS` | 定数 | 16630 | 1：`prefetchFavs` |
-| `FAV_WIND_RADIUS` | 定数 | 16631 | 1：`favWindPoints` |
-| `favPrefetch` | 状態 | 16632 | 2：`prefetchFavs`、`renderFavPrefetch` |
-| `wxRecordExact` 📝 | 関数 | 16634 | 2：`prefetchFavs`、`renderFavPrefetch` |
-| `favWindPoints` 📝 | 関数 | 16639 | 1：`prefetchFavs` |
-| `favPrefetchTargets` | 関数 | 16648 | 2：`prefetchFavs`、`renderFavPrefetch` |
-| `favPrefetchWait` | 関数 | 16651 | 1：`prefetchFavs` |
-| `prefetchFavs` 📝 | 関数 | 16652 | 2：`renderFavPrefetch`、（トップレベル） |
-| `renderFavPrefetch` 📝 | 関数 | 16713 | 2：`openFav`、`prefetchFavs` |
-| `toggleFavSpots` | 関数 | 16745 | 1：（HTML） |
-| `openFav` 📝 | 関数 | 16749 | 1：（HTML） |
-| `closeFav` 📝 | 関数 | 16755 | 2：`renderFavList`、（HTML） |
-| `renderFavList` 📝 | 関数 | 16759 | 3：`openFav`、`saveCurrentAsFav`、`toggleFavSpots` |
-| `saveCurrentAsFav` 📝 | 関数 | 16908 | 1：（HTML） |
+| `loadFavs` 📝 | 関数 | 16620 | 10：`assignSpot`、`favPrefetchTargets`、`migrateSpotsOutOfFavs`、`renderAreaPanel`、`renderFavList`、`returnToFavs` ほか4 |
+| `saveFavs` 📝 | 関数 | 16624 | 6：`assignSpot`、`migrateSpotsOutOfFavs`、`renderFavList`、`returnToFavs`、`saveCurrentAsFav`、`toggleFavStar` |
+| `FAV_PREFETCH_DELAY_MS` | 定数 | 16637 | 1：（トップレベル） |
+| `FAV_PREFETCH_GAP_MS` | 定数 | 16638 | 1：`prefetchFavs` |
+| `FAV_PREFETCH_FRESH_MS` | 定数 | 16639 | 1：`prefetchFavs` |
+| `FAV_WIND_RADIUS` | 定数 | 16640 | 1：`favWindPoints` |
+| `favPrefetch` | 状態 | 16641 | 2：`prefetchFavs`、`renderFavPrefetch` |
+| `wxRecordExact` 📝 | 関数 | 16643 | 2：`prefetchFavs`、`renderFavPrefetch` |
+| `favWindPoints` 📝 | 関数 | 16648 | 1：`prefetchFavs` |
+| `favPrefetchTargets` | 関数 | 16657 | 2：`prefetchFavs`、`renderFavPrefetch` |
+| `favPrefetchWait` | 関数 | 16660 | 1：`prefetchFavs` |
+| `prefetchFavs` 📝 | 関数 | 16661 | 2：`renderFavPrefetch`、（トップレベル） |
+| `renderFavPrefetch` 📝 | 関数 | 16722 | 2：`openFav`、`prefetchFavs` |
+| `toggleFavSpots` | 関数 | 16754 | 1：（HTML） |
+| `openFav` 📝 | 関数 | 16758 | 1：（HTML） |
+| `closeFav` 📝 | 関数 | 16764 | 2：`renderFavList`、（HTML） |
+| `renderFavList` 📝 | 関数 | 16768 | 3：`openFav`、`saveCurrentAsFav`、`toggleFavSpots` |
+| `saveCurrentAsFav` 📝 | 関数 | 16917 | 1：（HTML） |
 
 ## RANKING（全国山域ランキング）
 
-行 16919〜
+行 16928〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `RANK_WINDOW_START` 📝 | 定数 | 16925 | 1：`rankHourWindow` |
-| `RANK_WINDOW_END` | 定数 | 16926 | 1：`rankHourWindow` |
-| `RANK_MAX_AHEAD` | 定数 | 16927 | 1：`openRank` |
-| `rankFetchCache` | 状態 | 16930 | 1：`fetchRankData` |
-| `rankDates` | 状態 | 16931 | 4：`openRank`、`refreshRanking`、`setRankDate`、`updateMapWhen` |
-| `loadAreas` 📝 | 関数 | 16934 | 7：`buildRanking`、`doMapSearch`、`drawAreas`、`ensureMtnIndex`、`fetchRankData`、`fillReliability` ほか1 |
-| `fmtDateISO` | 関数 | 16943 | 7：`fillReliability`、`judgePeakDay`、`openRank`、`rankHourWindow`、`refreshRanking`、`resolveRankDates` ほか1 |
-| `resolveRankDates` 📝 | 関数 | 16948 | 2：`openRank`、`setRankDate` |
-| `fetchRankData` 📝 | 関数 | 16973 | 1：`buildRanking` |
-| `rankHourWindow` 📝 | 関数 | 17016 | 3：`judgePeakDay`、`refreshRanking`、`updateMapWhen` |
-| `judgePeakDay` 📝 | 関数 | 17025 | 1：`buildRanking` |
-| `buildRanking` 📝 | 関数 | 17048 | 1：`refreshRanking` |
-| `rankGradeChar` | 関数 | 17086 | 2：`refreshRanking`、`renderRankList` |
-| `rankDowChar` | 関数 | 17087 | 2：`renderRankList`、`updateMapWhen` |
-| `bestPeakOf` 📝 | 関数 | 17092 | 1：`renderRankList` |
-| `renderRankList` 📝 | 関数 | 17102 | 1：`refreshRanking` |
-| `gotoPeak` 📝 | 関数 | 17186 | 2：`renderRankList`、`renderSnowList` |
-| `refreshRanking` 📝 | 関数 | 17195 | 2：`openRank`、`setRankDate` |
-| `setRankDate` 📝 | 関数 | 17230 | 1：（HTML） |
-| `openRank` 📝 | 関数 | 17240 | 1：（HTML） |
-| `closeRank` 📝 | 関数 | 17252 | 2：`gotoPeak`、（HTML） |
+| `RANK_WINDOW_START` 📝 | 定数 | 16934 | 1：`rankHourWindow` |
+| `RANK_WINDOW_END` | 定数 | 16935 | 1：`rankHourWindow` |
+| `RANK_MAX_AHEAD` | 定数 | 16936 | 1：`openRank` |
+| `rankFetchCache` | 状態 | 16939 | 1：`fetchRankData` |
+| `rankDates` | 状態 | 16940 | 4：`openRank`、`refreshRanking`、`setRankDate`、`updateMapWhen` |
+| `loadAreas` 📝 | 関数 | 16943 | 7：`buildRanking`、`doMapSearch`、`drawAreas`、`ensureMtnIndex`、`fetchRankData`、`fillReliability` ほか1 |
+| `fmtDateISO` | 関数 | 16952 | 7：`fillReliability`、`judgePeakDay`、`openRank`、`rankHourWindow`、`refreshRanking`、`resolveRankDates` ほか1 |
+| `resolveRankDates` 📝 | 関数 | 16957 | 2：`openRank`、`setRankDate` |
+| `fetchRankData` 📝 | 関数 | 16982 | 1：`buildRanking` |
+| `rankHourWindow` 📝 | 関数 | 17025 | 3：`judgePeakDay`、`refreshRanking`、`updateMapWhen` |
+| `judgePeakDay` 📝 | 関数 | 17034 | 1：`buildRanking` |
+| `buildRanking` 📝 | 関数 | 17057 | 1：`refreshRanking` |
+| `rankGradeChar` | 関数 | 17095 | 2：`refreshRanking`、`renderRankList` |
+| `rankDowChar` | 関数 | 17096 | 2：`renderRankList`、`updateMapWhen` |
+| `bestPeakOf` 📝 | 関数 | 17101 | 1：`renderRankList` |
+| `renderRankList` 📝 | 関数 | 17111 | 1：`refreshRanking` |
+| `gotoPeak` 📝 | 関数 | 17195 | 2：`renderRankList`、`renderSnowList` |
+| `refreshRanking` 📝 | 関数 | 17204 | 2：`openRank`、`setRankDate` |
+| `setRankDate` 📝 | 関数 | 17239 | 1：（HTML） |
+| `openRank` 📝 | 関数 | 17249 | 1：（HTML） |
+| `closeRank` 📝 | 関数 | 17261 | 2：`gotoPeak`、（HTML） |
 
 ## 新雪ランキング（直近24hの新雪＋今夜〜明朝12hの予想降雪）
 
-行 17256〜
+行 17265〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `setRankTab` 📝 | 関数 | 17272 | 1：（HTML） |
-| `setWindMode` | 関数 | 17281 | 1：`windModeChips` |
-| `setAmedasElement` 📝 | 関数 | 17288 | 1：`amedasElementChips` |
-| `setSatBand` 📝 | 関数 | 17296 | 1：`satBandChips` |
-| `setSnowFilter` 📝 | 関数 | 17304 | 1：（HTML） |
-| `loadSnowSpots` 📝 | 関数 | 17312 | 1：`refreshSnowRanking` |
-| `refreshSnowRanking` 📝 | 関数 | 17321 | 1：`setRankTab` |
-| `startSnowAnalysis` 📝 | 関数 | 17354 | 1：`refreshSnowRanking` |
-| `snowAnalysisLine` 📝 | 関数 | 17366 | 2：`renderSnowAnalysisOnly`、`renderSnowList` |
-| `snowAnalysisNote` 📝 | 関数 | 17379 | 2：`renderSnowAnalysisOnly`、`renderSnowList` |
-| `renderSnowAnalysisOnly` 📝 | 関数 | 17387 | 3：`refreshSnowRanking`、`renderSnowList`、`startSnowAnalysis` |
-| `renderSnowList` 📝 | 関数 | 17398 | 3：`refreshSnowRanking`、`setSnowFilter`、`startSnowAnalysis` |
-| `degToDir` 📝 | 関数 | 17457 | 1：`renderSnowList` |
+| `setRankTab` 📝 | 関数 | 17281 | 1：（HTML） |
+| `setWindMode` | 関数 | 17290 | 1：`windModeChips` |
+| `setAmedasElement` 📝 | 関数 | 17297 | 1：`amedasElementChips` |
+| `setSatBand` 📝 | 関数 | 17305 | 1：`satBandChips` |
+| `setSnowFilter` 📝 | 関数 | 17313 | 1：（HTML） |
+| `loadSnowSpots` 📝 | 関数 | 17321 | 1：`refreshSnowRanking` |
+| `refreshSnowRanking` 📝 | 関数 | 17330 | 1：`setRankTab` |
+| `startSnowAnalysis` 📝 | 関数 | 17363 | 1：`refreshSnowRanking` |
+| `snowAnalysisLine` 📝 | 関数 | 17375 | 2：`renderSnowAnalysisOnly`、`renderSnowList` |
+| `snowAnalysisNote` 📝 | 関数 | 17388 | 2：`renderSnowAnalysisOnly`、`renderSnowList` |
+| `renderSnowAnalysisOnly` 📝 | 関数 | 17396 | 3：`refreshSnowRanking`、`renderSnowList`、`startSnowAnalysis` |
+| `renderSnowList` 📝 | 関数 | 17407 | 3：`refreshSnowRanking`、`setSnowFilter`、`startSnowAnalysis` |
+| `degToDir` 📝 | 関数 | 17466 | 1：`renderSnowList` |
 
 ## LOCALSTORAGE – 最終地点
 
-行 17464〜
+行 17473〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `saveLast` 📝 | 関数 | 17467 | 1：`applyWeatherJson` |
-| `loadLast` 📝 | 関数 | 17470 | 1：（トップレベル） |
+| `saveLast` 📝 | 関数 | 17476 | 1：`applyWeatherJson` |
+| `loadLast` 📝 | 関数 | 17479 | 1：（トップレベル） |
 
 ## LOADING OVERLAY
 
-行 17475〜
+行 17484〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `showLoading` 📝 | 関数 | 17478 | 3：`fetchGPS`、`fetchWeather`、（トップレベル） |
-| `hideLoading` 📝 | 関数 | 17484 | 4：`fetchGPS`、`fetchWeather`、`render`、（トップレベル） |
+| `showLoading` 📝 | 関数 | 17487 | 3：`fetchGPS`、`fetchWeather`、（トップレベル） |
+| `hideLoading` 📝 | 関数 | 17493 | 4：`fetchGPS`、`fetchWeather`、`render`、（トップレベル） |
 
 ## 天気図（気象庁の速報天気図・予想天気図）
 
-行 17529〜
+行 17538〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `WXMAP_LIST_URL` | 定数 | 17545 | 1：`loadWxMapList` |
-| `WXMAP_PNG_BASE` | 定数 | 17546 | 1：`renderWxMap` |
-| `isWxMapOpen` | 関数 | 17556 | 1：`renderWxMap` |
-| `openWxMap` | 関数 | 17561 | 1：（HTML） |
-| `closeWxMap` | 関数 | 17565 | 1：（HTML） |
-| `setWxMapWhen` | 関数 | 17568 | 1：（HTML） |
-| `setWxMapArea` | 関数 | 17574 | 1：（HTML） |
-| `loadWxMapList` | 関数 | 17582 | 1：`renderWxMap` |
-| `wxMapParseName` | 関数 | 17598 | 1：`wxMapPick` |
-| `wxMapJst` | 関数 | 17608 | 1：`renderWxMap` |
-| `wxMapPick` | 関数 | 17617 | 1：`renderWxMap` |
-| `toggleWxMapZoom` | 関数 | 17632 | 2：`renderWxMap`、（HTML） |
-| `renderWxMap` | 関数 | 17642 | 3：`openWxMap`、`setWxMapArea`、`setWxMapWhen` |
+| `WXMAP_LIST_URL` | 定数 | 17554 | 1：`loadWxMapList` |
+| `WXMAP_PNG_BASE` | 定数 | 17555 | 1：`renderWxMap` |
+| `isWxMapOpen` | 関数 | 17565 | 1：`renderWxMap` |
+| `openWxMap` | 関数 | 17570 | 1：（HTML） |
+| `closeWxMap` | 関数 | 17574 | 1：（HTML） |
+| `setWxMapWhen` | 関数 | 17577 | 1：（HTML） |
+| `setWxMapArea` | 関数 | 17583 | 1：（HTML） |
+| `loadWxMapList` | 関数 | 17591 | 1：`renderWxMap` |
+| `wxMapParseName` | 関数 | 17607 | 1：`wxMapPick` |
+| `wxMapJst` | 関数 | 17617 | 1：`renderWxMap` |
+| `wxMapPick` | 関数 | 17626 | 1：`renderWxMap` |
+| `toggleWxMapZoom` | 関数 | 17641 | 2：`renderWxMap`、（HTML） |
+| `renderWxMap` | 関数 | 17651 | 3：`openWxMap`、`setWxMapArea`、`setWxMapWhen` |
 
 ## AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）
 
-行 17671〜
+行 17680〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `toggleOutlook` 📝 | 関数 | 17674 | 1：（HTML） |
-| `loadOutlook` 📝 | 関数 | 17677 | 1：（トップレベル） |
-| `escapeHtml` 📝 | 関数 | 17698 | 17：`drawAmedas`、`drawAreas`、`drawPoi`、`layerEditRows`、`loadOutlook`、`poiTypeChips` ほか11 |
-| `BOOT_GEO_WAIT_MS` 📝 | 定数 | 17708 | 1：（トップレベル） |
+| `toggleOutlook` 📝 | 関数 | 17683 | 1：（HTML） |
+| `loadOutlook` 📝 | 関数 | 17686 | 1：（トップレベル） |
+| `escapeHtml` 📝 | 関数 | 17707 | 17：`drawAmedas`、`drawAreas`、`drawPoi`、`layerEditRows`、`loadOutlook`、`poiTypeChips` ほか11 |
+| `BOOT_GEO_WAIT_MS` 📝 | 定数 | 17717 | 1：（トップレベル） |
 

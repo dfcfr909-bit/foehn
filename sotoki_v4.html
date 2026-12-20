@@ -14269,8 +14269,13 @@ function bootAskSwEntry() {
     if (!bootTime.hop || !(navigator.serviceWorker && navigator.serviceWorker.controller)) return;
     const origin = bootOrigin();
     swMessage({ type: 'entry-timing' }, 3000).then(reply => {
+      if (!bootTime.hop) return;
       const sw = bootAcceptSwEntry(bootTime.hop, origin, reply);
-      if (!sw || !bootTime.hop) return;
+      if (!sw) {
+        // 窓の外で捨てたときも、SW が記した時刻と入口の原点の差だけ残す（iOS の時刻の原点が想定と違うのかを実機1回で切り分けるため）
+        if (reply && Number.isFinite(reply.at) && Number.isFinite(bootTime.hop.o)) { bootTime.hop.swOut = Math.round(reply.at - bootTime.hop.o); bootAmend(); }
+        return;
+      }
       bootTime.hop.sw = sw;
       bootAmend();   // 記録を閉じた後に届いたら同じ1件に足す（閉じる前なら閉じるときに入る）
     }).catch(() => {});
@@ -14403,6 +14408,10 @@ function bootHopRows(hop) {
     const parts = [sw.hit ? '控えに当たり' : '控えに外れ（通信で取得）', num(sw.age) != null ? `SW は起動して ${bootSec(sw.age)}` : ''].filter(Boolean).join('・');
     sub('SW の中（控えを開く＋引く）', num(sw.open) != null || num(sw.match) != null ? (num(sw.open) || 0) + (num(sw.match) || 0) : null,
       `開く ${num(sw.open) != null ? bootSec(sw.open) : '—'}・引く ${num(sw.match) != null ? bootSec(sw.match) : '—'}・${parts}`);
+  } else if (Number.isFinite(hop.swOut)) {
+    // SW の返事は来たが時刻の窓の外で採らなかった（前の起動の値か、時刻の原点が想定と違う）
+    const d = hop.swOut;
+    sub('SW の中（採らず）', null, `SW の時刻が入口の原点より ${bootSec(Math.abs(d))} ${d < 0 ? '前' : '後'}（前の起動の値か、時刻の原点のずれ）`);
   }
   // 時計のずれ：入口の script が動いた時の Date.now() と、時刻の原点＋経過の差（アプリが止められていた・原点がずれている）
   if (num(hop.d) != null && num(hop.o) != null && num(hop.now) != null) {

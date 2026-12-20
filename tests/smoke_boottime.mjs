@@ -220,6 +220,8 @@ const ordered = (m, keys) => {
     const redir = { ...base, hop: { ms: 3000, now: 2900, o: 1000, d: 1000 + 2900 + 5000, c: false,
       nav: { rc: 1, rs0: 10, re0: 810, ws: 0, fs: 820, ds: 830, de: 1030, cs: 1030, ce: 1330, rq: 1340, rs: 2500, re: 2600 } } };
     out.redirRows = bootRows(redir).map(r => [r.label, r.start, r.dur, r.note]);
+    // SW の返事を窓の外で捨てたとき：時刻の差だけ出す
+    out.outRows = bootRows({ ...base, hop: { ms: 10710, now: 10700, o: 1000, swOut: -2500 } }).map(r => [r.label, r.start, r.dur, r.note]);
     // 旧い入口（nav 無し）
     out.oldRows = bootRows({ ...base, hop: { ms: 1200, now: 700 } }).map(r => r[0] === undefined ? r.label : r.label);
     // 画面（HTML）の取得：応答の始まりが 0 なら分けて読めないと書く（合計は変えない）
@@ -256,6 +258,8 @@ const ordered = (m, keys) => {
   ok(r2(q.redirRows, '└ リダイレクト')[2] === 800 && r2(q.redirRows, '└ リダイレクト')[3] === '1回', '★純: リダイレクトの往復を出す', q.redirRows);
   ok(r2(q.redirRows, '└ 名前解決・接続')[2] === 500 && r2(q.redirRows, '└ 取得の開始まで')[3] === 'SW なし', '純: SW なしの名前解決・接続', q.redirRows);
   ok(r2(q.redirRows, '└ 時計のずれ')[2] === 5000, '純: 時計のずれ（1秒超）を出す', q.redirRows);
+  ok(r2(q.outRows, '└ SW の中（採らず）') && r2(q.outRows, '└ SW の中（採らず）')[2] === null && /2\.50 前/.test(r2(q.outRows, '└ SW の中（採らず）')[3]),
+    '★純: 窓の外で捨てた SW の返事は、時刻の差だけ出す（iOS の原点のずれの切り分け）', q.outRows);
   ok(!q.oldRows.some(l => l.startsWith('└ ')), '純: 旧い入口（nav 無し）では内訳の行を出さない', q.oldRows);
   ok(q.htmlZero.dur === 440 && /分けて読めない/.test(q.htmlZero.note) && !/受信 0\.44/.test(q.htmlZero.note),
     '★純: 画面（HTML）の取得も、応答の始まりが 0 なら分けて読めないと書く（合計は変えない）', q.htmlZero);
