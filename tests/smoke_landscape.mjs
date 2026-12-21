@@ -200,8 +200,26 @@ const tapBand = await page.evaluate(async () => {
 ok(tapBand.afterTap !== tapBand.before, '★横向きでもタップで時刻を選ぶ', tapBand);
 ok(tapBand.moved > 0 && tapBand.afterBand !== tapBand.afterTap, '★横向きでも時刻の帯を送れば時刻が動く', tapBand);
 
-// 横向きで地図を開いて閉じる（円柱は隠れた器へ戻る）→ 縦へ戻したら円柱を測り直す
-await page.evaluate(async () => { openMap(); await new Promise(r => setTimeout(r, 400)); closeMap(); await new Promise(r => setTimeout(r, 300)); });
+// 横向きの地図は「隠す」状態で開く（v4.197.0）：検索行・円柱・案内文を出さず、出典・✕・右のボタン列は残す。👁 で戻せる。
+// 縦へ回せば戻し、横へ回せば隠す
+const mapL = await page.evaluate(async () => {
+  openMap(); await new Promise(r => setTimeout(r, 400));
+  const vis = id => { const el = document.getElementById(id); return !!el && getComputedStyle(el).visibility !== 'hidden' && el.getBoundingClientRect().width > 0; };
+  const r = { dc: mapDeclutter, search: vis('map-search-row'), fav: vis('map-fav-slot'), hint: vis('map-hint'),
+    attr: vis('map-attribution'), close: vis('btn-map-close'), tools: vis('btn-declutter'), map3d: vis('btn-map3d') };
+  toggleMapDeclutter(); r.back = vis('map-search-row') && vis('map-fav-slot');
+  return r;
+});
+ok(mapL.dc && !mapL.search && !mapL.fav && !mapL.hint, '★★横向きの地図は検索行・円柱・案内文を隠して開く', mapL);
+ok(mapL.attr && mapL.close && mapL.tools && mapL.map3d, '★横向きでも出典・✕・右のボタン列（3D を含む）は残す', mapL);
+ok(mapL.back, '★👁 で検索行・円柱を戻せる', mapL);
+await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(400);
+const mapP = await page.evaluate(() => mapDeclutter);
+await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(400);
+const mapL2 = await page.evaluate(() => mapDeclutter);
+ok(mapP === false && mapL2 === true, '★地図を開いたまま縦へ回すと戻し、横へ回すと隠す', { mapP, mapL2 });
+// 地図を閉じる（円柱は隠れた器へ戻る）→ 縦へ戻したら円柱を測り直す
+await page.evaluate(async () => { closeMap(); await new Promise(r => setTimeout(r, 300)); });
 
 /* ---------- 2. 縦へ戻す（390×844） ---------- */
 await page.evaluate(() => { document.getElementById('charts-outer').scrollTop = 120; });

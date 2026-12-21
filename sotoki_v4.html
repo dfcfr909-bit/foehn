@@ -2599,6 +2599,8 @@ html, body {
   #fav-overlay, #rank-overlay, #wxmap-overlay, #coord-sheet {
     left: max(0px, calc(50% - 240px)); right: max(0px, calc(50% - 240px));
   }
+  /* 地図の出典は文字の幅だけの小さな札にする（全幅の帯をやめる・v4.197.0・利用者の指定）。⚠ 消さないこと（利用条件） */
+  #map-attribution { right: auto; max-width: calc(100% - 16px - var(--sa-left) - var(--mb-pr)); }
   /* 3D は全幅（2D の地図と同じ幅）。上下の帯をやめて操作を右の細い列にまとめ、地図を画面の高さいっぱいに出す（v4.196.0・実機の指摘）。
      ⚠ 480px の柱に入れると左右に 2D の地図が枠のように残り、上下の帯で地図が 4 割ほどの高さになった。
      ⚠ 列はノッチ・ホームバーを避ける（右は --sa-right）。地図は左のノッチの下に潜ってよい（操作は右にある） */
@@ -2762,7 +2764,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.196.0</span></a>
+    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.197.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -13447,7 +13449,9 @@ function restoreFavRotary() {
 function openMap() {
   if (!isMapOpen()) recordMapOpen();   // 開いたまま呼ばれても数えない（#210 段階0）
   document.getElementById('map-overlay').classList.add('open');
-  setMapDeclutter(false);   // 隠した状態は覚えない（#185）
+  /* 隠した状態は覚えない（#185）。ただしスマホの横向きは隠した状態で開く（v4.197.0・利用者の指定）：
+     上下が狭く、検索行・円柱・案内文があると地図がほとんど見えない。出典・✕・縮尺・右のボタン列は残る。👁 で戻せる */
+  setMapDeclutter(isWideGraph());
   document.getElementById('map-results').innerHTML = '';   // 前回の検索結果をクリア
   document.getElementById('map-search-input').value = '';
   showMapHint();
@@ -13567,6 +13571,11 @@ function setMapDeclutter(on) {
   }
 }
 function toggleMapDeclutter() { setMapDeclutter(!mapDeclutter); }
+/* 地図を開いたまま縦横を変えたら、横＝隠す・縦＝戻す（v4.197.0）。
+   ⚠ 縦横が変わったときだけ切り替える（👁 で戻した状態を、同じ向きのまま勝手に隠し直さない） */
+try {
+  window.matchMedia(WIDE_GRAPH_MQ).addEventListener('change', e => { if (isMapOpen()) setMapDeclutter(e.matches); });
+} catch (e) { /* 古い端末は開くときだけ合わせる */ }
 function isMapOpen() {
   const el = document.getElementById('map-overlay');
   return !!el && el.classList.contains('open');
@@ -17659,7 +17668,7 @@ const MAP3D_BASES = Object.fromEntries(['std', 'pale', 'photo'].map(id => {
   return [id, { name: b.name, url: b.url, minzoom: b.minNativeZoom, maxzoom: b.maxNativeZoom }];
 }));
 const map3dState = { map: null, lib: null, libP: null, base: 'std', exag: 1, demFail: 0, protocols: false, opening: false,
-  follow: false, me: null, meDot: null, camAt: -Infinity, camBearing: null, zoomPending: false, camTimer: null };
+  follow: false, me: null, meDot: null, camAt: -Infinity, camBearing: null, zoomPending: false, zoomTarget: null, camTimer: null };
 const map3dDemCache = new Map();             // 'z/x/y' → Promise<Float32Array>（地形と陰影の2つの源で共有・上限64）
 const MAP3D_DEM_CACHE_MAX = 64;
 
@@ -17916,6 +17925,7 @@ async function openMap3d() {
     map.on('load', () => { if (!map3dState.demFail) map3dMsg(''); });
     // 利用者が指で動かした・回した・傾けたら追従を外す（originalEvent があるものだけ。コードの easeTo では外さない）。拡大縮小では外さない
     ['dragstart', 'rotatestart', 'pitchstart'].forEach(ev => map.on(ev, e => { if (e && e.originalEvent && map3dState.follow) map3dSetFollow(false); }));
+    map.on('zoomstart', e => { if (e && e.originalEvent) map3dState.zoomTarget = null; });   // 指で縮尺を変えたら、追従の寄せで戻さない
     map3dDrawMe();
     if (locateMode === 'follow') map3dSetFollow(true);   // 2D で追跡中なら最初から追従
     map.on('error', e => { if (e && e.error && !e.error.network && e.error.name !== 'AbortError') console.warn('map3d', e.error); });
@@ -17930,7 +17940,7 @@ function closeMap3d() {
   if (map3dState.map) { try { map3dState.map.remove(); } catch (e) { /* 消えていれば良い */ } map3dState.map = null; }
   // 3D の追従だけやめる。2D の追跡・ヘディングアップはそのまま
   if (map3dState.camTimer) { clearTimeout(map3dState.camTimer); map3dState.camTimer = null; }
-  map3dState.follow = false; map3dState.zoomPending = false; map3dState.me = null; map3dState.meDot = null; map3dState.camAt = -Infinity; map3dState.camBearing = null;
+  map3dState.follow = false; map3dState.zoomPending = false; map3dState.zoomTarget = null; map3dState.me = null; map3dState.meDot = null; map3dState.camAt = -Infinity; map3dState.camBearing = null;
   map3dPaintFollow();
   map3dMsg('');
 }
@@ -17965,6 +17975,7 @@ function map3dSetFollow(on) {
   map3dState.follow = !!on;
   if (map3dState.camTimer) { clearTimeout(map3dState.camTimer); map3dState.camTimer = null; }
   map3dState.camAt = -Infinity; map3dState.camBearing = null;
+  map3dState.zoomTarget = null;
   map3dState.zoomPending = !!on;   // 入った後の最初の寄せで縮尺を寄せる（現在地がまだ無ければ最初の測位で）
   map3dPaintFollow();
   if (on) map3dSyncCamera(true);
@@ -18009,7 +18020,14 @@ function map3dSyncCamera(force) {
   const opt = { center: [myPos.lon, myPos.lat], duration: 500,
     padding: { top: Math.round(map.getContainer().clientHeight * 0.4), bottom: 0, left: 0, right: 0 } };   // 現在地を下寄りに・前を広く
   if (mapHeadingUp && headingKnown) opt.bearing = headingDeg;   // 向きが分からないうちは回さない
-  if (map3dState.zoomPending) { map3dState.zoomPending = false; if (map.getZoom() < MAP3D_FOLLOW_ZOOM) opt.zoom = MAP3D_FOLLOW_ZOOM; }
+  /* 入った後の最初の寄せで縮尺を寄せる。⚠ 寄せている途中（easeTo 500ms）に次の寄せ（測位・向き・後追い）が来ると、
+     縮尺を持たない easeTo が途中の縮尺のまま止めてしまう（CI の遅い描画で z14.89 で止まった）。
+     届くまでは毎回の寄せに縮尺を入れ続ける（zoomTarget）。利用者が指で縮尺を変えたらやめる */
+  if (map3dState.zoomPending) { map3dState.zoomPending = false; if (map.getZoom() < MAP3D_FOLLOW_ZOOM) map3dState.zoomTarget = MAP3D_FOLLOW_ZOOM; }
+  if (map3dState.zoomTarget != null) {
+    if (map.getZoom() < map3dState.zoomTarget - 0.01) opt.zoom = map3dState.zoomTarget;
+    else map3dState.zoomTarget = null;
+  }
   map3dState.camAt = now;
   if (opt.bearing !== undefined) map3dState.camBearing = opt.bearing;
   map.easeTo(opt);
