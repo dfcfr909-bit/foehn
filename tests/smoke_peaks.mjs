@@ -1,0 +1,211 @@
+/* 山名（OSM）レイヤー（v4.198.0）。
+ *
+ * ⚠⚠ 名前は OpenStreetMap の誰でも書き換えられる値。escapeHtml に通していることを <b> を混ぜて確かめる。
+ * ⚠⚠ OSM の標高は判定に入れない（押しても state.summitElev は null のまま・ADR-0006）。
+ * ほか：z10 未満は置かない・升目で高い方を残す・押すとその山を地点に選び、札（標高・山域）が寄り終わり後も残る・
+ *   百名山の▲と重ねない・出典は OSM の下地・施設と1つにまとめる・ele の読み取り（buildPeaks の純関数）
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const HTML = fs.readFileSync(path.join(ROOT, 'sotoki_v4.html'), 'utf8');
+const AREAS = fs.readFileSync(path.join(ROOT, 'areas.json'), 'utf8');
+const ENGINE = fs.readFileSync(path.join(ROOT, 'snowRanking.js'), 'utf8');
+const UPLOT_JS = fs.readFileSync(path.join(ROOT, 'tests/node_modules/uplot/dist/uPlot.iife.min.js'), 'utf8');
+const UPLOT_CSS = fs.readFileSync(path.join(ROOT, 'tests/node_modules/uplot/dist/uPlot.min.css'), 'utf8');
+const LEAFLET_JS = fs.readFileSync(path.join(ROOT, 'tests/node_modules/leaflet/dist/leaflet.js'), 'utf8');
+const LEAFLET_CSS = fs.readFileSync(path.join(ROOT, 'tests/node_modules/leaflet/dist/leaflet.css'), 'utf8');
+
+const PEAKS = JSON.stringify({ source: 'test', license: 'ODbL 1.0', attribution: '© OpenStreetMap contributors', generated: '2026-12-21',
+  items: [
+    [36.5700, 137.6500, 2500, '高い峰<b id="peak-inj">注入</b>'],
+    [36.5703, 137.6503, 2400, '近すぎる低い峰'],
+    [36.6200, 137.7000, null, '標高不明の峰'],
+    [35.3606, 138.7274, 3776, '富士山（OSM）'],
+  ],
+});
+let peakFetches = 0;
+const POI = JSON.stringify({
+  source: 'test', license: 'ODbL 1.0', attribution: '© OpenStreetMap contributors', generated: '2026-10-10',
+  types: [{ id: 0, key: 'trailhead', name: '登山口' }, { id: 1, key: 'parking', name: '駐車場' }, { id: 2, key: 'hut', name: '山小屋' }],
+  items: [
+    [36.570, 137.650, 2, 'テスト小屋<b id="poi-inj">注入</b>'],
+    [36.571, 137.651, 0, '作り物の登山口'],
+    [36.572, 137.652, 1, '作り物の駐車場'],
+    [36.5701, 137.6501, 2, '近すぎる小屋'],
+  ],
+});
+let poiFetches = 0;
+let poiFailFirst = false;   // 1回目は失敗させ、次の描き直しで取り直すことを確かめる
+const fails = [];
+const ok = (c, label, extra) => { if (!c) fails.push(label + (extra !== undefined ? ` … ${JSON.stringify(extra).slice(0, 300)}` : '')); };
+
+/* ---- 気象データの作り物（地図を開くまでの道を通すだけ） ---- */
+const pad = n => String(n).padStart(2, '0');
+const LEVELS = [925, 900, 850, 800, 700, 600];
+function fakeWeather() {
+  const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - 3);
+  const time = Array.from({ length: 288 }, (_, i) => {
+    const d = new Date(start.getTime() + i * 3600e3);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
+  });
+  const f = v => time.map(() => v);
+  const h = { time, temperature_2m: f(5), apparent_temperature: f(2), precipitation: f(0),
+    snowfall: f(0), surface_pressure: f(1013), windspeed_10m: f(4), winddirection_10m: f(270),
+    windgusts_10m: f(6), weathercode: f(1), cloudcover: f(20),
+    cloud_cover_low: f(10), cloud_cover_mid: f(10), cloud_cover_high: f(10) };
+  for (const p of LEVELS) { h[`wind_speed_${p}hPa`] = f(6); h[`wind_direction_${p}hPa`] = f(300); }
+  const daily = { time: [], sunrise: [], sunset: [] };
+  for (let d = 0; d < 13; d++) {
+    const b = new Date(start.getTime() + d * 864e5);
+    const ds = `${b.getFullYear()}-${pad(b.getMonth() + 1)}-${pad(b.getDate())}`;
+    daily.time.push(ds); daily.sunrise.push(`${ds}T05:00`); daily.sunset.push(`${ds}T18:00`);
+  }
+  return { hourly: h, daily, elevation: 800 };
+}
+// 1x1 の透明PNG（地図タイルの代わり）
+const TILE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64');
+
+const browser = await chromium.launch({
+  executablePath: process.env.PW_CHROMIUM || '/opt/pw-browsers/chromium', headless: true });
+const page = await browser.newPage({
+  viewport: { width: 390, height: 800 },
+  permissions: ['geolocation'],
+  geolocation: { latitude: 36.57, longitude: 137.65, accuracy: 25 },
+});
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+page.on('dialog', d => d.dismiss().catch(() => {}));
+await page.route('**/*', route => {
+  const url = route.request().url();
+  if (url === 'https://sotoki.test/') return route.fulfill({ contentType: 'text/html', body: HTML });
+  if (url.endsWith('/snowRanking.js')) return route.fulfill({ contentType: 'application/javascript', body: ENGINE });
+  if (url.includes('uPlot.iife.min.js')) return route.fulfill({ contentType: 'application/javascript', body: UPLOT_JS });
+  if (url.includes('uPlot.min.css')) return route.fulfill({ contentType: 'text/css', body: UPLOT_CSS });
+  if (url.includes('leaflet') && url.includes('.js')) return route.fulfill({ contentType: 'application/javascript', body: LEAFLET_JS });
+  if (url.includes('leaflet') && url.includes('.css')) return route.fulfill({ contentType: 'text/css', body: LEAFLET_CSS });
+  if (url.endsWith('/data/peaks.json')) { peakFetches++; return route.fulfill({ contentType: 'application/json', body: PEAKS }); }
+  if (url.endsWith('/data/poi.json')) {
+    poiFetches++;
+    if (poiFailFirst) { poiFailFirst = false; return route.fulfill({ status: 503, body: '' }); }
+    return route.fulfill({ contentType: 'application/json', body: POI });
+  }
+  if (url.endsWith('areas.json')) return route.fulfill({ contentType: 'application/json', body: AREAS });
+  if (url.includes('api.open-meteo.com')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify(fakeWeather()) });
+  if (/\.(png|jpg)/.test(url)) return route.fulfill({ contentType: 'image/png', body: TILE });
+  return route.abort();
+});
+await page.addInitScript(() => localStorage.setItem('sotoki_last',
+  JSON.stringify({ lat: 36.57, lon: 137.65, name: 'テスト地点' })));
+await page.goto('https://sotoki.test/');
+await page.waitForTimeout(1200);
+await page.evaluate(() => openMap());
+await page.waitForTimeout(1200);
+
+
+
+// buildPeaks の純関数（通信しない）
+const bp = await import(path.join(ROOT, 'scripts/buildPeaks.mjs'));
+{
+  const cases = { '1885': 1885, '1885 m': 1885, '1885.6m': 1886, '  42 ': 42, '6200 ft': null, '1,885': null, '1885;1890': null,
+    '~1900': null, '0': null, '9500': null, '': null };
+  const bad = Object.entries(cases).filter(([k, v]) => bp.parseEle(k) !== v).map(([k, v]) => [k, bp.parseEle(k), v]);
+  ok(bad.length === 0 && bp.parseEle(undefined) === null, '★★ele は数字と m だけを受ける（ft・カンマ・複数値は null）', bad);
+  const q = bp.buildPeakQuery([36, 138, 38, 140]);
+  ok(/area\["ISO3166-1"="JP"\]/.test(q) && /\["name"\]\(area\.jp\)/.test(q) && /\["name:ja"\]\(area\.jp\)/.test(q), '★問い合わせは日本の area で絞り、name と name:ja の両方を拾う', q);
+  const cs = bp.cells();
+  const areas = JSON.parse(AREAS).areas.flatMap(a => a.peaks);
+  const miss = areas.filter(p => !cs.some(([s, w, n, e]) => p.lat >= s && p.lat < n && p.lon >= w && p.lon < e));
+  ok(miss.length === 0, '★★升目が areas.json の全部の峰を覆う（離島を落とさない）', miss.map(p => p.name));
+  const seen = new Set();
+  const got = bp.extractPeaks({ elements: [
+    { type: 'node', id: 1, lat: 36.1, lon: 138.1, tags: { name: 'A', 'name:ja': 'あ', ele: '2000' } },
+    { type: 'node', id: 1, lat: 36.1, lon: 138.1, tags: { name: 'A' } },
+    { type: 'node', id: 2, lat: 36.2, lon: 138.2, tags: { 'name:ja': 'い' } },
+    { type: 'node', id: 3, lat: 36.3, lon: 138.3, tags: {} },
+  ] }, seen);
+  ok(JSON.stringify(got) === JSON.stringify([[36.1, 138.1, 2000, 'あ'], [36.2, 138.2, null, 'い']]), '★name:ja を優先・重複と名前なしを除く', got);
+}
+
+const marks = () => page.evaluate(() => [...document.querySelectorAll('.osm-peak')].map(b => b.textContent));
+
+/* 1. 一覧に出る・ON にできる・z9 では置かない */
+{
+  const r = await page.evaluate(() => { const listed = usableOverlays().some(o => o.id === 'peaks'); toggleOverlay('peaks'); return { listed, on: isOverlayOn('peaks') }; });
+  ok(r.listed && r.on, '★一覧に出て ON にできる', r);
+  await page.evaluate(() => leafletMap.setView([36.570, 137.650], 9, { animate: false }));
+  await page.waitForTimeout(700);
+  const z9 = await page.evaluate(() => ({ n: document.querySelectorAll('.osm-peak').length, note: layerStatus.peaks }));
+  ok(z9.n === 0 && /拡大/.test(z9.note || ''), '★★z10 未満は置かず「拡大すると出ます」', z9);
+}
+
+/* 2. z12：升目で高い方を残す・名前と標高・HTML を要素にしない */
+{
+  await page.evaluate(() => leafletMap.setView([36.595, 137.675], 12, { animate: false }));
+  await page.waitForTimeout(700);
+  const m = await marks();
+  ok(m.some(t => /高い峰/.test(t) && /2500m/.test(t)) && !m.some(t => /近すぎる低い峰/.test(t)), '★★升目では高い方を残し、名前と標高を出す', m);
+  ok(m.some(t => /標高不明の峰/.test(t) && !/\dm/.test(t)), '★標高が無ければ名前だけ', m);
+  ok(await page.evaluate(() => !document.getElementById('peak-inj')), '★★名前の HTML を要素にしない（escapeHtml）');
+}
+
+/* 3. 押すと地点に選び、札（標高・山域）が寄り終わり後も残る。標高は判定に入れない */
+{
+  const r = await page.evaluate(async () => {
+    const before = state.summitElev;
+    // 押す前に山域を読んでおかないと「山域外」になる場面もあるので、未読でも後から入れ直す動きを見る
+    pickOsmPeak(36.5700, 137.6500, 2500, '高い峰');
+    await new Promise(res => setTimeout(res, 1600));   // flyTo（0.8秒）と描き直しのあと
+    const pop = document.querySelector('.osm-peak-popup');
+    return { lat: state.lat, lon: state.lon, name: state.locationName, summit: state.summitElev, before,
+      open: !!(osmPeakPopup && osmPeakPopup.isOpen()), text: pop ? pop.textContent : '' };
+  });
+  ok(r.lat === 36.57 && r.lon === 137.65 && r.name === '高い峰', '★★押すとその山を地点に選ぶ', r);
+  ok(r.summit === null, '★★OSM の標高は判定に入れない（summitElev は null）', r);
+  ok(r.open && /標高 2500m/.test(r.text) && /山域：/.test(r.text), '★★札は寄り終わりの描き直しのあとも開いている（標高・山域）', r);
+  const area = await page.evaluate(async () => { await loadAreas(); const a = osmPeakAreaOf(36.2, 137.65); const none = osmPeakAreaOf(24.0, 150.0); return { a: a && a.name, none }; });
+  ok(area.a && area.none === null, '★山域の円に入れば山域名・どこにも入らなければ null（山域外）', area);
+  const outText = await page.evaluate(() => osmPeakCard('x', null, null));
+  ok(/標高 不明/.test(outText) && /山域外/.test(outText), '★標高不明・山域外の札', outText);
+  await page.evaluate(() => closeMap());
+  ok(await page.evaluate(() => !osmPeakPopup.isOpen()), '★地図を閉じたら札も閉じる');
+  await page.evaluate(() => openMap());
+  await page.waitForTimeout(500);
+}
+
+/* 4. 百名山の▲と重ねない（山域・百名山が点いているとき） */
+{
+  await page.evaluate(async () => { await loadAreas(); if (!isOverlayOn('areas')) toggleOverlay('areas'); leafletMap.setView([35.3606, 138.7274], 12, { animate: false }); });
+  await page.waitForTimeout(800);
+  const m = await marks();
+  ok(!m.some(t => /富士山（OSM）/.test(t)), '★百名山の▲と同じ所（100m 以内）の OSM の▲は出さない', m);
+}
+
+/* 5. 出典は OSM の下地・施設・山名を1つにまとめ、取り出した日を添える */
+{
+  const r = await page.evaluate(async () => {
+    if (!isOverlayOn('poi')) toggleOverlay('poi');
+    await loadPoi(); setMapBase('osm'); updateMapAttribution();
+    return document.getElementById('map-attribution').textContent;
+  });
+  ok((r.match(/OpenStreetMap contributors/g) || []).length === 1, '★★OSM の下地＋施設＋山名でも出典は1つ', r);
+  ok(/施設は 2026-10-10 時点/.test(r) && /山名は 2026-12-21 時点/.test(r), '★出典に施設と山名の取り出した日', r);
+  const only = await page.evaluate(() => { toggleOverlay('peaks'); updateMapAttribution(); return document.getElementById('map-attribution').textContent; });
+  ok(/OpenStreetMap contributors（ODbL・施設は 2026-10-10 時点）/.test(only), '★施設だけのときは今までと同じ文字列', only);
+  await page.evaluate(() => setMapBase('pale'));
+}
+
+ok(peakFetches === 1, '★data/peaks.json は1回だけ取る（描き直しのたびに取らない）', peakFetches);
+ok(errors.length === 0, '★ページ内で例外が出ていない', errors);
+await browser.close();
+if (fails.length) {
+  console.log(`❌ ${fails.length}件`);
+  for (const f of fails) console.log('  - ' + f);
+  process.exit(1);
+}
+console.log('✅ smoke_peaks PASS');

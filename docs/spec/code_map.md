@@ -428,6 +428,7 @@ ADR-0011 と同じ形になる。`setWxSource` の帯がその唯一の歯止め
 |---|---|---|
 | `clearWeatherMarkers()` | 点レイヤーの掃除 | 約 5249 |
 | `drawAreas(bounds, opacity)` | **山域の面＋ラベル＋百名山の△**（`areas.json` から描く） | 約 5315 |
+| `drawOsmPeaks` / `loadOsmPeaks` / `pickOsmPeak` / `osmPeakAreaOf` / `osmPeakCard` / `osmAttribution` | 山名（OSM・v4.198.0）：z10 から升目で高い方を描く／data/peaks.json を1回読む／押すと地点に選び札（標高は判定に入れない）／山域の円で山域名／札の中身／OSM の出典を1つにまとめる | — |
 | `updateMapWhen()` | 山域の色が「いつの判定か」を上部に出す（`#map-when`） | 約 5297 |
 | `areaShape(area)` | 山域の中心（峰の重心）と半径 | 約 5285 |
 | `haversineKm(...)` | 2点間の距離(km)。山域の広がりを測る | 約 5275 |

@@ -463,6 +463,21 @@ AUTO／層の切り替えも共通（`mapPrefs.windMode`。どちらの行にも
 - ⚠ 名前は利用者の入力。HTML に出す前に `escapeHtml`、`onclick` に渡すのは採番した id だけ
 - 下地のタイルは、下地か透過率が変わったときだけ作り直す（`applyBaseLayer`）
 
+## 山名（OSM）レイヤー（`peaks` / `drawOsmPeaks`・v4.198.0）
+
+- データ：`data/peaks.json`。`scripts/buildPeaks.mjs`（Actions「山名データ（OSM）を作る」＝`peaks.yml`）。日本の外接（北緯20〜46°・東経122〜154°）を 2°×2° の升目に分け、
+  Overpass に `node["natural"="peak"]["name"]` と `["name:ja"]` を `area["ISO3166-1"="JP"]` で絞って問い合わせる（国外を落とす・手で作る升目の表は持たない）。
+  items は `[緯度, 経度, 標高m|null, 名前]`。名前は `name:ja` → `name`。標高は `ele` が数字（と m）だけのときに整数、ft・カンマ・複数値などは null（`parseEle`）。標高の高い順
+- sw.js の PRECACHE には入れない。同じオリジンの静的ファイルは初回の取得で箱に入るので、一度点ければ圏外でも出る
+- 表示（`drawOsmPeaks`）：z10 から。画面の 64px の升目ごとに標高の高いものを1つ（読み込み時に高い順へ並べ、描くときは並べない）・上限300。▲＋名前＋標高（`.peak-tri-box.osm-peak`・百名山の▲より緑がかった色）。
+  「山域・百名山」が点いているときは百名山の▲から 100m 以内の OSM の▲を出さない
+- 押す（`pickOsmPeak`）：`pickMapPoint(lat, lon, name, undefined, 13)` で寄って地点に選ぶ＋札（`osmPeakPopup`・名前／標高（OSM）／山域）。
+  ⚠ 標高は渡さない＝`state.summitElev` は null（OSM の ele は未検証。判定の風の高度に効く席・ADR-0006）。
+  ⚠ 札は `weatherMarkers` に入れない `L.popup`（寄り終わりの描き直し `refreshWeatherPoints` で消えないように）。地図を閉じたら閉じる。
+  山域は `osmPeakAreaOf`：areas.json の山域の円（`areaShape`）に入るもののうち中心が一番近いもの。無ければ「山域外」
+- 出典：`osmAttribution` が OSM の下地・施設・山名を1つにまとめ、点いているものの取り出した日を添える（施設だけのときは今までと同じ文字列）
+- 検査：`tests/smoke_peaks.mjs`
+
 ## 施設（OSM）レイヤー（`poi` / `drawPoi`・v4.166.0・#199）
 
 - データは `data/poi.json`（`scripts/buildPoi.mjs` を Actions「施設データ（OSM）を作る」で走らせて作る）。**実行中に OSM へは問い合わせない**。`sw.js` の PRECACHE に入れてあるので圏外でも出る
