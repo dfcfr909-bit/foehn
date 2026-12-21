@@ -2599,6 +2599,8 @@ html, body {
   #fav-overlay, #rank-overlay, #wxmap-overlay, #coord-sheet {
     left: max(0px, calc(50% - 240px)); right: max(0px, calc(50% - 240px));
   }
+  /* 地図の出典は文字の幅だけの小さな札にする（全幅の帯をやめる・v4.197.0・利用者の指定）。⚠ 消さないこと（利用条件） */
+  #map-attribution { right: auto; max-width: calc(100% - 16px - var(--sa-left) - var(--mb-pr)); }
   /* 3D は全幅（2D の地図と同じ幅）。上下の帯をやめて操作を右の細い列にまとめ、地図を画面の高さいっぱいに出す（v4.196.0・実機の指摘）。
      ⚠ 480px の柱に入れると左右に 2D の地図が枠のように残り、上下の帯で地図が 4 割ほどの高さになった。
      ⚠ 列はノッチ・ホームバーを避ける（右は --sa-right）。地図は左のノッチの下に潜ってよい（操作は右にある） */
@@ -2762,7 +2764,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.196.0</span></a>
+    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.197.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -13447,7 +13449,9 @@ function restoreFavRotary() {
 function openMap() {
   if (!isMapOpen()) recordMapOpen();   // 開いたまま呼ばれても数えない（#210 段階0）
   document.getElementById('map-overlay').classList.add('open');
-  setMapDeclutter(false);   // 隠した状態は覚えない（#185）
+  /* 隠した状態は覚えない（#185）。ただしスマホの横向きは隠した状態で開く（v4.197.0・利用者の指定）：
+     上下が狭く、検索行・円柱・案内文があると地図がほとんど見えない。出典・✕・縮尺・右のボタン列は残る。👁 で戻せる */
+  setMapDeclutter(isWideGraph());
   document.getElementById('map-results').innerHTML = '';   // 前回の検索結果をクリア
   document.getElementById('map-search-input').value = '';
   showMapHint();
@@ -13567,6 +13571,11 @@ function setMapDeclutter(on) {
   }
 }
 function toggleMapDeclutter() { setMapDeclutter(!mapDeclutter); }
+/* 地図を開いたまま縦横を変えたら、横＝隠す・縦＝戻す（v4.197.0）。
+   ⚠ 縦横が変わったときだけ切り替える（👁 で戻した状態を、同じ向きのまま勝手に隠し直さない） */
+try {
+  window.matchMedia(WIDE_GRAPH_MQ).addEventListener('change', e => { if (isMapOpen()) setMapDeclutter(e.matches); });
+} catch (e) { /* 古い端末は開くときだけ合わせる */ }
 function isMapOpen() {
   const el = document.getElementById('map-overlay');
   return !!el && el.classList.contains('open');
