@@ -2245,8 +2245,16 @@ html, body {
 .map3d-me svg { width: 34px; height: 34px; display: block; fill: #1a73e8; stroke: #fff; stroke-width: 2.5; stroke-linejoin: round; }
 .map3d-me .dot { width: 18px; height: 18px; margin: 8px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-sizing: border-box; }
 /* ⚠ スマホの横向き（低い画面）ではボタン列が画面に収まらず、末尾の「隠す」ボタンが押せなくなる・出典の帯と重なる。
-   段1では横向きの低い画面に 3D の入口を出さない（縦にすれば出る） */
-@media (orientation: landscape) and (max-height: 500px) { #btn-map3d { display: none; } }
+   v4.193.0 では横向きで 3D の入口を隠していた。v4.196.0 から、3D だけを列の左の2列目（「レイヤー」の左隣）へ回して出す。
+   ・order で 3D を最後にし、列の高さを 6 個ぶん（レイヤー＋丸5つ＝294px・7個は 344px）で折り返す → 3D だけが2列目に出る
+   ・wrap-reverse で2列目は左へ伸びる（1列目は右端のまま）。align-content で上に寄せる
+   ・⚠ max-height では折り返さない（箱の高さが決まらない）ので height で固定する */
+@media (orientation: landscape) and (max-height: 500px) {
+  #map-tools { flex-wrap: wrap-reverse; height: 300px; align-content: flex-start; align-items: flex-start; column-gap: 6px; }   /* ⚠ wrap-reverse では交差軸の始めと終わりが入れ替わる。右寄せは flex-start（flex-end のままだと丸ボタンが左に寄る） */
+  /* ⚠ 子に pointer-events: auto を付けないこと（パネルを開いている間の引っ込め＝#map-stage.panel-open #map-tools を破る）。
+     列の箱は今まで（344px）より低いので、地図の操作を新たに止めることはない */
+  #btn-map3d { order: 99; }
+}
 
 .rank-tab {
   flex: 1;
@@ -2588,9 +2596,28 @@ html, body {
   #time-scroll { margin-bottom: var(--sa-bottom); }
   #charts-outer { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
   #charts-wrapper { height: auto; }
-  #fav-overlay, #rank-overlay, #wxmap-overlay, #map3d-overlay, #coord-sheet {
+  #fav-overlay, #rank-overlay, #wxmap-overlay, #coord-sheet {
     left: max(0px, calc(50% - 240px)); right: max(0px, calc(50% - 240px));
   }
+  /* 3D は全幅（2D の地図と同じ幅）。上下の帯をやめて操作を右の細い列にまとめ、地図を画面の高さいっぱいに出す（v4.196.0・実機の指摘）。
+     ⚠ 480px の柱に入れると左右に 2D の地図が枠のように残り、上下の帯で地図が 4 割ほどの高さになった。
+     ⚠ 列はノッチ・ホームバーを避ける（右は --sa-right）。地図は左のノッチの下に潜ってよい（操作は右にある） */
+  #map3d-overlay.open {
+    display: grid; grid-template-columns: 1fr calc(176px + var(--sa-right));
+    grid-template-rows: auto auto auto 1fr auto;
+  }
+  #map3d-wrap { grid-column: 1; grid-row: 1 / -1; border-right: 2px solid var(--border); }
+  #map3d-header, #map3d-bases, #map3d-exag-row, #map3d-foot {
+    grid-column: 2; padding-left: 8px; padding-right: calc(8px + var(--sa-right));
+  }
+  #map3d-header { grid-row: 1; padding-top: calc(4px + var(--sa-top)); padding-bottom: 2px; border-bottom: none; justify-content: flex-end; }
+  #map3d-header h2 { display: none; }
+  #map3d-bases { grid-row: 2; flex-direction: column; gap: 6px; padding-top: 0; padding-bottom: 6px; }
+  #map3d-exag-row { grid-row: 3; flex-wrap: wrap; gap: 6px; padding-top: 0; padding-bottom: 6px; }
+  #map3d-exag-row > span:first-child { flex: 1 0 100%; }
+  #map3d-exag { flex: 1 1 60px; min-width: 0; }
+  #map3d-exag-row .map3d-base { flex: 1 0 calc(50% - 3px) !important; padding: 0 4px !important; }   /* 追従・北60° は次の行に2つ並べる */
+  #map3d-foot { grid-row: 5; border-top: none; font-size: 10px; line-height: 1.4; padding-top: 4px; padding-bottom: calc(6px + var(--sa-bottom)); }
 }
 </style>
 </head>
@@ -2735,7 +2762,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.195.0</span></a>
+    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.196.0</span></a>
   </div>
 
   <!-- Footer -->

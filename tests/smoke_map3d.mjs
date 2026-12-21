@@ -60,7 +60,7 @@ const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 const reqs = [];   // { kind, z, x, y } と url
 let mode5a = 'ok', mode10b = 'ok', parentZ = -1;
-await page.route('**/*', async route => {
+const routeAll = async route => {
   const url = route.request().url();
   reqs.push(url);
   if (url === 'https://sotoki.test/') return route.fulfill({ contentType: 'text/html', body: HTML });
@@ -85,7 +85,8 @@ await page.route('**/*', async route => {
   }
   if (/xyz\/(std|pale|seamlessphoto)\//.test(url)) return route.fulfill({ contentType: 'image/png', body: basePng, headers: { 'Access-Control-Allow-Origin': '*' } });
   return route.fulfill({ status: 404, body: '' });
-});
+};
+await page.route('**/*', routeAll);
 await page.addInitScript(() => {
   localStorage.setItem('sotoki_last', JSON.stringify({ lat: 36.9, lon: 139.2, name: 'テスト' }));
 });
@@ -312,6 +313,35 @@ await page.waitForTimeout(800);
 const again = await page.evaluate(() => isMap3dOpen());
 ok(again, '★閉じたあともう一度開ける');
 await page.evaluate(() => closeMap3d());
+
+/* ============ 5. スマホの横向き（v4.196.0） ============
+   ⚠ 480px の柱に入れると左右に 2D の地図が枠のように残り、上下の帯で地図が 4 割ほどの高さになった（実機）。
+   全幅にし、操作は右の細い列へ。地図は画面の高さいっぱい */
+{
+  const ctxL = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  const pl = await ctxL.newPage();
+  pl.on('pageerror', e => errors.push('横向き: ' + e.message));
+  await pl.route('**/*', routeAll);
+  await pl.addInitScript(() => { localStorage.setItem('sotoki_last', JSON.stringify({ lat: 36.9, lon: 139.2, name: 'テスト' })); });
+  await pl.goto('https://sotoki.test/');
+  await pl.waitForTimeout(900);
+  await pl.evaluate(() => { openMap(); openMap3d(); });
+  await pl.waitForFunction(() => !!map3dState.map, null, { timeout: 15000 }).catch(() => {});
+  await pl.waitForTimeout(500);
+  const L = await pl.evaluate(() => {
+    const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+    const ov = r('map3d-overlay'), wrap = r('map3d-wrap'), cv = map3dState.map ? map3dState.map.getCanvas().clientHeight : 0;
+    const inView = ['btn-map3d-close', 'btn-map3d-follow', 'btn-map3d-reset', 'map3d-exag', 'map3d-foot'].every(id => { const b = r(id); return b.w > 0 && b.l >= ov.l - 1 && b.r <= ov.r + 1 && b.t >= -1 && b.b <= innerHeight + 1; });
+    const bases = [...document.querySelectorAll('.map3d-base[data-base]')].map(b => b.getBoundingClientRect()).every(b => b.width > 0 && b.bottom <= innerHeight + 1);
+    return { vw: innerWidth, vh: innerHeight, ov, wrap, cv, inView, bases };
+  });
+  await pl.screenshot({ path: path.join(ROOT, 'tests/smoke_map3d_landscape.png') });
+  ok(L.ov.l <= 0.5 && L.ov.r >= L.vw - 0.5, '★★横向きの 3D は全幅（左右に 2D の枠を残さない）', L);
+  ok(L.wrap.t <= 0.5 && L.wrap.b >= L.vh - 0.5 && L.cv >= L.vh - 1, '★★横向きの 3D の地図は画面の高さいっぱい（上下の帯を置かない）', L);
+  ok(L.wrap.w >= L.vw * 0.7, '★横向きの 3D の地図は幅の 7 割以上', L);
+  ok(L.inView && L.bases, '★横向きでも ✕・下地・強調・追従・北60°・出典が画面の中にある', L);
+  await ctxL.close();
+}
 
 ok(errors.length === 0, 'ページのエラーが無い', errors);
 await browser.close();

@@ -1370,6 +1370,9 @@ const MAP_HINT_WAIT = 5200;   // sotoki_v4.html の MAP_HINT_MS(4500) より少�
       // 意図して隠したボタン（横向きの低い画面の 3D・v4.193.0）は数えない
       toolsHit: [...document.querySelectorAll('#map-tools > button')].filter(b => getComputedStyle(b).display !== 'none' && !hit(b)).map(b => b.id),
       map3dHidden: getComputedStyle(document.getElementById('btn-map3d')).display === 'none',
+      // 3D は列の左の2列目、「レイヤー」と同じ高さに出る（列を伸ばして「隠す」を押せなくしない）
+      map3dBesideLayers: (() => { const m = document.getElementById('btn-map3d').getBoundingClientRect(), l = document.getElementById('btn-layers').getBoundingClientRect();
+        return m.right <= l.left + 0.5 && Math.abs(m.top - l.top) < 1; })(),
       // 下の帯（時刻・地点名・円柱・出典）は右のボタン列と重ならない（v4.161.0 の実機で重なった）
       // ⚠ 列の外枠ではなくボタン1つずつと比べる（外枠は横長の「レイヤー」の幅を含み、丸ボタンの下の空きまで数えてしまう）
       bottomOverTools: (() => { const btns = [...document.querySelectorAll('#map-tools > button')].map(b => b.getBoundingClientRect());
@@ -1416,7 +1419,7 @@ const MAP_HINT_WAIT = 5200;   // sotoki_v4.html の MAP_HINT_MS(4500) より少�
   ok(land.appW <= 480, '指で触らない横長の窓では本体（#app）の幅は480pxのまま（スマホの横向きの全幅は smoke_landscape）', land.appW);
   ok(land.outside.length === 0, '★横向きで地図の部品が左右のノッチに潜らない', land.outside);
   ok(land.toolsHit.length === 0, '横向きで右のボタン列がすべて押せる', land.toolsHit);
-  ok(land.map3dHidden, '横向きの低い画面では 3D の入口を出さない（ボタン列が収まらない）', land.map3dHidden);
+  ok(!land.map3dHidden && land.map3dBesideLayers, '★横向きの低い画面でも 3D の入口を出す（「レイヤー」の左隣・2列目。v4.196.0）', land);
   ok(land.attr.lines <= 2 && !land.attr.overlapTools, '横向きで出典の帯は2行以内・右のボタン列と重ならない', land.attr);
   ok(land.bottomOverTools.length === 0, '★横向きで下の帯が右のボタン列と重ならない', land.bottomOverTools);
   // ノッチが左（回転角 90）なら右のボタン列は右端まで寄せる。右（270）なら逃げ幅を取る
