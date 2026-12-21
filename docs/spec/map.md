@@ -486,7 +486,7 @@ AUTO／層の切り替えも共通（`mapPrefs.windMode`。どちらの行にも
 - 押すと札（名前・種類・OpenStreetMap）。**地点は変えない**（`pickMapPoint` を呼ばない）
 - ⚠ 名前は OSM の誰でも書き換えられる値なので、HTML に入れる前に必ず `escapeHtml` に通す
 - 種類の絞り込み：行が ON のときチップ（`poiTypeChips`）。隠した種類の **key**（`trailhead` など）を `sotoki.map.poiHidden` に覚える（番号は作り直しで変わりうるので使わない）
-- 出典：`poiAttribution()` が「© OpenStreetMap contributors（ODbL・施設は YYYY-MM-DD 時点）」を組み立てる。下地が OSM のときは下地の出典と1つにまとめる
+- 出典：`osmAttribution()`（OSM の下地・山名と1つにまとめる） が「© OpenStreetMap contributors（ODbL・施設は YYYY-MM-DD 時点）」を組み立てる。下地が OSM のときは下地の出典と1つにまとめる
 - 読み込みに失敗したら `setLayerError`。次の描き直しでもう一度取りに行く（取り直しの間もエラーは見せたまま）
 - 判定・ABC 評価には使わない
 

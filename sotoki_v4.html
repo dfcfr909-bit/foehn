@@ -7246,7 +7246,7 @@ const MAP_OVERLAYS = [
   { id: 'areas', name: '山域・百名山', kind: 'areas', opacity: 0.45,
     note: '山域の範囲と百名山。ランキングを開いた後は判定の色になる' },
   /* 施設（OSM・#199）。data/poi.json（scripts/buildPoi.mjs で前もって取り出したもの）から描く。
-     出典は updateMapAttribution が poiAttribution() で組み立てる（取り出した日を添える） */
+     出典は updateMapAttribution が osmAttribution() で組み立てる（取り出した日を添える・OSM の下地・山名と1つにまとめる） */
   { id: 'poi', name: '施設（OSM）', kind: 'poi', opacity: 0.9,
     attribution: '© OpenStreetMap contributors（ODbL）',
     note: '登山口・駐車場・山小屋・トイレ・水場・温泉・店。z11 から' },
@@ -13001,13 +13001,8 @@ function loadPoi() {
   return poiLoading;
 }
 
-// 出典。取り出した日が分かれば添える（読み込む前は日付なし）
-function poiAttribution() {
-  const g = poiData && /^\d{4}-\d{2}-\d{2}$/.test(poiData.generated || '') ? poiData.generated : '';
-  return '© OpenStreetMap contributors（ODbL' + (g ? `・施設は ${g} 時点` : '') + '）';
-}
 /* OSM 由来（施設・山名）の出典を1つにまとめる。点いているものの取り出した日だけ添える。
-   ⚠ 施設だけのときは poiAttribution と同じ文字列（smoke_poi が見ている） */
+   取り出した日は読み込む前は付けない。⚠ 施設だけのときは今までと同じ文字列（smoke_poi が見ている） */
 function osmAttribution() {
   const day = d => d && /^\d{4}-\d{2}-\d{2}$/.test(d.generated || '') ? d.generated : '';
   const notes = [];

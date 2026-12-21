@@ -25,6 +25,7 @@ const PEAKS = JSON.stringify({ source: 'test', license: 'ODbL 1.0', attribution:
     [36.5703, 137.6503, 2400, '近すぎる低い峰'],
     [36.6200, 137.7000, null, '標高不明の峰'],
     [35.3606, 138.7274, 3776, '富士山（OSM）'],
+    [35.3800, 138.7000, 2000, '重ならない峰'],   // 富士山（areas.json 35.3606,138.7274）から約3km。陽性の対照
   ],
 });
 let peakFetches = 0;
@@ -183,7 +184,9 @@ const marks = () => page.evaluate(() => [...document.querySelectorAll('.osm-peak
   await page.evaluate(async () => { await loadAreas(); if (!isOverlayOn('areas')) toggleOverlay('areas'); leafletMap.setView([35.3606, 138.7274], 12, { animate: false }); });
   await page.waitForTimeout(800);
   const m = await marks();
-  ok(!m.some(t => /富士山（OSM）/.test(t)), '★百名山の▲と同じ所（100m 以内）の OSM の▲は出さない', m);
+  ok(!m.some(t => /富士山（OSM）/.test(t)) && m.some(t => /重ならない峰/.test(t)), '★百名山の▲と同じ所（100m 以内）の OSM の▲は出さない（離れた▲は出る）', m);
+  const fuji = JSON.parse(AREAS).areas.flatMap(a => a.peaks).find(p => p.name === '富士山');
+  ok(fuji && Math.abs(fuji.lat - 35.3606) < 0.0005 && Math.abs(fuji.lon - 138.7274) < 0.0005 && fuji.hyakumeizan, '★テストの富士山は areas.json の百名山と同じ座標', fuji);
 }
 
 /* 5. 出典は OSM の下地・施設・山名を1つにまとめ、取り出した日を添える */
