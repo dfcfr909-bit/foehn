@@ -379,9 +379,60 @@ const ordered = (m, keys) => {
   await s.ctx.close();
 }
 
+/* ============ G. 控えの診断（押したときだけ・読むだけ・URL を文面に出さない） ============ */
+{
+  const s = await open();
+  // 起動の間に控えに触れていないことを数える（ページ側の caches を包む）
+  await s.page.addInitScript(() => {
+    window.__cacheCalls = { keys: 0, open: 0 };
+    if (typeof caches === 'undefined') return;
+    const k = caches.keys.bind(caches), o = caches.open.bind(caches);
+    caches.keys = (...a) => { window.__cacheCalls.keys++; return k(...a); };
+    caches.open = (...a) => { window.__cacheCalls.open++; return o(...a); };
+  });
+  await s.page.goto('https://sotoki.test/sotoki_v4.html');
+  await s.rendered();
+  const before = await s.page.evaluate(() => ({ ...window.__cacheCalls }));
+  ok(before.keys === 0 && before.open === 0, 'G: 起動しただけでは控えに触れない', before);
+  const r = await s.page.evaluate(async () => {
+    // 包みを外して控えを2つ用意する（テストの下ごしらえ）
+    const c1 = await caches.open('diag-a');
+    await c1.put('https://sotoki.test/index.html', new Response('a'));
+    await c1.put('https://sotoki.test/data/wind/x.json?v=1', new Response('b'));
+    await c1.put('https://sotoki.test/data/wind/y.json', new Response('c'));
+    const c2 = await caches.open('diag-b');
+    await c2.put('https://cyberjapandata.gsi.go.jp/xyz/std/12/3638/1612.png', new Response('d'));
+    const namesBefore = (await caches.keys()).sort();
+    window.__cacheCalls = { keys: 0, open: 0 };
+    // 二重押し：2回目は何もしない
+    const p1 = runCacheDiag(), p2 = runCacheDiag();
+    await Promise.all([p1, p2]);
+    const calls = { ...window.__cacheCalls };
+    const namesAfter = (await caches.keys()).sort();
+    const pure = cacheDiagSummarize(['https://sotoki.test/', 'https://sotoki.test/sotoki_v4.html?x=1',
+      'https://sotoki.test/vendor/leaflet/leaflet.js', 'https://a.example/t.png', 'https://a.example/u.png'], 'https://sotoki.test');
+    return { text: document.getElementById('layer-cache-diag').textContent, copy: bootLogText(),
+             namesBefore, namesAfter, calls, pure, running: cacheDiagRunning };
+  });
+  ok(r.calls.keys === 1, 'G: 二重押しでも1回だけ走る', r.calls);
+  ok(JSON.stringify(r.namesBefore) === JSON.stringify(r.namesAfter), 'G: 控えを作らない・消さない（名前の一覧が同じ）', [r.namesBefore, r.namesAfter]);
+  ok(/■ diag-a：3件（open \d+ms・keys \d+ms）・\?付き 1件/.test(r.text), 'G: 控えごとの件数・所要・?付き', r.text);
+  ok(/data\/wind 2/.test(r.text) && /入口 1/.test(r.text), 'G: 種類ごとの件数', r.text);
+  ok(/■ diag-b：1件/.test(r.text) && /cyberjapandata\.gsi\.go\.jp 1/.test(r.text), 'G: 別のサイトはホスト名で数える', r.text);
+  ok(/端末の使用量 /.test(r.text) && /タイルの記録/.test(r.text), 'G: 端末の使用量とタイルの記録の行', r.text);
+  ok(!r.running, 'G: 終わったら走行中を外す', r.running);
+  ok(r.copy.includes('控えの診断') && r.copy.includes('■ diag-a'), 'G: コピーの文面に診断が入る', r.copy.slice(-300));
+  const diagPart = r.copy.slice(r.copy.indexOf('控えの診断'));
+  ok(!/https?:|\.json|\.png|3638|1612/.test(diagPart), 'G: 文面に URL・タイルの番号を出さない', diagPart);
+  ok(r.pure.total === 5 && r.pure.query === 1 && JSON.stringify(r.pure.groups) === JSON.stringify([['a.example', 2], ['入口', 1], ['本体', 1], ['vendor', 1]]),
+    '純: cacheDiagSummarize', r.pure);
+  ok(s.errors.length === 0 && s.dialogs.length === 0, 'G: 例外も警告も出ない', [s.errors, s.dialogs]);
+  await s.ctx.close();
+}
+
 await browser.close();
 if (fails.length) {
   console.error('✗ smoke_boottime\n  - ' + fails.join('\n  - '));
   process.exit(1);
 }
-console.log('✓ smoke_boottime（起動の内訳：印の順序・経路ごとの記録・入口の時間・先出しの後の追記・位置を入れない・書けなくても起動）');
+console.log('✓ smoke_boottime（起動の内訳：印の順序・経路ごとの記録・入口の時間・先出しの後の追記・位置を入れない・書けなくても起動・控えの診断は押したときだけ）');
