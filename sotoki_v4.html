@@ -2245,8 +2245,16 @@ html, body {
 .map3d-me svg { width: 34px; height: 34px; display: block; fill: #1a73e8; stroke: #fff; stroke-width: 2.5; stroke-linejoin: round; }
 .map3d-me .dot { width: 18px; height: 18px; margin: 8px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-sizing: border-box; }
 /* ⚠ スマホの横向き（低い画面）ではボタン列が画面に収まらず、末尾の「隠す」ボタンが押せなくなる・出典の帯と重なる。
-   段1では横向きの低い画面に 3D の入口を出さない（縦にすれば出る） */
-@media (orientation: landscape) and (max-height: 500px) { #btn-map3d { display: none; } }
+   v4.193.0 では横向きで 3D の入口を隠していた。v4.196.0 から、3D だけを列の左の2列目（「レイヤー」の左隣）へ回して出す。
+   ・order で 3D を最後にし、列の高さを 6 個ぶん（レイヤー＋丸5つ＝294px・7個は 344px）で折り返す → 3D だけが2列目に出る
+   ・wrap-reverse で2列目は左へ伸びる（1列目は右端のまま）。align-content で上に寄せる
+   ・⚠ max-height では折り返さない（箱の高さが決まらない）ので height で固定する */
+@media (orientation: landscape) and (max-height: 500px) {
+  #map-tools { flex-wrap: wrap-reverse; height: 300px; align-content: flex-start; align-items: flex-start; column-gap: 6px; }   /* ⚠ wrap-reverse では交差軸の始めと終わりが入れ替わる。右寄せは flex-start（flex-end のままだと丸ボタンが左に寄る） */
+  /* ⚠ 子に pointer-events: auto を付けないこと（パネルを開いている間の引っ込め＝#map-stage.panel-open #map-tools を破る）。
+     列の箱は今まで（344px）より低いので、地図の操作を新たに止めることはない */
+  #btn-map3d { order: 99; }
+}
 
 .rank-tab {
   flex: 1;
