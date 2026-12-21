@@ -235,6 +235,77 @@ const reopen = await page.evaluate(async () => {
   return r;
 });
 ok(reopen.open && /読み込み中/.test(reopen.msg), '★読み込み中に閉じて押し直すと、画面が開いて待つ', reopen);
+/* ============ 4. 追従とヘディングアップ（v4.195.0） ============ */
+await page.evaluate(() => {
+  // 測位と方位センサーは作り物（watchPosition は何も返さない・enableHeading は許可されたことにする）
+  navigator.geolocation.watchPosition = () => 1; navigator.geolocation.clearWatch = () => {};
+  window.__enableCalls = 0;
+  enableHeading = async () => { window.__enableCalls++; return true; };
+});
+await page.click('#btn-map3d');
+await page.waitForFunction(() => !!map3dState.map, null, { timeout: 15000 }).catch(() => {});
+const hasMap = await page.evaluate(() => !!map3dState.map);
+if (hasMap) {
+  await page.click('#btn-map3d-follow');
+  await page.waitForTimeout(200);
+  const f0 = await page.evaluate(() => ({ follow: map3dState.follow, mode: locateMode, hu: mapHeadingUp, calls: window.__enableCalls,
+    pressed: document.getElementById('btn-map3d-follow').getAttribute('aria-pressed') }));
+  ok(f0.follow && f0.mode === 'follow' && f0.hu && f0.calls === 1 && f0.pressed === 'true', '★★追従を押すと 2D の追跡とヘディングアップを使う', f0);
+  // 動いている：GPS の進む向き 90°
+  await page.evaluate(() => onGeoUpdate({ coords: { latitude: 36.95, longitude: 139.25, accuracy: 5, heading: 90, speed: 5 } }));
+  await page.waitForTimeout(900);
+  const f1 = await page.evaluate(() => { const m = map3dState.map, c = m.getCenter(); return { lat: c.lat, lng: c.lng, b: m.getBearing(), z: m.getZoom(), me: !!map3dState.me, dot: map3dState.meDot }; });
+  ok(Math.abs(f1.lat - 36.95) < 1e-3 && Math.abs(f1.lng - 139.25) < 1e-3, '★★カメラが現在地を追う', f1);
+  ok(Math.abs(f1.b - 90) < 0.5, '★★向きは進む向き（ヘディングアップ）', f1);
+  ok(f1.z >= 14.99 - 0.01, '★入ったとき縮尺を z15 まで寄せる', f1);
+  ok(f1.me && f1.dot === false, '★自分の位置は矢尻', f1);
+  // 方位の小さな揺れでは動かさない／1秒以内は間引く
+  const f2 = await page.evaluate(() => { const before = map3dState.camAt; setHeading(91); return map3dState.camAt === before; });
+  ok(f2, '★向きの小さな揺れ（3°未満）ではカメラを動かさない');
+  // コードの easeTo（originalEvent なし）では外れない／利用者の操作で外れる
+  const f3 = await page.evaluate(() => {
+    map3dState.map.fire('rotatestart', {}); const kept = map3dState.follow;
+    map3dState.map.fire('dragstart', { originalEvent: new Event('touchstart') });
+    return { kept, released: !map3dState.follow, mode: locateMode, hu: mapHeadingUp };
+  });
+  ok(f3.kept && f3.released, '★★指で動かしたら追従を外す（コードの動きでは外さない）', f3);
+  ok(f3.mode === 'follow' && f3.hu, '★外すのは 3D の追従だけ（2D の追跡・ヘディングアップは残す）', f3);
+  // 押し直しても方位センサーのリスナーを重ねない
+  await page.click('#btn-map3d-follow');
+  const f4 = await page.evaluate(() => ({ follow: map3dState.follow, calls: window.__enableCalls }));
+  ok(f4.follow && f4.calls === 1, '★★ヘディングアップ中に押し直しても enableHeading を呼ばない（リスナーを重ねない）', f4);
+  // 北・60° は追従を外す
+  await page.click('#btn-map3d-reset');
+  ok(await page.evaluate(() => !map3dState.follow), '★「北・60°」を押すと追従を外す（次の方位で戻されない）');
+  // 閉じて開き直す：2D が追跡中なら最初から追従
+  await page.evaluate(() => closeMap3d());
+  const f5 = await page.evaluate(() => ({ follow: map3dState.follow, me: map3dState.me, mode: locateMode }));
+  ok(!f5.follow && f5.me === null && f5.mode === 'follow', '★閉じたら 3D の追従とマーカーだけ外す', f5);
+  await page.click('#btn-map3d');
+  await page.waitForFunction(() => !!map3dState.map, null, { timeout: 15000 }).catch(() => {});
+  ok(await page.evaluate(() => map3dState.follow), '★★2D で追跡中なら、開いた時点で追従');
+  // 下地・強調を変えても追従ボタンの点灯が消えない（.map3d-base を共有しているため）
+  const f6 = await page.evaluate(() => { setMap3dBase('pale'); setMap3dExag(1.5); setMap3dBase('std');
+    return document.getElementById('btn-map3d-follow').classList.contains('active'); });
+  ok(f6, '★下地・強調を変えても追従ボタンは点いたまま');
+  // 1秒以内の測位は捨てずに後追いで寄せる
+  const f7 = await page.evaluate(async () => {
+    onGeoUpdate({ coords: { latitude: 36.95, longitude: 139.25, accuracy: 5, heading: 90, speed: 5 } });
+    await new Promise(r => setTimeout(r, 1300));
+    onGeoUpdate({ coords: { latitude: 36.96, longitude: 139.26, accuracy: 5, heading: 90, speed: 5 } });
+    onGeoUpdate({ coords: { latitude: 36.97, longitude: 139.27, accuracy: 5, heading: 90, speed: 5 } });   // 間引かれる
+    await new Promise(r => setTimeout(r, 1800));
+    const c = map3dState.map.getCenter(); return { lat: c.lat, lng: c.lng };
+  });
+  ok(Math.abs(f7.lat - 36.97) < 1e-3 && Math.abs(f7.lng - 139.27) < 1e-3, '★間引いた測位も後追いで寄せる（捨てない）', f7);
+  // 2D の追跡が止まったら 3D の追従とマーカーも外す（GPS の失敗など）
+  const f8 = await page.evaluate(() => { stopTracking(); return { follow: map3dState.follow, me: map3dState.me,
+    lit: document.getElementById('btn-map3d-follow').classList.contains('active') }; });
+  ok(!f8.follow && f8.me === null && !f8.lit, '★★2D の追跡が止まったら 3D の追従も外す', f8);
+  await page.evaluate(() => { closeMap3d(); });
+  // 閉じている間の測位・方位は何もしない（落ちない）
+  await page.evaluate(() => { map3dOnGeo(); map3dOnHeading(); map3dSyncCamera(true); });
+}
 // もう一度開ける
 await page.click('#btn-map3d');
 await page.waitForTimeout(800);
