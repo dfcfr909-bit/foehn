@@ -261,6 +261,16 @@ if (hasMap) {
   ok(Math.abs(f1.lat - 36.95) < 1e-3 && Math.abs(f1.lng - 139.25) < 1e-3, '★★カメラが現在地を追う', f1);
   ok(Math.abs(f1.b - 90) < 0.5, '★★向きは進む向き（ヘディングアップ）', f1);
   ok(f1.z >= 14.99 - 0.01, '★入ったとき縮尺を z15 まで寄せる', f1);
+  // 寄せている途中に次の寄せ（縮尺を持たない）が来ても、途中の縮尺で止めない（CI の遅い描画で z14.89 で止まった）
+  const fz = await page.evaluate(async () => {
+    const m = map3dState.map;
+    map3dSetFollow(false); m.jumpTo({ zoom: 10 }); map3dSetFollow(true);           // 寄せ始め
+    await new Promise(r => setTimeout(r, 120));
+    map3dState.camAt = -Infinity; map3dSyncCamera(false);                          // 途中で次の寄せ
+    for (let k = 0; k < 100 && (m.isMoving() || map3dState.camTimer); k++) await new Promise(r => setTimeout(r, 100));
+    return { z: m.getZoom(), target: map3dState.zoomTarget };
+  });
+  ok(fz.z >= 14.98, '★★寄せの途中に次の寄せが来ても z15 まで届く', fz);
   ok(f1.me && f1.dot === false, '★自分の位置は矢尻', f1);
   // 方位の小さな揺れでは動かさない／1秒以内は間引く
   const f2 = await page.evaluate(() => { const before = map3dState.camAt; setHeading(91); return map3dState.camAt === before; });

@@ -4,7 +4,7 @@
 > 関数・定数を足す・消す・改名したら作り直す（`tests/smoke_codeindex.mjs` が顔ぶれのずれで落とす。行番号のずれでは落とさない）。
 > 説明・地雷・「なぜ」は手書きの [`code_map.md`](code_map.md) と `docs/adr/`。ここは「どこに何があり、誰が使うか」だけ。
 
-- `sotoki_v4.html`：18,274行／本体の `<script>` は 3089〜18271 行
+- `sotoki_v4.html`：18,283行／本体の `<script>` は 3089〜18280 行
 - トップレベルの宣言 1156（関数 827・定数と状態 329）／ブロック 41
 - `code_map.md` に説明があるもの：668／1156（📝 印）
 - **参照元**＝その名前を使っているトップレベルの関数（推定。文字列の中の `onclick="名前()"` も数える。コメントは除く）。
@@ -49,8 +49,8 @@
 - 行 17583：LOCALSTORAGE – 最終地点（2）
 - 行 17594：LOADING OVERLAY（2）
 - 行 17648：3Dで見る（段1・ADR-0021）（45）
-- 行 18048：天気図（気象庁の速報天気図・予想天気図）（13）
-- 行 18190：AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）（4）
+- 行 18057：天気図（気象庁の速報天気図・予想天気図）（13）
+- 行 18199：AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）（4）
 
 ## 起動の内訳の計測（v4.185.0・#227）
 
@@ -1429,48 +1429,48 @@
 | `map3dStyle` | 関数 | 17872 | 2：`openMap3d`、`setMap3dBase` |
 | `isMap3dOpen` 📝 | 関数 | 17889 | 1：`openMap3d` |
 | `openMap3d` 📝 | 関数 | 17890 | 1：（HTML） |
-| `closeMap3d` 📝 | 関数 | 17936 | 1：（HTML） |
-| `setMap3dBase` 📝 | 関数 | 17946 | 1：（HTML） |
-| `resetMap3dView` 📝 | 関数 | 17956 | 1：（HTML） |
-| `MAP3D_CAM_MS` | 定数 | 17966 | 1：`map3dSyncCamera` |
-| `map3dPaintFollow` 📝 | 関数 | 17967 | 3：`closeMap3d`、`map3dPaintControls`、`map3dSetFollow` |
-| `map3dSetFollow` 📝 | 関数 | 17973 | 4：`map3dOnStopTracking`、`openMap3d`、`resetMap3dView`、`toggleMap3dFollow` |
-| `toggleMap3dFollow` 📝 | 関数 | 17981 | 1：（HTML） |
-| `map3dDrawMe` 📝 | 関数 | 17992 | 3：`map3dOnGeo`、`map3dOnHeading`、`openMap3d` |
-| `map3dSyncCamera` 📝 | 関数 | 18008 | 3：`map3dOnGeo`、`map3dOnHeading`、`map3dSetFollow` |
-| `map3dOnStopTracking` 📝 | 関数 | 18027 | 1：`stopTracking` |
-| `map3dOnGeo` 📝 | 関数 | 18032 | 1：`onGeoUpdate` |
-| `map3dOnHeading` 📝 | 関数 | 18033 | 1：`setHeading` |
-| `setMap3dExag` 📝 | 関数 | 18040 | 1：（HTML） |
+| `closeMap3d` 📝 | 関数 | 17937 | 1：（HTML） |
+| `setMap3dBase` 📝 | 関数 | 17947 | 1：（HTML） |
+| `resetMap3dView` 📝 | 関数 | 17957 | 1：（HTML） |
+| `MAP3D_CAM_MS` | 定数 | 17967 | 1：`map3dSyncCamera` |
+| `map3dPaintFollow` 📝 | 関数 | 17968 | 3：`closeMap3d`、`map3dPaintControls`、`map3dSetFollow` |
+| `map3dSetFollow` 📝 | 関数 | 17974 | 4：`map3dOnStopTracking`、`openMap3d`、`resetMap3dView`、`toggleMap3dFollow` |
+| `toggleMap3dFollow` 📝 | 関数 | 17983 | 1：（HTML） |
+| `map3dDrawMe` 📝 | 関数 | 17994 | 3：`map3dOnGeo`、`map3dOnHeading`、`openMap3d` |
+| `map3dSyncCamera` 📝 | 関数 | 18010 | 3：`map3dOnGeo`、`map3dOnHeading`、`map3dSetFollow` |
+| `map3dOnStopTracking` 📝 | 関数 | 18036 | 1：`stopTracking` |
+| `map3dOnGeo` 📝 | 関数 | 18041 | 1：`onGeoUpdate` |
+| `map3dOnHeading` 📝 | 関数 | 18042 | 1：`setHeading` |
+| `setMap3dExag` 📝 | 関数 | 18049 | 1：（HTML） |
 
 ## 天気図（気象庁の速報天気図・予想天気図）
 
-行 18048〜
+行 18057〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `WXMAP_LIST_URL` | 定数 | 18064 | 1：`loadWxMapList` |
-| `WXMAP_PNG_BASE` | 定数 | 18065 | 1：`renderWxMap` |
-| `isWxMapOpen` | 関数 | 18075 | 1：`renderWxMap` |
-| `openWxMap` | 関数 | 18080 | 1：（HTML） |
-| `closeWxMap` | 関数 | 18084 | 1：（HTML） |
-| `setWxMapWhen` | 関数 | 18087 | 1：（HTML） |
-| `setWxMapArea` | 関数 | 18093 | 1：（HTML） |
-| `loadWxMapList` | 関数 | 18101 | 1：`renderWxMap` |
-| `wxMapParseName` | 関数 | 18117 | 1：`wxMapPick` |
-| `wxMapJst` | 関数 | 18127 | 1：`renderWxMap` |
-| `wxMapPick` | 関数 | 18136 | 1：`renderWxMap` |
-| `toggleWxMapZoom` | 関数 | 18151 | 2：`renderWxMap`、（HTML） |
-| `renderWxMap` | 関数 | 18161 | 3：`openWxMap`、`setWxMapArea`、`setWxMapWhen` |
+| `WXMAP_LIST_URL` | 定数 | 18073 | 1：`loadWxMapList` |
+| `WXMAP_PNG_BASE` | 定数 | 18074 | 1：`renderWxMap` |
+| `isWxMapOpen` | 関数 | 18084 | 1：`renderWxMap` |
+| `openWxMap` | 関数 | 18089 | 1：（HTML） |
+| `closeWxMap` | 関数 | 18093 | 1：（HTML） |
+| `setWxMapWhen` | 関数 | 18096 | 1：（HTML） |
+| `setWxMapArea` | 関数 | 18102 | 1：（HTML） |
+| `loadWxMapList` | 関数 | 18110 | 1：`renderWxMap` |
+| `wxMapParseName` | 関数 | 18126 | 1：`wxMapPick` |
+| `wxMapJst` | 関数 | 18136 | 1：`renderWxMap` |
+| `wxMapPick` | 関数 | 18145 | 1：`renderWxMap` |
+| `toggleWxMapZoom` | 関数 | 18160 | 2：`renderWxMap`、（HTML） |
+| `renderWxMap` | 関数 | 18170 | 3：`openWxMap`、`setWxMapArea`、`setWxMapWhen` |
 
 ## AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）
 
-行 18190〜
+行 18199〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `toggleOutlook` 📝 | 関数 | 18193 | 1：（HTML） |
-| `loadOutlook` 📝 | 関数 | 18196 | 1：（トップレベル） |
-| `escapeHtml` 📝 | 関数 | 18217 | 17：`drawAmedas`、`drawAreas`、`drawPoi`、`layerEditRows`、`loadOutlook`、`poiTypeChips` ほか11 |
-| `BOOT_GEO_WAIT_MS` 📝 | 定数 | 18227 | 1：（トップレベル） |
+| `toggleOutlook` 📝 | 関数 | 18202 | 1：（HTML） |
+| `loadOutlook` 📝 | 関数 | 18205 | 1：（トップレベル） |
+| `escapeHtml` 📝 | 関数 | 18226 | 17：`drawAmedas`、`drawAreas`、`drawPoi`、`layerEditRows`、`loadOutlook`、`poiTypeChips` ほか11 |
+| `BOOT_GEO_WAIT_MS` 📝 | 定数 | 18236 | 1：（トップレベル） |
 
