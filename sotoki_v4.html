@@ -2240,6 +2240,10 @@ html, body {
   font-size: 11px; color: var(--text2); flex-shrink: 0;
 }
 #btn-map3d { font-size: 14px; letter-spacing: -0.5px; }
+/* 3D の自分の位置（v4.195.0）。2D の矢尻（.me-arrow）と同じ形・色 */
+.map3d-me { width: 34px; height: 34px; pointer-events: none; }
+.map3d-me svg { width: 34px; height: 34px; display: block; fill: #1a73e8; stroke: #fff; stroke-width: 2.5; stroke-linejoin: round; }
+.map3d-me .dot { width: 18px; height: 18px; margin: 8px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-sizing: border-box; }
 /* ⚠ スマホの横向き（低い画面）ではボタン列が画面に収まらず、末尾の「隠す」ボタンが押せなくなる・出典の帯と重なる。
    段1では横向きの低い画面に 3D の入口を出さない（縦にすれば出る） */
 @media (orientation: landscape) and (max-height: 500px) { #btn-map3d { display: none; } }
@@ -2731,7 +2735,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.194.0</span></a>
+    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.195.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -3045,6 +3049,7 @@ html, body {
       <span>高さの強調</span>
       <input id="map3d-exag" type="range" min="1" max="2" step="0.1" value="1" oninput="setMap3dExag(this.value)">
       <span id="map3d-exag-val">1.0倍</span>
+      <button id="btn-map3d-follow" class="map3d-base" style="flex:0 0 auto;padding:0 10px" onclick="toggleMap3dFollow()" aria-pressed="false">追従</button>
       <button id="btn-map3d-reset" class="map3d-base" style="flex:0 0 auto;padding:0 10px" onclick="resetMap3dView()">北・60°</button>
     </div>
     <div id="map3d-foot">地理院タイル（標高タイル・<span id="map3d-credit-base">標準地図</span>）。2本指で傾ける・回す</div>
@@ -14940,6 +14945,7 @@ function stopTracking() {
   locateMode = 'off';
   locateZoomPending = false;
   setHeadingUp(false);            // 向きだけ残しても意味がないので一緒に戻す
+  map3dOnStopTracking();          // 3D の追従と自分の位置も外す（2D が止まったのに 3D だけ光り続けないように）
   if (meMarker) { leafletMap.removeLayer(meMarker); meMarker = null; }
   if (meCircle) { leafletMap.removeLayer(meCircle); meCircle = null; }
   myPos = null;
@@ -14969,6 +14975,7 @@ function onGeoUpdate(pos) {
     if (locateZoomPending) { locateZoomPending = false; locateFlyToMe(); }
     else if (performance.now() >= locateFlyUntil) leafletMap.panTo([myPos.lat, myPos.lon], { animate: true, duration: 0.5 });
   }
+  map3dOnGeo();   // 3D を開いていれば自分の位置とカメラ（v4.195.0）
 }
 
 function drawMe() {
@@ -15091,6 +15098,7 @@ function setHeading(deg) {
   headingKnown = true;
   if (mapHeadingUp) applyMapRotation(-headingDeg);   // 進行方向を上に向けるので逆に回す
   else drawMe();
+  map3dOnHeading();
 }
 
 /* 回す地図の一辺（画面の対角線＋余白）。縦横が変わったら測り直す */
@@ -17623,7 +17631,8 @@ const MAP3D_BASES = Object.fromEntries(['std', 'pale', 'photo'].map(id => {
   const b = MAP_BASES.find(d => d.id === id);
   return [id, { name: b.name, url: b.url, minzoom: b.minNativeZoom, maxzoom: b.maxNativeZoom }];
 }));
-const map3dState = { map: null, lib: null, libP: null, base: 'std', exag: 1, demFail: 0, protocols: false, opening: false };
+const map3dState = { map: null, lib: null, libP: null, base: 'std', exag: 1, demFail: 0, protocols: false, opening: false,
+  follow: false, me: null, meDot: null, camAt: -Infinity, camBearing: null, zoomPending: false, camTimer: null };
 const map3dDemCache = new Map();             // 'z/x/y' → Promise<Float32Array>（地形と陰影の2つの源で共有・上限64）
 const MAP3D_DEM_CACHE_MAX = 64;
 
@@ -17818,10 +17827,11 @@ function map3dLoadLib() {
   return map3dState.libP;
 }
 function map3dPaintControls() {
-  document.querySelectorAll('.map3d-base').forEach(b => b.classList.toggle('active', b.dataset.base === map3dState.base));
+  document.querySelectorAll('.map3d-base[data-base]').forEach(b => b.classList.toggle('active', b.dataset.base === map3dState.base));   // 追従ボタンは data-base を持たないので除く
   const cb = document.getElementById('map3d-credit-base'); if (cb) cb.textContent = MAP3D_BASES[map3dState.base].name;
   const ex = document.getElementById('map3d-exag'); if (ex) ex.value = map3dState.exag;
   const ev = document.getElementById('map3d-exag-val'); if (ev) ev.textContent = map3dState.exag.toFixed(1) + '倍';
+  map3dPaintFollow();
 }
 function map3dStyle() {
   const b = MAP3D_BASES[map3dState.base];
@@ -17877,6 +17887,10 @@ async function openMap3d() {
     map.addControl(new lib.NavigationControl({ visualizePitch: true }), 'top-right');
     if (Number.isFinite(state.lat) && Number.isFinite(state.lon)) new lib.Marker({ color: '#d33' }).setLngLat([state.lon, state.lat]).addTo(map);
     map.on('load', () => { if (!map3dState.demFail) map3dMsg(''); });
+    // 利用者が指で動かした・回した・傾けたら追従を外す（originalEvent があるものだけ。コードの easeTo では外さない）。拡大縮小では外さない
+    ['dragstart', 'rotatestart', 'pitchstart'].forEach(ev => map.on(ev, e => { if (e && e.originalEvent && map3dState.follow) map3dSetFollow(false); }));
+    map3dDrawMe();
+    if (locateMode === 'follow') map3dSetFollow(true);   // 2D で追跡中なら最初から追従
     map.on('error', e => { if (e && e.error && !e.error.network && e.error.name !== 'AbortError') console.warn('map3d', e.error); });
   } catch (e) {
     map3dState.map = null;
@@ -17887,6 +17901,10 @@ function closeMap3d() {
   document.getElementById('map3d-overlay').classList.remove('open');
   // WebGL の文脈を返す（iOS は同時に持てる数が少ない。風の粒子の WebGL と取り合わない）
   if (map3dState.map) { try { map3dState.map.remove(); } catch (e) { /* 消えていれば良い */ } map3dState.map = null; }
+  // 3D の追従だけやめる。2D の追跡・ヘディングアップはそのまま
+  if (map3dState.camTimer) { clearTimeout(map3dState.camTimer); map3dState.camTimer = null; }
+  map3dState.follow = false; map3dState.zoomPending = false; map3dState.me = null; map3dState.meDot = null; map3dState.camAt = -Infinity; map3dState.camBearing = null;
+  map3dPaintFollow();
   map3dMsg('');
 }
 function setMap3dBase(id) {
@@ -17900,7 +17918,88 @@ function setMap3dBase(id) {
 }
 // 北を上・傾き 60° に戻す（MapLibre の方位ボタンは傾きを 0＝真上に戻すので、別に置く）
 function resetMap3dView() {
+  if (map3dState.follow) map3dSetFollow(false);   // ボタンの方が優先（追従のままだと次の方位で戻される）
   if (map3dState.map) map3dState.map.easeTo({ bearing: 0, pitch: MAP3D_PITCH, duration: 500 });
+}
+
+/* ------ 3D の追従とヘディングアップ（v4.195.0） ------
+   2D の仕組み（setLocateMode('follow')・enableHeading・setHeadingUp・onGeoUpdate・setHeading）をそのまま使い、
+   3D は「カメラを現在地と向きへ寄せる」だけを持つ。向きの出どころ（動いている間は GPS の進む向き・止まれば方位センサー）も 2D と同じ。
+   ⚠ カメラの更新は MAP3D_CAM_MS に1回・向きだけの変化は MAP3D_CAM_DEG 未満なら動かさない（方位センサーは頻繁に来る。重さ・発熱）
+   ⚠ 手で動かしたら 3D の追従だけ外す（2D の追跡は残す）。「北・60°」も外す */
+const MAP3D_CAM_MS = 1000, MAP3D_CAM_DEG = 3, MAP3D_FOLLOW_ZOOM = LOCATE_GO_ZOOM - 1;   // 512px の世界なので 2D の −1
+function map3dPaintFollow() {
+  const b = document.getElementById('btn-map3d-follow');
+  if (!b) return;
+  b.classList.toggle('active', map3dState.follow);
+  b.setAttribute('aria-pressed', String(map3dState.follow));
+}
+function map3dSetFollow(on) {
+  map3dState.follow = !!on;
+  if (map3dState.camTimer) { clearTimeout(map3dState.camTimer); map3dState.camTimer = null; }
+  map3dState.camAt = -Infinity; map3dState.camBearing = null;
+  map3dState.zoomPending = !!on;   // 入った後の最初の寄せで縮尺を寄せる（現在地がまだ無ければ最初の測位で）
+  map3dPaintFollow();
+  if (on) map3dSyncCamera(true);
+}
+async function toggleMap3dFollow() {
+  if (map3dState.follow) { map3dSetFollow(false); return; }
+  if (locateMode !== 'follow') setLocateMode('follow');
+  // ⚠ ヘディングアップでないときだけ方位センサーを足す（toggleOrientation と同じ形。押すたびにリスナーを重ねない）
+  if (!mapHeadingUp) {
+    if (await enableHeading()) setHeadingUp(true);
+    else map3dMsg('方位センサーを使えませんでした。北を上のまま現在地を追います');
+  }
+  map3dSetFollow(true);
+}
+// 自分の位置（矢尻・向きが分からないうちは丸）。地図の向きに貼るので、ヘディングアップでは常に上を向く
+function map3dDrawMe() {
+  const map = map3dState.map, lib = map3dState.lib;
+  if (!map || !lib || !myPos) return;
+  const dot = !headingKnown;
+  if (map3dState.me && map3dState.meDot !== dot) { map3dState.me.remove(); map3dState.me = null; }
+  if (!map3dState.me) {
+    const el = document.createElement('div');
+    el.className = 'map3d-me';
+    el.innerHTML = dot ? '<div class="dot"></div>' : '<svg viewBox="0 0 40 40"><path d="M20 4 L32 33 L20 25.5 L8 33 Z"/></svg>';
+    map3dState.me = new lib.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([myPos.lon, myPos.lat]).addTo(map);
+    map3dState.meDot = dot;
+  }
+  map3dState.me.setLngLat([myPos.lon, myPos.lat]);
+  if (!dot) map3dState.me.setRotation(headingDeg);
+}
+// カメラを現在地と向きへ寄せる。force は間引かない。入った後の最初の1回だけ縮尺を寄せる（すでに拡大していれば縮めない）
+function map3dSyncCamera(force) {
+  const map = map3dState.map;
+  if (!map || !map3dState.follow || !myPos) return;
+  const now = performance.now();
+  if (!force && now - map3dState.camAt < MAP3D_CAM_MS) {
+    // 間引いた分は捨てず、間隔が空いたところで1回だけ後追いで寄せる（測位が1秒前後で揺れて1回おきに落ちないように）
+    if (!map3dState.camTimer) map3dState.camTimer = setTimeout(() => { map3dState.camTimer = null; map3dSyncCamera(false); }, MAP3D_CAM_MS - (now - map3dState.camAt));
+    return;
+  }
+  if (map3dState.camTimer) { clearTimeout(map3dState.camTimer); map3dState.camTimer = null; }
+  const opt = { center: [myPos.lon, myPos.lat], duration: 500,
+    padding: { top: Math.round(map.getContainer().clientHeight * 0.4), bottom: 0, left: 0, right: 0 } };   // 現在地を下寄りに・前を広く
+  if (mapHeadingUp && headingKnown) opt.bearing = headingDeg;   // 向きが分からないうちは回さない
+  if (map3dState.zoomPending) { map3dState.zoomPending = false; if (map.getZoom() < MAP3D_FOLLOW_ZOOM) opt.zoom = MAP3D_FOLLOW_ZOOM; }
+  map3dState.camAt = now;
+  if (opt.bearing !== undefined) map3dState.camBearing = opt.bearing;
+  map.easeTo(opt);
+}
+// 2D の追跡が止まったとき（stopTracking）に呼ぶ
+function map3dOnStopTracking() {
+  if (map3dState.follow) map3dSetFollow(false);
+  if (map3dState.me) { map3dState.me.remove(); map3dState.me = null; map3dState.meDot = null; }
+}
+// 2D の測位・方位の更新から呼ぶ。3D を開いていなければ何もしない
+function map3dOnGeo() { if (!map3dState.map) return; map3dDrawMe(); map3dSyncCamera(false); }
+function map3dOnHeading() {
+  if (!map3dState.map) return;
+  map3dDrawMe();
+  const b = map3dState.camBearing;
+  if (b !== null && Math.abs(((headingDeg - b + 540) % 360) - 180) < MAP3D_CAM_DEG) return;   // 向きの小さな揺れでは動かさない
+  map3dSyncCamera(false);
 }
 function setMap3dExag(v) {
   const e = Math.min(2, Math.max(1, +v || 1));
