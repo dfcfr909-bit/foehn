@@ -646,7 +646,7 @@ JMA モデルでの確認が済んでいない → `docs/decisions.md` 2026-10-0
 - 陰影：地形と同じタイルから MapLibre の hillshade（強さ 0.35）。源は `dem` と `demHs` の2つだが取得は `map3dDemCache`（64枚）で共有
 - タイルの経路：`gsidem://z/x/y`・`gsimap://{base}/z/x/y` を `addProtocol` で受け、メインの `fetch`（sw.js の箱を通る）。`ciBlobCache` は使わない
 - 地形の源（`map3dDemElev`）：z13〜15 は DEM5A（いつも取る）→ 404 は `csMissMark` して DEM10B → 通信の失敗は `csMissAny`・`areaMissHas` が当たれば DEM10B・外れなら reject。
-  z15 の DEM10B は z14 の親を双線形で切り出す（`map3dCropElev`）。z12 以下は DEM10B。DEM10B の 404・欠けの画素は 0m（`gsiToTerrarium`）
+  z15 の DEM10B は z14 の親を双線形で切り出す（`map3dCropElev`）。z12 以下は DEM10B。欠け（湖・海・10B の 404）は `map3dFillGaps`：欠けのつながった塊ごとに、接している陸の画素の最低の高さで埋める（湖→ほぼ湖面・海→浜の高さ。v4.194.0：0m で埋めて猪苗代湖の岸に約500m の崖が立った）。陸に接しない塊・全部欠けは親の 10B を最大 6 段さかのぼって埋めたものを切り出す（`map3dDemElevFilled`・`map3dParentFilled`）。陸が無ければ 0m
 - 失敗：WebGL が無い・部品が読めない（圏外で未取得）・地形が取れない → `#map3d-msg` に理由
 - 閉じる：`map.remove()`（WebGL の文脈を返す）
 - 検査：`tests/smoke_map3d.mjs`

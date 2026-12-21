@@ -715,6 +715,7 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `map3dLoadLib()` | `import()` と css の `<link>`。初回に `addProtocol('gsidem'／'gsimap')` |
 | `map3dDemTile` / `map3dDemElev` / `map3dDem10b` | 地形の protocol。源の選び方は `csRenderTile` と同じ（5A→404 は記録して 10B→通信の失敗は記録があれば 10B・無ければ reject） |
 | `map3dBaseTile` | 下地の protocol（メインの fetch） |
+| `map3dFillGaps(elev, n)` / `map3dDemElevFilled` / `map3dParentFilled` | 欠けの塊を縁の陸の最低で埋める／全部の戻りに埋めを通す（map3dDemTile が呼ぶ）／陸に接しない欠けは親の 10B（最大6段）で埋める |
 | `gsiToTerrarium(elev, n)` / `map3dCropElev` | 標高 → terrarium（欠けは 0m）／z15 の 10B は z14 の親を双線形で切り出す |
 
 ## AI全国概況
