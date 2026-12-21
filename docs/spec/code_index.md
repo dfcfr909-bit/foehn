@@ -4,9 +4,9 @@
 > 関数・定数を足す・消す・改名したら作り直す（`tests/smoke_codeindex.mjs` が顔ぶれのずれで落とす。行番号のずれでは落とさない）。
 > 説明・地雷・「なぜ」は手書きの [`code_map.md`](code_map.md) と `docs/adr/`。ここは「どこに何があり、誰が使うか」だけ。
 
-- `sotoki_v4.html`：18,082行／本体の `<script>` は 3055〜18079 行
-- トップレベルの宣言 1143（関数 816・定数と状態 327）／ブロック 41
-- `code_map.md` に説明があるもの：657／1143（📝 印）
+- `sotoki_v4.html`：18,139行／本体の `<script>` は 3055〜18136 行
+- トップレベルの宣言 1147（関数 819・定数と状態 328）／ブロック 41
+- `code_map.md` に説明があるもの：660／1147（📝 印）
 - **参照元**＝その名前を使っているトップレベルの関数（推定。文字列の中の `onclick="名前()"` も数える。コメントは除く）。
   変更の影響範囲を見るときの手がかりで、網羅は保証しない。`（HTML）` は `<script>` の外（マークアップ）、`（トップレベル）` は関数の外の文（起動時の登録など）からの参照
 - 参照元が 0 のもの＝どこからも呼ばれていない候補（起動時に1回だけ動くものや、テストからだけ使うものもある）
@@ -48,9 +48,9 @@
 - 行 17331：新雪ランキング（直近24hの新雪＋今夜〜明朝12hの予想降雪）（13）
 - 行 17539：LOCALSTORAGE – 最終地点（2）
 - 行 17550：LOADING OVERLAY（2）
-- 行 17604：3Dで見る（段1・ADR-0021）（32）
-- 行 17856：天気図（気象庁の速報天気図・予想天気図）（13）
-- 行 17998：AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）（4）
+- 行 17604：3Dで見る（段1・ADR-0021）（36）
+- 行 17913：天気図（気象庁の速報天気図・予想天気図）（13）
+- 行 18055：AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）（4）
 
 ## 起動の内訳の計測（v4.185.0・#227）
 
@@ -503,7 +503,7 @@
 | `CI_TERRAIN_URL` | 定数 | 7712 | 1：`DEM_SRC` |
 | `CI_PRM` 📝 | 定数 | 7713 | 3：`CiMapLayerClass`、`ciComputeMain`、`ciRenderTile` |
 | `CI_ZOOM_NOTE` | 定数 | 7714 | 0 |
-| `DEM_SRC` 📝 | 定数 | 7717 | 6：`areaTile`、`csRenderTile`、`demFetchBlob`、`map3dDemElev`、`map3dUrl`、`sxRenderTile` |
+| `DEM_SRC` 📝 | 定数 | 7717 | 7：`areaTile`、`csRenderTile`、`demFetchBlob`、`map3dDemElev`、`map3dDemElevFilled`、`map3dUrl` ほか1 |
 | `CI_BLOB_MAX` | 定数 | 7723 | 2：`ciDecodeMain`、`demFetchBlob` |
 | `ciStats` 📝 | 状態 | 7724 | 2：`ciComputeMain`、`ciRenderTile` |
 | `decodeTochigiDem` 📝 | 関数 | 7727 | 3：`CI_WORKER_FNS`、`ciDecodeMain`、`ciWorkerMain` |
@@ -1404,60 +1404,64 @@
 | `MAP3D_DEM_MAXZOOM` | 定数 | 17619 | 1：`map3dStyle` |
 | `MAP3D_BASES` 📝 | 定数 | 17621 | 5：`map3dBaseTile`、`map3dPaintControls`、`map3dStyle`、`openMap3d`、`setMap3dBase` |
 | `map3dState` 📝 | 状態 | 17626 | 10：`closeMap3d`、`map3dDemTile`、`map3dLoadLib`、`map3dPaintControls`、`map3dSavePrefs`、`map3dStyle` ほか4 |
-| `MAP3D_DEM_CACHE_MAX` | 定数 | 17628 | 1：`map3dDemTile` |
+| `MAP3D_DEM_CACHE_MAX` | 定数 | 17628 | 2：`map3dDemTile`、`map3dParentFilled` |
 | `map3dLoadPrefs` | 関数 | 17630 | 1：`openMap3d` |
 | `map3dSavePrefs` | 関数 | 17634 | 1：`setMap3dExag` |
 | `map3dMsg` | 関数 | 17635 | 3：`closeMap3d`、`map3dShowDemFail`、`openMap3d` |
 | `gsiToTerrarium` 📝 | 関数 | 17638 | 1：`map3dDemTile` |
-| `map3dCropElev` 📝 | 関数 | 17650 | 1：`map3dDemElev` |
+| `map3dCropElev` 📝 | 関数 | 17650 | 2：`map3dDemElev`、`map3dDemElevFilled` |
 | `map3dFetch` | 関数 | 17663 | 2：`map3dDem10b`、`map3dDemElev` |
 | `map3dDecode` | 関数 | 17674 | 2：`map3dDem10b`、`map3dDemElev` |
 | `map3dNetError` | 関数 | 17680 | 2：`map3dDem10b`、`map3dDemElev` |
 | `map3dUrl` | 関数 | 17681 | 2：`map3dDem10b`、`map3dDemElev` |
-| `map3dDem10b` 📝 | 関数 | 17683 | 1：`map3dDemElev` |
-| `map3dDemElev` 📝 | 関数 | 17691 | 1：`map3dDemTile` |
-| `map3dDemTile` 📝 | 関数 | 17708 | 1：`map3dLoadLib` |
-| `map3dBaseTile` 📝 | 関数 | 17727 | 1：`map3dLoadLib` |
-| `map3dShowDemFail` | 関数 | 17736 | 1：`map3dDemTile` |
-| `map3dWebGL` | 関数 | 17741 | 1：`openMap3d` |
-| `map3dLoadLib` 📝 | 関数 | 17744 | 1：`openMap3d` |
-| `map3dPaintControls` | 関数 | 17763 | 3：`openMap3d`、`setMap3dBase`、`setMap3dExag` |
-| `map3dStyle` | 関数 | 17769 | 2：`openMap3d`、`setMap3dBase` |
-| `isMap3dOpen` 📝 | 関数 | 17786 | 1：`openMap3d` |
-| `openMap3d` 📝 | 関数 | 17787 | 1：（HTML） |
-| `closeMap3d` 📝 | 関数 | 17829 | 1：（HTML） |
-| `setMap3dBase` 📝 | 関数 | 17835 | 1：（HTML） |
-| `resetMap3dView` 📝 | 関数 | 17845 | 1：（HTML） |
-| `setMap3dExag` 📝 | 関数 | 17848 | 1：（HTML） |
+| `map3dDem10b` 📝 | 関数 | 17683 | 2：`map3dDemElev`、`map3dParentFilled` |
+| `map3dDemElev` 📝 | 関数 | 17691 | 1：`map3dDemElevFilled` |
+| `map3dFillGaps` 📝 | 関数 | 17711 | 2：`map3dDemElevFilled`、`map3dParentFilled` |
+| `MAP3D_GAP_UP` | 定数 | 17733 | 1：`map3dDemElevFilled` |
+| `map3dDemElevFilled` 📝 | 関数 | 17735 | 1：`map3dDemTile` |
+| `map3dParentFilled` 📝 | 関数 | 17752 | 1：`map3dDemElevFilled` |
+| `map3dDemTile` 📝 | 関数 | 17765 | 1：`map3dLoadLib` |
+| `map3dBaseTile` 📝 | 関数 | 17784 | 1：`map3dLoadLib` |
+| `map3dShowDemFail` | 関数 | 17793 | 1：`map3dDemTile` |
+| `map3dWebGL` | 関数 | 17798 | 1：`openMap3d` |
+| `map3dLoadLib` 📝 | 関数 | 17801 | 1：`openMap3d` |
+| `map3dPaintControls` | 関数 | 17820 | 3：`openMap3d`、`setMap3dBase`、`setMap3dExag` |
+| `map3dStyle` | 関数 | 17826 | 2：`openMap3d`、`setMap3dBase` |
+| `isMap3dOpen` 📝 | 関数 | 17843 | 1：`openMap3d` |
+| `openMap3d` 📝 | 関数 | 17844 | 1：（HTML） |
+| `closeMap3d` 📝 | 関数 | 17886 | 1：（HTML） |
+| `setMap3dBase` 📝 | 関数 | 17892 | 1：（HTML） |
+| `resetMap3dView` 📝 | 関数 | 17902 | 1：（HTML） |
+| `setMap3dExag` 📝 | 関数 | 17905 | 1：（HTML） |
 
 ## 天気図（気象庁の速報天気図・予想天気図）
 
-行 17856〜
+行 17913〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `WXMAP_LIST_URL` | 定数 | 17872 | 1：`loadWxMapList` |
-| `WXMAP_PNG_BASE` | 定数 | 17873 | 1：`renderWxMap` |
-| `isWxMapOpen` | 関数 | 17883 | 1：`renderWxMap` |
-| `openWxMap` | 関数 | 17888 | 1：（HTML） |
-| `closeWxMap` | 関数 | 17892 | 1：（HTML） |
-| `setWxMapWhen` | 関数 | 17895 | 1：（HTML） |
-| `setWxMapArea` | 関数 | 17901 | 1：（HTML） |
-| `loadWxMapList` | 関数 | 17909 | 1：`renderWxMap` |
-| `wxMapParseName` | 関数 | 17925 | 1：`wxMapPick` |
-| `wxMapJst` | 関数 | 17935 | 1：`renderWxMap` |
-| `wxMapPick` | 関数 | 17944 | 1：`renderWxMap` |
-| `toggleWxMapZoom` | 関数 | 17959 | 2：`renderWxMap`、（HTML） |
-| `renderWxMap` | 関数 | 17969 | 3：`openWxMap`、`setWxMapArea`、`setWxMapWhen` |
+| `WXMAP_LIST_URL` | 定数 | 17929 | 1：`loadWxMapList` |
+| `WXMAP_PNG_BASE` | 定数 | 17930 | 1：`renderWxMap` |
+| `isWxMapOpen` | 関数 | 17940 | 1：`renderWxMap` |
+| `openWxMap` | 関数 | 17945 | 1：（HTML） |
+| `closeWxMap` | 関数 | 17949 | 1：（HTML） |
+| `setWxMapWhen` | 関数 | 17952 | 1：（HTML） |
+| `setWxMapArea` | 関数 | 17958 | 1：（HTML） |
+| `loadWxMapList` | 関数 | 17966 | 1：`renderWxMap` |
+| `wxMapParseName` | 関数 | 17982 | 1：`wxMapPick` |
+| `wxMapJst` | 関数 | 17992 | 1：`renderWxMap` |
+| `wxMapPick` | 関数 | 18001 | 1：`renderWxMap` |
+| `toggleWxMapZoom` | 関数 | 18016 | 2：`renderWxMap`、（HTML） |
+| `renderWxMap` | 関数 | 18026 | 3：`openWxMap`、`setWxMapArea`、`setWxMapWhen` |
 
 ## AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）
 
-行 17998〜
+行 18055〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `toggleOutlook` 📝 | 関数 | 18001 | 1：（HTML） |
-| `loadOutlook` 📝 | 関数 | 18004 | 1：（トップレベル） |
-| `escapeHtml` 📝 | 関数 | 18025 | 17：`drawAmedas`、`drawAreas`、`drawPoi`、`layerEditRows`、`loadOutlook`、`poiTypeChips` ほか11 |
-| `BOOT_GEO_WAIT_MS` 📝 | 定数 | 18035 | 1：（トップレベル） |
+| `toggleOutlook` 📝 | 関数 | 18058 | 1：（HTML） |
+| `loadOutlook` 📝 | 関数 | 18061 | 1：（トップレベル） |
+| `escapeHtml` 📝 | 関数 | 18082 | 17：`drawAmedas`、`drawAreas`、`drawPoi`、`layerEditRows`、`loadOutlook`、`poiTypeChips` ほか11 |
+| `BOOT_GEO_WAIT_MS` 📝 | 定数 | 18092 | 1：（トップレベル） |
 

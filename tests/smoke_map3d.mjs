@@ -59,7 +59,7 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 const reqs = [];   // { kind, z, x, y } と url
-let mode5a = 'ok', mode10b = 'ok';
+let mode5a = 'ok', mode10b = 'ok', parentZ = -1;
 await page.route('**/*', async route => {
   const url = route.request().url();
   reqs.push(url);
@@ -80,6 +80,7 @@ await page.route('**/*', async route => {
     const mode = m[1] === 'dem5a_png' ? mode5a : mode10b;
     if (mode === 'off') return route.fulfill({ status: 504, body: '' });
     if (mode === 'none') return route.fulfill({ status: 404, body: '' });
+    if (mode === 'parentOnly' && +m[2] !== parentZ) return route.fulfill({ status: 404, body: '' });
     return route.fulfill({ contentType: 'image/png', body: await demPng(m[1] === 'dem5a_png' ? 1500 : 1000), headers: { 'Access-Control-Allow-Origin': '*' } });
   }
   if (/xyz\/(std|pale|seamlessphoto)\//.test(url)) return route.fulfill({ contentType: 'image/png', body: basePng, headers: { 'Access-Control-Allow-Origin': '*' } });
@@ -108,11 +109,21 @@ const pure = await page.evaluate(() => {
     vals: [0, 1, 2, 3].map(i => Math.round(back(t, i) * 100) / 100), alpha: t[3], nullTile: back(tn, 0),
     crop: [tr[128 * n + 128], bl[128 * n + 128]],
     bases: Object.keys(MAP3D_BASES),
+    lake: (() => { const e = new Float32Array(n * n).fill(514); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (Math.hypot(x - 128, y - 128) < 60) e[y * n + x] = NaN;
+      e[0] = 700; const left = map3dFillGaps(e, n); return [left, e[128 * n + 128]]; })(),
+    sea: (() => { const e = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) e[y * n + x] = x < 128 ? NaN : 2 + (x - 128) * 2;
+      map3dFillGaps(e, n); return [e[100 * n + 10], e[100 * n + 200]]; })(),
+    island: (() => { const e = new Float32Array(n * n).fill(NaN); const left = map3dFillGaps(e, n); return [left, Number.isNaN(e[0])]; })(),
+    untouched: (() => { const e = new Float32Array(n * n).fill(321); e[5] = 900; const left = map3dFillGaps(e, n); return [left, e[5], e[6]]; })(),
   };
 });
 ok(JSON.stringify(pure.vals) === JSON.stringify([0, 1234.56, -5.12, 0]), '★★地理院の標高 → terrarium（正・負・欠けは 0m）', pure.vals);
 ok(pure.alpha === 255 && pure.nullTile === 0, '★null（全部欠け・10B の 404）は 0m の面', pure);
 ok(pure.crop[0] === 1 && pure.crop[1] === 2, '★z15 の 10B は z14 の親の自分の 1/4 を切り出す', pure.crop);
+ok(pure.lake[0] === 0 && pure.lake[1] === 514, '★★湖（欠けの塊）は岸の陸の最低で埋める（0m に落とさない＝岸に崖を立てない）', pure.lake);
+ok(pure.sea[0] === 2 && pure.sea[1] === 146, '★海の欠けは浜の高さ（接している陸の最低）・陸は変えない', pure.sea);
+ok(pure.island[0] === 256 * 256 && pure.island[1], '★陸に接しない欠けは埋めずに残す（親で埋める）', pure.island);
+ok(pure.untouched[0] === 0 && pure.untouched[1] === 900 && pure.untouched[2] === 321, '欠けの無いタイルは変わらない', pure.untouched);
 ok(JSON.stringify(pure.bases) === JSON.stringify(['std', 'pale', 'photo']), '★★3D の下地は地理院の3つだけ（OSM・Esri は出さない）', pure.bases);
 
 /* ============ 2. 源の選び方（protocol の中身を直に呼ぶ） ============ */
@@ -165,8 +176,14 @@ ok(r.h === 1000 && count(/dem_png\/15\//) === 0 && count(/dem_png\/14\/14514\/64
 // 10B の 404 は 0m、10B の失敗は reject
 mode5a = 'none'; mode10b = 'none';
 r = await demAt(12, 3600, 1600);
-ok(r.h === 0, '★10B の 404 は 0m の面（海）', r);
+ok(r.h === 0, '★10B の 404 で、6 段さかのぼっても陸が無ければ 0m（外洋）', r);
+// 全部欠け（404）のタイルは親（10B）で埋める：z12 は 404・z10 だけ 1000m
+mode5a = 'none'; mode10b = 'parentOnly'; parentZ = 10;
+await page.evaluate(() => map3dParentCache.clear());
+r = await demAt(12, 3602, 1600);
+ok(r.h === 1000, '★★全部欠けのタイルは、さかのぼった親の値で埋める（湖の真ん中を 0m にしない）', r);
 mode10b = 'off';
+await page.evaluate(() => map3dParentCache.clear());
 r = await demAt(12, 3601, 1600);
 ok(r.err && r.network, '★10B の通信の失敗は reject', r);
 

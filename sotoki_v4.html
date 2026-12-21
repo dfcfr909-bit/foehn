@@ -2731,7 +2731,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.193.0</span></a>
+    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.194.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -17608,7 +17608,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
      地図タイルの箱・保存した山域の箱を必ず通る。⚠ v6 の addProtocol はメインスレッドで動く（d.ts の removeProtocol の説明）
    ・地形：z13〜15 は DEM5A、404 なら DEM10B（z15 は z14 の親を切り出す）、z12 以下は DEM10B。順は csRenderTile と同じ（ADR-0018）：
      5A は圏内ではいつも取りに行く／404 は csMissMark／通信の失敗のときだけ csMissAny・areaMissHas が当たれば 10B、外れなら reject
-   ・取得の失敗は reject（MapLibre に偽の平地を覚えさせない）。10B の 404・画素の欠けは 0m（10B は陸を覆っていて、欠けは海＝要確認）
+   ・取得の失敗は reject（MapLibre に偽の平地を覚えさせない）。欠け（湖・海・10B の 404）は map3dFillGaps で縁の陸の最低の高さで埋める（v4.194.0）
    ・ciBlobCache（CS・CIマップと共有）は使わない。2D の CS の覚えを押し出さない
    ・vendor/maplibre は PRECACHE に入れない。一度開けば sw.js の同梱ファイルの枝で控える（大きな更新で消える）
    ============================================================ */
@@ -17705,6 +17705,63 @@ async function map3dDemElev(z, x, y, signal) {
   }
   return map3dDem10b(z, x, y, signal);
 }
+/* 欠け（NaN）を埋める（v4.194.0）。地理院の標高は湖面も欠け（2^23）にしている：0m で埋めると湖の岸に崖が立つ（実機・猪苗代湖）。
+   欠けの**つながった塊ごと**（4近傍）に、塊に接している陸の画素の最小値で埋める（湖→ほぼ湖面・海→浜の高さ）。
+   陸に接していない塊（タイルの縁にしか接しない）は NaN のまま返す → 呼び手が親のタイルで埋める。elev は書き換える */
+function map3dFillGaps(elev, n) {
+  const N = n * n, label = new Int32Array(N).fill(-1), queue = new Int32Array(N);
+  let left = 0;
+  for (let s = 0; s < N; s++) {
+    if (elev[s] === elev[s] || label[s] >= 0) continue;
+    let qh = 0, qt = 0, lo = Infinity;
+    label[s] = s; queue[qt++] = s;
+    while (qh < qt) {
+      const i = queue[qh++], x = i % n, y = (i - x) / n;
+      const nb = [x > 0 ? i - 1 : -1, x < n - 1 ? i + 1 : -1, y > 0 ? i - n : -1, y < n - 1 ? i + n : -1];
+      for (const j of nb) {
+        if (j < 0) continue;
+        const v = elev[j];
+        if (v === v) { if (v < lo) lo = v; }
+        else if (label[j] < 0) { label[j] = s; queue[qt++] = j; }
+      }
+    }
+    if (lo < Infinity) for (let k = 0; k < qt; k++) elev[queue[k]] = lo;
+    else left += qt;
+  }
+  return left;   // 埋められずに残った画素の数
+}
+const MAP3D_GAP_UP = 6;   // 陸に接しない欠けを埋めるのに、親を何段さかのぼるか（z14 → z8）
+// 欠けを埋めた標高（null は返さない）。陸に接しない欠けは親（10B）を埋めてから切り出した値。6 段で陸が無ければ 0m（外洋）
+async function map3dDemElevFilled(z, x, y) {
+  let e = await map3dDemElev(z, x, y, undefined);
+  e = e ? Float32Array.from(e) : new Float32Array(256 * 256).fill(NaN);   // 覚えの中身を書き換えない
+  if (!map3dFillGaps(e, 256)) return e;
+  for (let d = 1; d <= MAP3D_GAP_UP && z - d >= 0; d++) {
+    const pz = Math.min(z - d, DEM_SRC.gsi10b.zmax), k = 2 ** (z - pz);
+    const pe = await map3dParentFilled(pz, Math.floor(x / k), Math.floor(y / k));
+    if (!pe) continue;
+    const crop = map3dCropElev(pe, 256, k, x % k, y % k);
+    for (let i = 0; i < e.length; i++) if (!(e[i] === e[i])) e[i] = crop[i];
+    return e;
+  }
+  for (let i = 0; i < e.length; i++) if (!(e[i] === e[i])) e[i] = 0;
+  return e;
+}
+// 親（10B）を埋めたもの。陸に接しない欠けが残れば null（さらに上へ）。同じ親を子ごとに取り直さない
+const map3dParentCache = new Map();
+function map3dParentFilled(z, x, y) {
+  const key = `${z}/${x}/${y}`;
+  if (map3dParentCache.has(key)) return map3dParentCache.get(key);
+  const p = map3dDem10b(z, x, y, undefined).then(pe => {
+    if (!pe) return null;
+    const e = Float32Array.from(pe);
+    return map3dFillGaps(e, 256) ? null : e;
+  });
+  map3dParentCache.set(key, p);
+  p.catch(() => { if (map3dParentCache.get(key) === p) map3dParentCache.delete(key); });
+  if (map3dParentCache.size > MAP3D_DEM_CACHE_MAX) map3dParentCache.delete(map3dParentCache.keys().next().value);
+  return p;
+}
 async function map3dDemTile(params, abort) {
   const m = /^gsidem:\/\/(\d+)\/(\d+)\/(\d+)/.exec(params.url);
   if (!m) throw new Error('bad url');
@@ -17712,7 +17769,7 @@ async function map3dDemTile(params, abort) {
   let p = map3dDemCache.get(key);
   if (!p) {
     // 取り消しは共有の覚えに残さない（もう一方の源が使うかもしれない）ので、signal は渡さず最後まで取る
-    p = map3dDemElev(z, x, y, undefined);
+    p = map3dDemElevFilled(z, x, y);
     map3dDemCache.set(key, p);
     p.catch(() => { if (map3dDemCache.get(key) === p) map3dDemCache.delete(key); });
     if (map3dDemCache.size > MAP3D_DEM_CACHE_MAX) map3dDemCache.delete(map3dDemCache.keys().next().value);
