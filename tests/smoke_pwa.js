@@ -68,7 +68,12 @@ function pngSize(file) {
     hasInstall: /addEventListener\('install'/.test(SW),
     hasActivate: /addEventListener\('activate'/.test(SW),
     // HTMLはネットワーク優先（古い画面が残らないこと）
-    htmlNetworkFirst: /req\.mode === 'navigate'/.test(SW) && /const fresh = await fetch\(req\)/.test(SW),
+    // HTML の分岐で通信を取り、取れたら（n があれば）その応答を返していること。振る舞いの検査は smoke_swentry の 4・7
+    //   （#227 から控えへの書き込みを待たない形：fetch を先に始め、写しは届いた時点・書き込みは waitUntil）
+    htmlNetworkFirst: (() => {
+      const block = navBlock(SW);
+      return !!block && /fetch\(req\)\.then\(fresh =>/.test(block) && /if \(n\) return n\.fresh;/.test(block);
+    })(),
     // ⚠ エラー応答を焼き付けないこと。404や500をHTMLキャッシュに入れると
     //   以後は圏外でもそれが返り、「圏外でも立ち上がる」目的が壊れる
     htmlSkipsErrorResponses: (() => {
