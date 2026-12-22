@@ -463,6 +463,23 @@ AUTO／層の切り替えも共通（`mapPrefs.windMode`。どちらの行にも
 - ⚠ 名前は利用者の入力。HTML に出す前に `escapeHtml`、`onclick` に渡すのは採番した id だけ
 - 下地のタイルは、下地か透過率が変わったときだけ作り直す（`applyBaseLayer`）
 
+## 山名（OSM）レイヤー（`peaks` / `drawOsmPeaks`・v4.200.0）
+
+- データ：`data/peaks.json`。`scripts/buildPeaks.mjs`（Actions「山名データ（OSM）を作る」＝`peaks.yml`）。都道府県ごと（`area["ISO3166-2"="JP-01〜47"][admin_level=4]`・47回）に
+  Overpass へ `node["natural"="peak"]["name"]` と `["name:ja"]` を問い合わせる（国外は県の area に入らない）。area も出させ、見つからない県は失敗にする（`hasArea`）。県境の重複は node id で除く。
+  ⚠ 最初の 2°×2° の升目（208個・`ISO3166-1` の area＋bbox）は Actions の上限2時間で打ち切られた（2026-12-21）
+  ⚠ 鹿児島（JP-46）・沖縄（JP-47）だけは area が 502 を返し続けた（2026-12-22）ので、矩形（`BBOX_PREFS`）で引く。外国の陸地は入らない・端の島を含む（`smoke_peaks`）
+  items は `[緯度, 経度, 標高m|null, 名前]`。名前は `name:ja` → `name`。標高は `ele` が数字（と m）だけのときに整数、ft・カンマ・複数値などは null（`parseEle`）。標高の高い順
+- sw.js の PRECACHE には入れない。同じオリジンの静的ファイルは初回の取得で箱に入るので、一度点ければ圏外でも出る
+- 表示（`drawOsmPeaks`）：z10 から。画面の 64px の升目ごとに標高の高いものを1つ（読み込み時に高い順へ並べ、描くときは並べない）・上限300。▲＋名前＋標高（`.peak-tri-box.osm-peak`・百名山の▲より緑がかった色）。
+  「山域・百名山」が点いているときは百名山の▲から 100m 以内の OSM の▲を出さない
+- 押す（`pickOsmPeak`）：`pickMapPoint(lat, lon, name, undefined, 13)` で寄って地点に選ぶ＋札（`osmPeakPopup`・名前／標高（OSM）／山域）。
+  ⚠ 標高は渡さない＝`state.summitElev` は null（OSM の ele は未検証。判定の風の高度に効く席・ADR-0006）。
+  ⚠ 札は `weatherMarkers` に入れない `L.popup`（寄り終わりの描き直し `refreshWeatherPoints` で消えないように）。地図を閉じたら閉じる。
+  山域は `osmPeakAreaOf`：areas.json の山域の円（`areaShape`）に入るもののうち中心が一番近いもの。無ければ「山域外」
+- 出典：`osmAttribution` が OSM の下地・施設・山名を1つにまとめ、点いているものの取り出した日を添える（施設だけのときは今までと同じ文字列）
+- 検査：`tests/smoke_peaks.mjs`
+
 ## 施設（OSM）レイヤー（`poi` / `drawPoi`・v4.166.0・#199）
 
 - データは `data/poi.json`（`scripts/buildPoi.mjs` を Actions「施設データ（OSM）を作る」で走らせて作る）。**実行中に OSM へは問い合わせない**。`sw.js` の PRECACHE に入れてあるので圏外でも出る
@@ -471,7 +488,7 @@ AUTO／層の切り替えも共通（`mapPrefs.windMode`。どちらの行にも
 - 押すと札（名前・種類・OpenStreetMap）。**地点は変えない**（`pickMapPoint` を呼ばない）
 - ⚠ 名前は OSM の誰でも書き換えられる値なので、HTML に入れる前に必ず `escapeHtml` に通す
 - 種類の絞り込み：行が ON のときチップ（`poiTypeChips`）。隠した種類の **key**（`trailhead` など）を `sotoki.map.poiHidden` に覚える（番号は作り直しで変わりうるので使わない）
-- 出典：`poiAttribution()` が「© OpenStreetMap contributors（ODbL・施設は YYYY-MM-DD 時点）」を組み立てる。下地が OSM のときは下地の出典と1つにまとめる
+- 出典：`osmAttribution()`（OSM の下地・山名と1つにまとめる） が「© OpenStreetMap contributors（ODbL・施設は YYYY-MM-DD 時点）」を組み立てる。下地が OSM のときは下地の出典と1つにまとめる
 - 読み込みに失敗したら `setLayerError`。次の描き直しでもう一度取りに行く（取り直しの間もエラーは見せたまま）
 - 判定・ABC 評価には使わない
 

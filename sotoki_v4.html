@@ -1558,6 +1558,10 @@ html, body {
   padding: 0 3px; border-radius: 4px;
   background: rgba(var(--surface-rgb), 0.78);
 }
+/* 山名（OSM）。百名山の▲（茶）と分けて緑がかった焦げ茶。名前の下に標高を小さく */
+.peak-tri-box.osm-peak i { color: #4a5a2a; }
+.peak-tri-box.osm-peak span { display: inline-flex; flex-direction: column; align-items: center; }
+.peak-tri-box.osm-peak small { font-size: 7px; font-weight: 600; color: var(--text2); }
 /* 施設（OSM・#199）。記号と、z13 から名前 */
 .poi-box {
   transform: translate(-50%, -50%) rotate(var(--map-rot, 0deg));
@@ -2766,7 +2770,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.199.0</span></a>
+    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.200.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -7253,10 +7257,14 @@ const MAP_OVERLAYS = [
   { id: 'areas', name: '山域・百名山', kind: 'areas', opacity: 0.45,
     note: '山域の範囲と百名山。ランキングを開いた後は判定の色になる' },
   /* 施設（OSM・#199）。data/poi.json（scripts/buildPoi.mjs で前もって取り出したもの）から描く。
-     出典は updateMapAttribution が poiAttribution() で組み立てる（取り出した日を添える） */
+     出典は updateMapAttribution が osmAttribution() で組み立てる（取り出した日を添える・OSM の下地・山名と1つにまとめる） */
   { id: 'poi', name: '施設（OSM）', kind: 'poi', opacity: 0.9,
     attribution: '© OpenStreetMap contributors（ODbL）',
     note: '登山口・駐車場・山小屋・トイレ・水場・温泉・店。z11 から' },
+  /* 山名（OSM）。data/peaks.json（scripts/buildPeaks.mjs で前もって取り出したもの・ODbL）から▲と名前・標高を描く。
+     ⚠ attribution は持たせない。出典は osmAttribution が OSM の下地・施設とまとめて1つにする（重ねて出さない） */
+  { id: 'peaks', name: '山名（OSM）', kind: 'peaks', opacity: 0.95,
+    note: '山頂の▲と名前・標高。押すとその山へ寄り、標高と山域を出す。z10 から' },
   { id: 'rrimLike',  name: '赤色立体図風', composite: true, opacity: 0.70,
     minNativeZoom: 3, maxNativeZoom: 15, attribution: '地理院タイル（陰影起伏図・傾斜量図）',
     note: '陰影起伏図に傾斜量図を乗算合成' },
@@ -7380,7 +7388,7 @@ const LAYER_SECTIONS = ['bases', 'overlays', 'weather'];
 const MAP_BLEND_MODES = [{ id: 'normal', name: '通常' }, { id: 'multiply', name: '乗算' }, { id: 'screen', name: 'スクリーン' }];
 /* 重ね方を選べる地形図。通常の地形図（def.url の単純なタイル）だけ。
    赤色立体図風（composite）・時刻つき・点で描くものは、今の合成のまま触らない。 */
-const MAP_BLEND_KINDS_EXCLUDED = ['jmaNowcast', 'jmaSat', 'amedas', 'windArrows', 'snowHint', 'thunderHint', 'windFlow', 'windFlowGL', 'areas', 'poi'];
+const MAP_BLEND_KINDS_EXCLUDED = ['jmaNowcast', 'jmaSat', 'amedas', 'windArrows', 'snowHint', 'thunderHint', 'windFlow', 'windFlowGL', 'areas', 'poi', 'peaks'];
 /* 重ね方を選べるタイル系（#194・v4.164.0）。値は「どの pane（合成の箱）に掛けるか」。
    赤色立体図風は傾斜量図の pane（乗算が既定）。雨雲と雷は別々の箱。衛星は輝度→透明度で抜く方式のため対象外。 */
 const BLEND_HOST = { rrimLike: 'rrimSlope', radar: 'mapNowcastMask', thunder: 'mapThunderMask' };
@@ -8639,7 +8647,7 @@ function applyOverlays() {
       overlayTileLayers[def.id] = buildRrimLayers(item.opacity);
     } else if (def.kind === 'jmaNowcast' || def.kind === 'jmaSat') {
       addTimedTileLayer(def, item.opacity);
-    } else if (def.kind === 'amedas' || def.kind === 'windArrows' || def.kind === 'snowHint' || def.kind === 'thunderHint' || def.kind === 'windFlow' || def.kind === 'windFlowGL' || def.kind === 'areas' || def.kind === 'poi') {
+    } else if (def.kind === 'amedas' || def.kind === 'windArrows' || def.kind === 'snowHint' || def.kind === 'thunderHint' || def.kind === 'windFlow' || def.kind === 'windFlowGL' || def.kind === 'areas' || def.kind === 'poi' || def.kind === 'peaks') {
       weatherPointsDirty = true;             // 点で描くものは再描画で載せる
     } else if (def.kind === 'windDown') {
       // ⚠ isBlendable の分岐より前に置く（url が無い）。中身は wdSync が貼る（鍵が同じでも、作り直したこの層へ貼り直す）
@@ -13004,10 +13012,14 @@ function loadPoi() {
   return poiLoading;
 }
 
-// 出典。取り出した日が分かれば添える（読み込む前は日付なし）
-function poiAttribution() {
-  const g = poiData && /^\d{4}-\d{2}-\d{2}$/.test(poiData.generated || '') ? poiData.generated : '';
-  return '© OpenStreetMap contributors（ODbL' + (g ? `・施設は ${g} 時点` : '') + '）';
+/* OSM 由来（施設・山名）の出典を1つにまとめる。点いているものの取り出した日だけ添える。
+   取り出した日は読み込む前は付けない。⚠ 施設だけのときは今までと同じ文字列（smoke_poi が見ている） */
+function osmAttribution() {
+  const day = d => d && /^\d{4}-\d{2}-\d{2}$/.test(d.generated || '') ? d.generated : '';
+  const notes = [];
+  if (isOverlayOn('poi') && day(poiData)) notes.push(`施設は ${day(poiData)} 時点`);
+  if (isOverlayOn('peaks') && day(osmPeakData)) notes.push(`山名は ${day(osmPeakData)} 時点`);
+  return '© OpenStreetMap contributors（ODbL' + notes.map(n => '・' + n).join('') + '）';
 }
 
 // 隠した種類（key の集合）。知らない key は描くときに無視されるだけ
@@ -13085,12 +13097,112 @@ function drawPoi(bounds, opacity) {
   else clearLayerStatus('poi');
 }
 
+/* ------ 山名（OSM）レイヤー ------
+   data/peaks.json（scripts/buildPeaks.mjs が Actions で前もって取り出したもの。ODbL）から▲＋名前＋標高を描く。
+   ・z10 未満は出さない ・画面の升目ごとに標高の高いものを1つ（items は作るときに高い順に並べてある）
+   ・押すと：その山へ寄って地点に選ぶ（天気を取る）＋札（名前・標高・山域）
+   ⚠ 標高は判定に入れない（pickMapPoint に渡さない＝state.summitElev は null。OSM の ele は未検証・ADR-0006）
+   ⚠ 札は weatherMarkers に入れない（寄り終わりの描き直しで消えるため）。L.popup を1つだけ持つ
+   ⚠ 名前は OSM の誰でも書き換えられる値。HTML に入れる前に必ず escapeHtml に通す
+   ⚠ sw.js の PRECACHE には入れない。同じオリジンの静的ファイルは初回の取得で箱に入る（一度点ければ圏外でも出る） */
+const OSM_PEAK_MIN_ZOOM = 10;
+const OSM_PEAK_THIN_PX = 64;     // 間引きの升目（画面の px）
+const OSM_PEAK_MAX = 300;        // 1回に置く上限（重さの守り）
+const OSM_PEAK_DUP_M = 100;      // 百名山の▲（山域・百名山）とこの距離以内なら出さない
+let osmPeakData = null;          // { generated, items:[[lat,lon,ele|null,name]] }（標高の高い順）
+let osmPeakLoading = null;
+let osmPeakPopup = null;
+
+function loadOsmPeaks() {
+  if (osmPeakData) return Promise.resolve(osmPeakData);
+  if (osmPeakLoading) return osmPeakLoading;
+  osmPeakLoading = fetch('data/peaks.json')
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(d => {
+      if (!d || !Array.isArray(d.items)) throw new Error('形が違う');
+      // 作るときに並べてあるが、古いデータでも崩れないよう読み込み時に1回だけ高い順に並べ直す（描くたびには並べない）
+      d.items.sort((a, b) => (b[2] ?? -1) - (a[2] ?? -1));
+      osmPeakData = d;
+      return d;
+    })
+    .finally(() => { osmPeakLoading = null; });
+  return osmPeakLoading;
+}
+
+// その地点が入る山域（areas.json の山域の円のうち、中心が一番近いもの）。無ければ null
+function osmPeakAreaOf(lat, lon) {
+  if (!areasData) return null;
+  let best = null, bestD = Infinity;
+  for (const area of areasData.areas) {
+    const s = areaShape(area);
+    const d = haversineKm(lat, lon, s.lat, s.lon) * 1000;
+    if (d <= s.radius && d < bestD) { best = area; bestD = d; }
+  }
+  return best;
+}
+
+function osmPeakCard(name, ele, area) {
+  return `<b>${escapeHtml(name)}</b><br>標高 ${ele != null ? ele + 'm' : '不明'}（OSM）<br>山域：${area ? escapeHtml(area.name) : '山域外'}`;
+}
+
+// ▲を押したとき。地点を選び（標高は渡さない）、札を開く。山域のデータが未読なら読んでから中身を入れ直す
+function pickOsmPeak(lat, lon, ele, name) {
+  pickMapPoint(lat, lon, name, undefined, 13);
+  if (!osmPeakPopup) osmPeakPopup = L.popup({ autoPan: false, closeButton: true, className: 'osm-peak-popup', offset: [0, -6] });
+  osmPeakPopup.setLatLng([lat, lon]).setContent(osmPeakCard(name, ele, osmPeakAreaOf(lat, lon))).openOn(leafletMap);
+  if (!areasData) loadAreas().then(() => {
+    if (osmPeakPopup && osmPeakPopup.isOpen()) osmPeakPopup.setContent(osmPeakCard(name, ele, osmPeakAreaOf(lat, lon)));
+  }).catch(() => {});
+}
+
+function drawOsmPeaks(bounds, opacity) {
+  if (!osmPeakData) {
+    if (!layerFailed.peaks) setLayerNote('peaks', '取得中…');
+    // ⚠ 2引数の then にする（描き直しの中の例外を「取得できません」と取り違えない）
+    loadOsmPeaks().then(() => { clearLayerStatus('peaks'); updateMapAttribution(); refreshWeatherPoints(); },
+      e => setLayerError('peaks', `取得できません（${e.message}）`));
+    return;
+  }
+  const z = leafletMap.getZoom();
+  if (z < OSM_PEAK_MIN_ZOOM) { setLayerNote('peaks', `拡大すると出ます（z${OSM_PEAK_MIN_ZOOM} から）`); return; }
+  // 百名山の▲と重ねない（山域・百名山が点いているときだけ）
+  const hyaku = isOverlayOn('areas') && areasData
+    ? areasData.areas.flatMap(a => a.peaks.filter(p => p.hyakumeizan)) : [];
+  const seen = new Set();
+  let placed = 0, over = false;
+  for (const it of osmPeakData.items) {
+    const [lat, lon, ele, name] = it;
+    if (!bounds.contains([lat, lon])) continue;
+    const pt = leafletMap.latLngToContainerPoint([lat, lon]);
+    const cell = `${Math.floor(pt.x / OSM_PEAK_THIN_PX)}:${Math.floor(pt.y / OSM_PEAK_THIN_PX)}`;
+    if (seen.has(cell)) continue;   // 高い順に回しているので、升目の最初の1つが一番高い
+    if (hyaku.some(p => haversineKm(lat, lon, p.lat, p.lon) * 1000 <= OSM_PEAK_DUP_M)) continue;
+    seen.add(cell);
+    if (placed >= OSM_PEAK_MAX) { over = true; break; }
+    const m = L.marker([lat, lon], {
+      pane: 'mapWeather', opacity,
+      icon: L.divIcon({
+        className: 'peak-tri',
+        html: `<div class="peak-tri-box osm-peak"><i>▲</i><span>${escapeHtml(name)}${ele != null ? `<small>${ele}m</small>` : ''}</span></div>`,
+        iconSize: null,
+      }),
+    }).addTo(leafletMap);
+    m.on('click', () => pickOsmPeak(lat, lon, ele, name));
+    weatherMarkers.push(m);
+    placed++;
+  }
+  if (over) setLayerNote('peaks', '多すぎるので一部だけ表示しています（拡大すると増えます）');
+  else if (!placed) setLayerNote('peaks', 'この範囲に山名がありません');
+  else clearLayerStatus('peaks');
+}
+
 function refreshWeatherPoints() {
   if (!leafletMap) return;
   clearWeatherMarkers();
   const bounds = leafletMap.getBounds();
   if (isOverlayOn('areas')) drawAreas(bounds, overlayOpacity('areas'));
   if (isOverlayOn('poi')) drawPoi(bounds, overlayOpacity('poi'));
+  if (isOverlayOn('peaks')) drawOsmPeaks(bounds, overlayOpacity('peaks'));
   updateMapWhen();
   if (isOverlayOn('amedas')) drawAmedas(bounds, overlayOpacity('amedas'));
   // 風：矢印と流れは同じ場（ensureWindField）から描く
@@ -13300,11 +13412,11 @@ function updateMapAttribution() {
   if (base) parts.push(base.attribution);
   mapPrefs.overlays.forEach(item => {
     const def = findOverlay(item.id);
-    if (def && def.id === 'poi') {
-      // 施設は取り出した日を添える。下地の OSM と同じ出典なので1つにまとめる（重ねて出さない）
-      const t = poiAttribution();
-      const i = parts.indexOf('© OpenStreetMap contributors');
-      if (i >= 0) parts[i] = t; else if (!parts.includes(t)) parts.push(t);
+    if (def && (def.id === 'poi' || def.id === 'peaks')) {
+      // 施設・山名は取り出した日を添える。下地の OSM と同じ出典なので1つにまとめる（重ねて出さない）
+      const t = osmAttribution();
+      const i = parts.findIndex(x => x.startsWith('© OpenStreetMap contributors'));
+      if (i >= 0) parts[i] = t; else parts.push(t);
       return;
     }
     // 文字列か、文字列の配列（CIマップ：名称と栃木県の加工の旨）。同じ文字列は1つにまとめる
@@ -13427,7 +13539,7 @@ function setOverlayOpacity(id, value) {
   }
   const def = findOverlay(id);
   // ⚠ 点で描くものは描き直さないと透過率が効かない（'areas' は v4.166.0 まで漏れていた）
-  if (def && (def.kind === 'amedas' || def.kind === 'windArrows' || def.kind === 'snowHint' || def.kind === 'thunderHint' || def.kind === 'areas' || def.kind === 'poi')) refreshWeatherPoints();
+  if (def && (def.kind === 'amedas' || def.kind === 'windArrows' || def.kind === 'snowHint' || def.kind === 'thunderHint' || def.kind === 'areas' || def.kind === 'poi' || def.kind === 'peaks')) refreshWeatherPoints();
   if (def && def.kind === 'windFlow' && windFlow.cv) windFlow.cv.style.opacity = String(item.opacity);
   if (def && def.kind === 'windFlowGL' && windGL.cv) windGL.cv.style.opacity = String(item.opacity);
   const label = document.querySelector(`.layer-op-val[data-id="${id}"]`);
@@ -13543,6 +13655,7 @@ function openMap() {
 }
 
 function closeMap() {
+  if (osmPeakPopup && leafletMap) leafletMap.closePopup(osmPeakPopup);   // 山名の札は開き直したときに残さない
   document.getElementById('map-overlay').classList.remove('open');
   closeLayerPanel();
   restoreFavRotary();
