@@ -124,6 +124,17 @@ const bp = await import(path.join(ROOT, 'scripts/buildPeaks.mjs'));
   ok(bp.PREFS.length === 47 && bp.PREFS[0] === 'JP-01' && bp.PREFS[46] === 'JP-47' && new Set(bp.PREFS).size === 47, '★★47都道府県を全部回る（離島が入るかは生成の結果で確かめる）', bp.PREFS);
   ok(bp.hasArea({ elements: [{ type: 'area', id: 1 }, { type: 'node', id: 2 }] }) && !bp.hasArea({ elements: [{ type: 'node', id: 2 }] }) && !bp.hasArea(null),
     '★★area が見つからない県を「0件」の成功と取り違えない', null);
+  // 離島の多い2県は矩形で引く（area が 502 を返し続けた）。外国を入れず、端の島を落とさない
+  const inBox = (b, lat, lon) => lat >= b[0] && lat <= b[2] && lon >= b[1] && lon <= b[3];
+  const k = bp.BBOX_PREFS['JP-46'], o = bp.BBOX_PREFS['JP-47'];
+  const ends = { 与那国島: [24.45, 122.99], 波照間島: [24.06, 123.78], 南大東島: [25.85, 131.24], 北大東島: [25.95, 131.30], 沖大東島: [24.47, 131.23], 久米島: [26.34, 126.77] };
+  ok(Object.values(ends).every(([la, lo]) => inBox(o, la, lo)), '★★沖縄の矩形は端の島（与那国・波照間・大東諸島）を含む', ends);
+  const kEnds = { 与論島: [27.04, 128.42], 獅子島: [32.28, 130.22], 下甑島: [31.66, 129.72], 種子島: [30.73, 131.06], 宮之浦岳: [30.336, 130.504] };
+  ok(Object.values(kEnds).every(([la, lo]) => inBox(k, la, lo)), '★★鹿児島の矩形は端の島と宮之浦岳を含む', kEnds);
+  const foreign = { 台湾の東端: [24.0, 121.95], 台北: [25.03, 121.56], 済州島: [33.36, 126.53] };
+  ok(Object.values(foreign).every(([la, lo]) => !inBox(o, la, lo) && !inBox(k, la, lo)), '★★矩形に外国（台湾・済州島）を入れない', foreign);
+  ok(/\(24,122\.9,27\.95,131\.4\)/.test(bp.queryFor('JP-47')) && !/area/.test(bp.queryFor('JP-47')) && /area\.a/.test(bp.queryFor('JP-20')),
+    '★矩形の県だけ area を使わず、他は県の area', bp.queryFor('JP-47'));
   const seen = new Set();
   const got = bp.extractPeaks({ elements: [
     { type: 'node', id: 1, lat: 36.1, lon: 138.1, tags: { name: 'A', 'name:ja': 'あ', ele: '2000' } },

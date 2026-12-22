@@ -468,6 +468,7 @@ AUTO／層の切り替えも共通（`mapPrefs.windMode`。どちらの行にも
 - データ：`data/peaks.json`。`scripts/buildPeaks.mjs`（Actions「山名データ（OSM）を作る」＝`peaks.yml`）。都道府県ごと（`area["ISO3166-2"="JP-01〜47"][admin_level=4]`・47回）に
   Overpass へ `node["natural"="peak"]["name"]` と `["name:ja"]` を問い合わせる（国外は県の area に入らない）。area も出させ、見つからない県は失敗にする（`hasArea`）。県境の重複は node id で除く。
   ⚠ 最初の 2°×2° の升目（208個・`ISO3166-1` の area＋bbox）は Actions の上限2時間で打ち切られた（2026-12-21）
+  ⚠ 鹿児島（JP-46）・沖縄（JP-47）だけは area が 502 を返し続けた（2026-12-22）ので、矩形（`BBOX_PREFS`）で引く。外国の陸地は入らない・端の島を含む（`smoke_peaks`）
   items は `[緯度, 経度, 標高m|null, 名前]`。名前は `name:ja` → `name`。標高は `ele` が数字（と m）だけのときに整数、ft・カンマ・複数値などは null（`parseEle`）。標高の高い順
 - sw.js の PRECACHE には入れない。同じオリジンの静的ファイルは初回の取得で箱に入るので、一度点ければ圏外でも出る
 - 表示（`drawOsmPeaks`）：z10 から。画面の 64px の升目ごとに標高の高いものを1つ（読み込み時に高い順へ並べ、描くときは並べない）・上限300。▲＋名前＋標高（`.peak-tri-box.osm-peak`・百名山の▲より緑がかった色）。

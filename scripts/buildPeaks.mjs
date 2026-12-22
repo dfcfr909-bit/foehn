@@ -48,6 +48,24 @@ area["ISO3166-2"="${pref}"][admin_level=4]->.a;
 );
 out;`;
 }
+/* 離島の多い県は area の判定が重く、Overpass が 502 を返し続けた（2026-12-22・run 50983614175 で JP-46・JP-47 だけ全滅。推測：境界の形が複雑）。
+   この2県は area を使わず矩形（s,w,n,e）で引く。矩形に外国の陸地は入らない（沖縄の西端 122.9°E は台湾（東端 約 122.0°E）より東）。
+   入ってくる隣の県の山は node id の重複で除かれる。⚠ 矩形を変えるときは、県の端の島を落とさないこと（smoke_peaks が百名山・端の島で見る） */
+export const BBOX_PREFS = {
+  'JP-46': [27.0, 128.3, 32.4, 131.3],    // 鹿児島：与論島〜獅子島・甑島〜種子島
+  'JP-47': [24.0, 122.9, 27.95, 131.4],   // 沖縄：与那国島〜大東諸島
+};
+export function buildBboxQuery(box) {
+  return `[out:json][timeout:300];
+(
+  node["natural"="peak"]["name"](${box.join(',')});
+  node["natural"="peak"]["name:ja"](${box.join(',')});
+);
+out;`;
+}
+export function queryFor(pref) {
+  return BBOX_PREFS[pref] ? buildBboxQuery(BBOX_PREFS[pref]) : buildPeakQuery(pref);
+}
 export function hasArea(json) {
   return !!(json && Array.isArray(json.elements) && json.elements.some(el => el.type === 'area'));
 }
@@ -84,7 +102,7 @@ export function extractPeaks(json, seen) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function fetchOverpass(pref, tries = 4) {
-  const body = new URLSearchParams({ data: buildPeakQuery(pref) });
+  const body = new URLSearchParams({ data: queryFor(pref) });
   let last;
   for (let i = 0; i < tries; i++) {
     try {
@@ -110,7 +128,7 @@ async function main() {
   const items = [];
   const one = async pref => {
     const json = await fetchOverpass(pref);
-    if (!hasArea(json)) throw new Error('area が見つからない');
+    if (!BBOX_PREFS[pref] && !hasArea(json)) throw new Error('area が見つからない');
     const got = extractPeaks(json, seen);
     items.push(...got);
     console.log(`${pref}\t${got.length}件`);
