@@ -117,12 +117,13 @@ const bp = await import(path.join(ROOT, 'scripts/buildPeaks.mjs'));
     '~1900': null, '0': null, '9500': null, '': null };
   const bad = Object.entries(cases).filter(([k, v]) => bp.parseEle(k) !== v).map(([k, v]) => [k, bp.parseEle(k), v]);
   ok(bad.length === 0 && bp.parseEle(undefined) === null, '★★ele は数字と m だけを受ける（ft・カンマ・複数値は null）', bad);
-  const q = bp.buildPeakQuery([36, 138, 38, 140]);
-  ok(/area\["ISO3166-1"="JP"\]/.test(q) && /\["name"\]\(area\.jp\)/.test(q) && /\["name:ja"\]\(area\.jp\)/.test(q), '★問い合わせは日本の area で絞り、name と name:ja の両方を拾う', q);
-  const cs = bp.cells();
-  const areas = JSON.parse(AREAS).areas.flatMap(a => a.peaks);
-  const miss = areas.filter(p => !cs.some(([s, w, n, e]) => p.lat >= s && p.lat < n && p.lon >= w && p.lon < e));
-  ok(miss.length === 0, '★★升目が areas.json の全部の峰を覆う（離島を落とさない）', miss.map(p => p.name));
+  const q = bp.buildPeakQuery('JP-20');
+  ok(/area\["ISO3166-2"="JP-20"\]\[admin_level=4\]->\.a/.test(q) && /\["name"\]\(area\.a\)/.test(q) && /\["name:ja"\]\(area\.a\)/.test(q) && /\.a out ids;/.test(q),
+    '★問い合わせは県の area で絞り、name と name:ja の両方を拾い、area も出す', q);
+  ok(!/\(\d+(\.\d+)?,\d/.test(q), '★問い合わせに bbox を付けない（area と bbox の組み合わせが遅く、2時間で打ち切られた）', q);
+  ok(bp.PREFS.length === 47 && bp.PREFS[0] === 'JP-01' && bp.PREFS[46] === 'JP-47' && new Set(bp.PREFS).size === 47, '★★47都道府県を全部回る（離島も県の area に入る）', bp.PREFS);
+  ok(bp.hasArea({ elements: [{ type: 'area', id: 1 }, { type: 'node', id: 2 }] }) && !bp.hasArea({ elements: [{ type: 'node', id: 2 }] }) && !bp.hasArea(null),
+    '★★area が見つからない県を「0件」の成功と取り違えない', null);
   const seen = new Set();
   const got = bp.extractPeaks({ elements: [
     { type: 'node', id: 1, lat: 36.1, lon: 138.1, tags: { name: 'A', 'name:ja': 'あ', ele: '2000' } },

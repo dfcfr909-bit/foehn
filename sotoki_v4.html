@@ -1739,12 +1739,14 @@ html, body {
 #layer-boot .boot-table td.num, #layer-boot .boot-table th:nth-child(2) { text-align: right; white-space: nowrap; }
 #layer-boot .boot-table td:last-child { color: var(--text3); font-size: 10px; }
 #layer-boot .boot-older { margin-top: 6px; color: var(--text3); font-size: 10px; }
-#btn-boot-copy {
+#btn-boot-copy, #btn-cache-diag {
   margin-top: 6px; padding: 6px 14px; min-height: 44px;   /* 押しやすさ（44px 以上） */
   border: 1px solid var(--border); border-radius: 8px;
   background: var(--surface); color: var(--text2);
   font-family: var(--font-ui); font-size: 11px; cursor: pointer;
 }
+#btn-cache-diag { margin-left: 6px; }
+#layer-cache-diag { white-space: pre-wrap; font-family: var(--font-mono); margin-top: 4px; }
 #layer-boot-note { margin-top: 6px; color: var(--text3); font-size: 10px; }
 
 /* 地図画面だけOSのダークテーマに追従する（全画面オーバーレイなので本体と並ばない）。
@@ -2603,6 +2605,8 @@ html, body {
   #fav-overlay, #rank-overlay, #wxmap-overlay, #coord-sheet {
     left: max(0px, calc(50% - 240px)); right: max(0px, calc(50% - 240px));
   }
+  /* 地図の出典は文字の幅だけの小さな札にする（全幅の帯をやめる・v4.197.0・利用者の指定）。⚠ 消さないこと（利用条件） */
+  #map-attribution { right: auto; max-width: calc(100% - 16px - var(--sa-left) - var(--mb-pr)); }
   /* 3D は全幅（2D の地図と同じ幅）。上下の帯をやめて操作を右の細い列にまとめ、地図を画面の高さいっぱいに出す（v4.196.0・実機の指摘）。
      ⚠ 480px の柱に入れると左右に 2D の地図が枠のように残り、上下の帯で地図が 4 割ほどの高さになった。
      ⚠ 列はノッチ・ホームバーを避ける（右は --sa-right）。地図は左のノッチの下に潜ってよい（操作は右にある） */
@@ -2766,7 +2770,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.198.0</span></a>
+    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.200.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -2952,7 +2956,9 @@ html, body {
           <div id="layer-boot">
             <div id="layer-boot-view">—</div>
             <button id="btn-boot-copy" onclick="copyBootLog()">内訳をコピー</button>
-            <div id="layer-boot-note">ページの読み込みが始まってからの秒数。アイコンを押してから読み込みが始まるまで（OS の起動）は測れない。直近10回をこの端末の中だけに残し、外へは送らない。</div>
+            <button id="btn-cache-diag" onclick="runCacheDiag()">控えを調べる</button>
+            <div id="layer-cache-diag"></div>
+            <div id="layer-boot-note">ページの読み込みが始まってからの秒数。アイコンを押してから読み込みが始まるまで（OS の起動）は測れない。直近10回をこの端末の中だけに残し、外へは送らない。「控えを調べる」は押したときだけ控えの件数と端末の使用量を数える（中身は読まず、消さない）。</div>
           </div>
           <div class="layer-section-title">地図を開いた回数（この端末）</div>
           <div id="layer-opens">
@@ -3135,7 +3141,12 @@ function bootAcceptSwEntry(hop, origin, reply) {
   if (at == null || o == null || org == null) return null;
   if (at < o - 1000 || at > org + 1000) return null;
   const nn = v => { const x = num(v); return x != null && x >= 0 ? x : null; };
-  return { age: nn(reply.age), open: nn(reply.open), match: nn(reply.match), hit: reply.hit === true };
+  /* v4.199.0（#227・sw.js が控えと通信を競争させる）：via＝返した応答の出どころ（'cache'／'net'／'none'。古い SW は無し＝null）、
+     net＝通信の所要。hit は「控えに使える入口があったか」で、通信が先に勝って控えを引き終えていなければ null（未確定）。
+     ⚠ 古い SW は via を持たず hit が true/false だけ（今までどおり読む） */
+  const via = ['cache', 'net', 'none'].includes(reply.via) ? reply.via : null;
+  const hit = reply.hit === true ? true : (reply.hit === false ? false : null);
+  return { age: nn(reply.age), open: nn(reply.open), match: nn(reply.match), hit, via, net: nn(reply.net), at };
 }
 function bootMark(key) {
   if (key in bootTime.m) return;
@@ -13559,7 +13570,9 @@ function restoreFavRotary() {
 function openMap() {
   if (!isMapOpen()) recordMapOpen();   // 開いたまま呼ばれても数えない（#210 段階0）
   document.getElementById('map-overlay').classList.add('open');
-  setMapDeclutter(false);   // 隠した状態は覚えない（#185）
+  /* 隠した状態は覚えない（#185）。ただしスマホの横向きは隠した状態で開く（v4.197.0・利用者の指定）：
+     上下が狭く、検索行・円柱・案内文があると地図がほとんど見えない。出典・✕・縮尺・右のボタン列は残る。👁 で戻せる */
+  setMapDeclutter(isWideGraph());
   document.getElementById('map-results').innerHTML = '';   // 前回の検索結果をクリア
   document.getElementById('map-search-input').value = '';
   showMapHint();
@@ -13680,6 +13693,11 @@ function setMapDeclutter(on) {
   }
 }
 function toggleMapDeclutter() { setMapDeclutter(!mapDeclutter); }
+/* 地図を開いたまま縦横を変えたら、横＝隠す・縦＝戻す（v4.197.0）。
+   ⚠ 縦横が変わったときだけ切り替える（👁 で戻した状態を、同じ向きのまま勝手に隠し直さない） */
+try {
+  window.matchMedia(WIDE_GRAPH_MQ).addEventListener('change', e => { if (isMapOpen()) setMapDeclutter(e.matches); });
+} catch (e) { /* 古い端末は開くときだけ合わせる */ }
 function isMapOpen() {
   const el = document.getElementById('map-overlay');
   return !!el && el.classList.contains('open');
@@ -14475,6 +14493,7 @@ function refreshMapOpensView() {
 function bootOut(v) { if (!bootTime.done && !bootTime.out) bootTime.out = v; }
 /* 入口の処理の時間を SW に問い合わせる（v4.192.0）。boot の先頭（bootMark('boot') の直後）から呼ぶ。
    ⚠ script の先頭では呼ばない（後で宣言される const の手前＝TDZ）。届かなければ（3秒・古い SW）何もしない */
+const BOOT_SW_REASK_MS = 20000;   // 通信が先に勝った起動で、控えを開く所要をもう一度聞くまで
 function bootAskSwEntry() {
   try {
     if (!bootTime.hop || !(navigator.serviceWorker && navigator.serviceWorker.controller)) return;
@@ -14489,6 +14508,18 @@ function bootAskSwEntry() {
       }
       bootTime.hop.sw = sw;
       bootAmend();   // 記録を閉じた後に届いたら同じ1件に足す（閉じる前なら閉じるときに入る）
+      /* 通信が先に勝った起動（v4.199.0）は、問い合わせの時点で SW がまだ控えを開いている（iPhone で 6〜13 秒）。
+         控えを開く所要は、遅さの原因（控えの大きさ）を見る数なので、20秒後にもう一度だけ聞いて同じ入口の値なら足す */
+      if (sw.via === 'net' && sw.open == null) {
+        setTimeout(() => {
+          swMessage({ type: 'entry-timing' }, 3000).then(r2 => {
+            const sw2 = bootTime.hop && bootAcceptSwEntry(bootTime.hop, origin, r2);
+            if (!sw2 || sw2.at !== sw.at || sw2.open == null) return;
+            bootTime.hop.sw = sw2;
+            bootAmend();
+          }).catch(() => {});
+        }, BOOT_SW_REASK_MS);
+      }
     }).catch(() => {});
   } catch (e) { /* 測れなくても起動は続ける */ }
 }
@@ -14616,7 +14647,13 @@ function bootHopRows(hop) {
   }
   const sw = hop.sw;
   if (sw) {
-    const parts = [sw.hit ? '控えに当たり' : '控えに外れ（通信で取得）', num(sw.age) != null ? `SW は起動して ${bootSec(sw.age)}` : ''].filter(Boolean).join('・');
+    /* v4.199.0：via があれば出どころと控えの当たり外れを分けて言う。無ければ（古い SW の記録）今までどおり */
+    const hitTxt = sw.hit === true ? '控えに当たり' : (sw.hit === false ? '控えに外れ' : '控えは開き終わらず');
+    const src = sw.via === 'net' ? `${hitTxt}・通信が先 ${num(sw.net) != null ? bootSec(sw.net) : '—'}`
+      : sw.via === 'cache' ? `${hitTxt}（控えを返した）${num(sw.net) != null ? `・通信 ${bootSec(sw.net)}` : ''}`
+      : sw.via === 'none' ? `${hitTxt}・控えも通信も使えず`
+      : (sw.hit ? '控えに当たり' : '控えに外れ（通信で取得）');
+    const parts = [src, num(sw.age) != null ? `SW は起動して ${bootSec(sw.age)}` : ''].filter(Boolean).join('・');
     sub('SW の中（控えを開く＋引く）', num(sw.open) != null || num(sw.match) != null ? (num(sw.open) || 0) + (num(sw.match) || 0) : null,
       `開く ${num(sw.open) != null ? bootSec(sw.open) : '—'}・引く ${num(sw.match) != null ? bootSec(sw.match) : '—'}・${parts}`);
   } else if (Number.isFinite(hop.swOut)) {
@@ -14666,7 +14703,7 @@ function bootLogText() {
   const cell = v => (v == null ? '—' : bootSec(v));
   return log.map(rec => [bootHeadline(rec),
     ...bootRows(rec).map(r => `  ${r.label} ${cell(r.dur)}${r.start != null ? `（開始 ${bootSec(r.start)}）` : ''}${r.note ? ' ' + r.note : ''}`),
-    `  raw ${JSON.stringify(rec)}`].join('\n')).join('\n');
+    `  raw ${JSON.stringify(rec)}`].join('\n')).join('\n') + (cacheDiagLast ? '\n' + cacheDiagLast : '');
 }
 async function copyBootLog() {
   const btn = document.getElementById('btn-boot-copy');
@@ -14675,6 +14712,104 @@ async function copyBootLog() {
   if (!btn) return;
   btn.textContent = ok ? 'コピーしました' : 'コピーできません';
   setTimeout(() => { btn.textContent = '内訳をコピー'; }, 1500);
+}
+/* ------ 控えの診断（起動の入口の caches.open が遅い件の切り分け） ------
+   押したときだけ、控え（Cache Storage）ごとの件数と open・keys の所要、端末の使用量を数える。
+   ⚠ **起動時・パネルを開いたときには走らせない**（起動の計測に影響させない・利用者の指定）
+   ⚠ **読むだけ。消さない・作らない。** caches.open は無い名前だと控えを作るので、keys() で得た名前だけを開く
+   ⚠ 押すのは起動から後なので、open は温まっている。ここで見るのは「量」。
+      SW 起動直後の初回だけ遅いかどうかは、既存の起動の内訳（sw の age・open）で見る
+   ⚠ 文面に URL・タイルの番号・座標を入れない。種類ごとの件数とホスト名だけ。外へは送らない */
+const CACHE_DIAG_TIMEOUT_MS = 20000;
+let cacheDiagRunning = false, cacheDiagLast = '';
+// URL の一覧を種類ごとに数える（純関数）。同じサイトは置き場所で、別のサイトはホスト名で分ける
+function cacheDiagSummarize(urls, origin) {
+  const groups = new Map();
+  let query = 0;
+  for (const raw of urls || []) {
+    let label = 'その他';
+    try {
+      const u = new URL(raw, origin + '/');
+      if (u.search) query++;
+      if (u.origin !== origin) label = u.hostname;
+      else {
+        const p = u.pathname;
+        if (/\/(index\.html)?$/.test(p)) label = '入口';
+        else if (/\/sotoki_v4\.html$/.test(p)) label = '本体';
+        else if (p.includes('/data/wind/')) label = 'data/wind';
+        else if (p.includes('/data/')) label = 'data その他';
+        else if (p.includes('/vendor/')) label = 'vendor';
+        else if (p.includes('/icons/')) label = 'icons';
+      }
+    } catch (e) { label = '読めない URL'; }
+    groups.set(label, (groups.get(label) || 0) + 1);
+  }
+  return { total: (urls || []).length, query, groups: [...groups].sort((a, b) => b[1] - a[1]) };
+}
+// 待ちを打ち切る（裏の処理は続く。打ち切ったら null）
+function cacheDiagTimed(promise) {
+  let timer;
+  return Promise.race([promise, new Promise(r => { timer = setTimeout(() => r(null), CACHE_DIAG_TIMEOUT_MS); })])
+    .finally(() => clearTimeout(timer));
+}
+async function runCacheDiag() {
+  if (cacheDiagRunning) return;
+  const el = document.getElementById('layer-cache-diag');
+  if (!el) return;
+  cacheDiagRunning = true;
+  const lines = [];
+  // ⚠ textContent で出す（ホスト名を含むので HTML にしない）
+  const show = more => { el.textContent = lines.join('\n') + (more ? '\n' + more : ''); };
+  const ms = (a, b) => `${Math.round(b - a)}ms`;
+  try {
+    lines.push(`控えの診断 ${new Date().toLocaleString('ja-JP', { hour12: false })}`);
+    if (typeof caches === 'undefined') lines.push('この端末では控え（Cache Storage）を読めません');
+    else {
+      show('控えの一覧を読んでいます…');
+      let t0 = performance.now();
+      const names = await cacheDiagTimed(caches.keys());
+      if (!names) lines.push('控えの一覧：時間切れ');
+      else {
+        lines.push(`控えの一覧 ${names.length}個（${ms(t0, performance.now())}）`);
+        for (const name of names) {
+          show(`${name} を数えています…`);
+          t0 = performance.now();
+          const cache = await cacheDiagTimed(caches.open(name));
+          if (!cache) { lines.push(`■ ${name}：open が時間切れ`); continue; }
+          const t1 = performance.now();
+          const reqs = await cacheDiagTimed(cache.keys());
+          if (!reqs) { lines.push(`■ ${name}：open ${ms(t0, t1)}・件数は時間切れ`); continue; }
+          const sum = cacheDiagSummarize(reqs.map(r => r.url), location.origin);
+          lines.push(`■ ${name}：${sum.total}件（open ${ms(t0, t1)}・keys ${ms(t1, performance.now())}）` +
+            (sum.query ? `・?付き ${sum.query}件` : ''));
+          for (const [label, n] of sum.groups.slice(0, 8)) lines.push(`   ${label} ${n}`);
+          if (sum.groups.length > 8) lines.push(`   ほか ${sum.groups.length - 8}種類`);
+        }
+      }
+    }
+    show('端末の使用量を読んでいます…');
+    try {
+      if (navigator.storage && navigator.storage.estimate) {
+        const est = await cacheDiagTimed(navigator.storage.estimate());
+        if (est) {
+          lines.push(`端末の使用量 ${formatBytes(est.usage)}（上限 ${est.quota ? formatBytes(est.quota) : '—'}）`);
+          if (est.usageDetails) lines.push('   内訳 ' + Object.entries(est.usageDetails).map(([k, v]) => `${k} ${formatBytes(v)}`).join('・'));
+        } else lines.push('端末の使用量：時間切れ');
+      } else lines.push('端末の使用量：読めません');
+      if (navigator.storage && navigator.storage.persisted) lines.push(`消されにくい保存（persisted）：${(await cacheDiagTimed(navigator.storage.persisted())) ? 'はい' : 'いいえ'}`);
+    } catch (e) { lines.push('端末の使用量：読めません'); }
+    show('タイルの記録を読んでいます…');
+    // ⚠ 既定の 3 秒では大きい端末で足りない（IndexedDB を数える）。診断では長く待つ
+    const tiles = await swMessage({ type: 'tiles-usage' }, CACHE_DIAG_TIMEOUT_MS);
+    lines.push(tiles ? `タイルの記録（IndexedDB）${tiles.count}枚・${formatBytes(tiles.bytes)}` : 'タイルの記録：SW から返事なし');
+  } catch (e) {
+    lines.push('途中で読めなくなりました');
+  } finally {
+    // 全段が終わるか打ち切ったところで外す（打ち切った処理は裏で続くが、結果は使わない）
+    cacheDiagRunning = false;
+    cacheDiagLast = lines.join('\n');
+    show('');
+  }
 }
 async function clearTileCache() {
   // 破壊的操作なので必ず確認を挟む
@@ -17772,7 +17907,7 @@ const MAP3D_BASES = Object.fromEntries(['std', 'pale', 'photo'].map(id => {
   return [id, { name: b.name, url: b.url, minzoom: b.minNativeZoom, maxzoom: b.maxNativeZoom }];
 }));
 const map3dState = { map: null, lib: null, libP: null, base: 'std', exag: 1, demFail: 0, protocols: false, opening: false,
-  follow: false, me: null, meDot: null, camAt: -Infinity, camBearing: null, zoomPending: false, camTimer: null };
+  follow: false, me: null, meDot: null, camAt: -Infinity, camBearing: null, zoomPending: false, zoomTarget: null, camTimer: null };
 const map3dDemCache = new Map();             // 'z/x/y' → Promise<Float32Array>（地形と陰影の2つの源で共有・上限64）
 const MAP3D_DEM_CACHE_MAX = 64;
 
@@ -18029,6 +18164,7 @@ async function openMap3d() {
     map.on('load', () => { if (!map3dState.demFail) map3dMsg(''); });
     // 利用者が指で動かした・回した・傾けたら追従を外す（originalEvent があるものだけ。コードの easeTo では外さない）。拡大縮小では外さない
     ['dragstart', 'rotatestart', 'pitchstart'].forEach(ev => map.on(ev, e => { if (e && e.originalEvent && map3dState.follow) map3dSetFollow(false); }));
+    map.on('zoomstart', e => { if (e && e.originalEvent) map3dState.zoomTarget = null; });   // 指で縮尺を変えたら、追従の寄せで戻さない
     map3dDrawMe();
     if (locateMode === 'follow') map3dSetFollow(true);   // 2D で追跡中なら最初から追従
     map.on('error', e => { if (e && e.error && !e.error.network && e.error.name !== 'AbortError') console.warn('map3d', e.error); });
@@ -18043,7 +18179,7 @@ function closeMap3d() {
   if (map3dState.map) { try { map3dState.map.remove(); } catch (e) { /* 消えていれば良い */ } map3dState.map = null; }
   // 3D の追従だけやめる。2D の追跡・ヘディングアップはそのまま
   if (map3dState.camTimer) { clearTimeout(map3dState.camTimer); map3dState.camTimer = null; }
-  map3dState.follow = false; map3dState.zoomPending = false; map3dState.me = null; map3dState.meDot = null; map3dState.camAt = -Infinity; map3dState.camBearing = null;
+  map3dState.follow = false; map3dState.zoomPending = false; map3dState.zoomTarget = null; map3dState.me = null; map3dState.meDot = null; map3dState.camAt = -Infinity; map3dState.camBearing = null;
   map3dPaintFollow();
   map3dMsg('');
 }
@@ -18078,6 +18214,7 @@ function map3dSetFollow(on) {
   map3dState.follow = !!on;
   if (map3dState.camTimer) { clearTimeout(map3dState.camTimer); map3dState.camTimer = null; }
   map3dState.camAt = -Infinity; map3dState.camBearing = null;
+  map3dState.zoomTarget = null;
   map3dState.zoomPending = !!on;   // 入った後の最初の寄せで縮尺を寄せる（現在地がまだ無ければ最初の測位で）
   map3dPaintFollow();
   if (on) map3dSyncCamera(true);
@@ -18122,7 +18259,14 @@ function map3dSyncCamera(force) {
   const opt = { center: [myPos.lon, myPos.lat], duration: 500,
     padding: { top: Math.round(map.getContainer().clientHeight * 0.4), bottom: 0, left: 0, right: 0 } };   // 現在地を下寄りに・前を広く
   if (mapHeadingUp && headingKnown) opt.bearing = headingDeg;   // 向きが分からないうちは回さない
-  if (map3dState.zoomPending) { map3dState.zoomPending = false; if (map.getZoom() < MAP3D_FOLLOW_ZOOM) opt.zoom = MAP3D_FOLLOW_ZOOM; }
+  /* 入った後の最初の寄せで縮尺を寄せる。⚠ 寄せている途中（easeTo 500ms）に次の寄せ（測位・向き・後追い）が来ると、
+     縮尺を持たない easeTo が途中の縮尺のまま止めてしまう（CI の遅い描画で z14.89 で止まった）。
+     届くまでは毎回の寄せに縮尺を入れ続ける（zoomTarget）。利用者が指で縮尺を変えたらやめる */
+  if (map3dState.zoomPending) { map3dState.zoomPending = false; if (map.getZoom() < MAP3D_FOLLOW_ZOOM) map3dState.zoomTarget = MAP3D_FOLLOW_ZOOM; }
+  if (map3dState.zoomTarget != null) {
+    if (map.getZoom() < map3dState.zoomTarget - 0.01) opt.zoom = map3dState.zoomTarget;
+    else map3dState.zoomTarget = null;
+  }
   map3dState.camAt = now;
   if (opt.bearing !== undefined) map3dState.camBearing = opt.bearing;
   map.easeTo(opt);

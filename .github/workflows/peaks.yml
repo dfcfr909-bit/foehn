@@ -1,7 +1,8 @@
 name: 山名データ（OSM）を作る
 
 # 地図の「山名（OSM）」レイヤーのデータ data/peaks.json を作ってコミットする。
-# 日本の範囲を 2°×2° の升目に分け、Overpass API（OpenStreetMap）から名前のある山頂（natural=peak）を取り出す。
+# 都道府県ごと（JP-01〜JP-47 の area・47回）に、Overpass API（OpenStreetMap）から名前のある山頂（natural=peak）を取り出す。
+# ⚠ 最初の 2°×2° の升目（208個・area と bbox の組み合わせ）は2時間の上限で打ち切られた（2026-12-21）
 # データは ODbL 1.0（© OpenStreetMap contributors）。
 #
 # ⚠ 開発環境から Overpass へは到達できないので、ここで作る。

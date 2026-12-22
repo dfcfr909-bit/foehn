@@ -3,8 +3,10 @@
  *
  *   Overpass API（OpenStreetMap）  →  data/peaks.json
  *
- * 日本の範囲を 2°×2° の升目に分け、名前のある山頂（natural=peak）を取り出す。
- * 国外（韓国・サハリンなど）は Overpass の area（ISO3166-1=JP）で落とす。手で作る升目の表は持たない（離島を落とさないため）。
+ * 都道府県ごと（ISO3166-2 の JP-01〜JP-47 の area・47回）に、名前のある山頂（natural=peak）を取り出す。
+ * 国外（韓国・サハリンなど）は都道府県の area に入らないので落ちる。離島も都道府県の area に入る。
+ * ⚠ 最初は日本の外接を 2°×2° の升目（208個）に分けていたが、大半が海のうえ、area と bbox の組み合わせが1升目に数分かかり、
+ *   502 も出て Actions の上限（2時間）で打ち切られた（2026-12-21・run 50748661684）。都道府県の area だけで引く方が軽い
  * ランタイムでは Overpass を叩かない（生成物だけを読む）。
  *
  * ⚠ 開発環境からは Overpass に届かない。GitHub Actions「山名データ（OSM）を作る」で走らせる
@@ -27,32 +29,27 @@ const OUT_PATH = join(ROOT, 'data', 'peaks.json');
 
 const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 const USER_AGENT = 'NagiNavi-buildPeaks/1.0 (+https://dfcfr909-bit.github.io/foehn/)';
-const OVERPASS_INTERVAL_MS = 3000;   // 相手は公共の無料API。升目ごとに間をあける
+const OVERPASS_INTERVAL_MS = 5000;   // 相手は公共の無料API。県ごとに間をあける
+const RETRY_PAUSE_MS = 60000;        // 失敗した県は、全部を回ったあと1分おいてもう一度だけ
 const COORD_DECIMALS = 5;            // 約1m
 
-// 日本の外接（沖ノ鳥島〜宗谷・与那国〜南鳥島）。升目は 2°×2°
-const JP_BOX = { s: 20, n: 46, w: 122, e: 154 };
-const CELL_DEG = 2;
+// 都道府県の ISO3166-2 の符号（JP-01 北海道 〜 JP-47 沖縄）
+export const PREFS = Array.from({ length: 47 }, (_, i) => `JP-${String(i + 1).padStart(2, '0')}`);
 
-/* ---------------- 純粋関数 ---------------- */
-
-export function cells(box = JP_BOX, step = CELL_DEG) {
-  const out = [];
-  for (let s = box.s; s < box.n; s += step)
-    for (let w = box.w; w < box.e; w += step) out.push([s, w, Math.min(s + step, box.n), Math.min(w + step, box.e)]);
-  return out;
-}
-
-// 名前は name と name:ja の両方で拾う（name:ja だけの峰を落とさない）。国外は area で落とす
-export function buildPeakQuery(cell) {
-  const b = cell.join(',');
-  return `[out:json][timeout:180];
-area["ISO3166-1"="JP"][admin_level=2]->.jp;
+/* 名前は name と name:ja の両方で拾う（name:ja だけの峰を落とさない）。
+   ⚠ area そのものも出す（.a out ids）。area が見つからない符号で「0件」を成功と取り違えないため（hasArea） */
+export function buildPeakQuery(pref) {
+  return `[out:json][timeout:300];
+area["ISO3166-2"="${pref}"][admin_level=4]->.a;
+.a out ids;
 (
-  node["natural"="peak"]["name"](area.jp)(${b});
-  node["natural"="peak"]["name:ja"](area.jp)(${b});
+  node["natural"="peak"]["name"](area.a);
+  node["natural"="peak"]["name:ja"](area.a);
 );
 out;`;
+}
+export function hasArea(json) {
+  return !!(json && Array.isArray(json.elements) && json.elements.some(el => el.type === 'area'));
 }
 
 /* ele の読み取り。数字と、付いていれば m だけを受ける（"1885" "1885 m" "1885.3m"）。
@@ -66,7 +63,7 @@ export function parseEle(v) {
   return n > 0 && n <= 9000 ? n : null;
 }
 
-/* Overpass の結果を [lat, lon, ele|null, name] に。seen（node id）で升目をまたぐ重複を除く */
+/* Overpass の結果を [lat, lon, ele|null, name] に。seen（node id）で県境の重複を除く */
 export function extractPeaks(json, seen) {
   const out = [];
   for (const el of (json && json.elements) || []) {
@@ -86,8 +83,8 @@ export function extractPeaks(json, seen) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function fetchOverpass(cell, tries = 4) {
-  const body = new URLSearchParams({ data: buildPeakQuery(cell) });
+async function fetchOverpass(pref, tries = 4) {
+  const body = new URLSearchParams({ data: buildPeakQuery(pref) });
   let last;
   for (let i = 0; i < tries; i++) {
     try {
@@ -107,26 +104,35 @@ async function fetchOverpass(cell, tries = 4) {
 
 async function main() {
   const dryRun = process.argv.includes('--dry-run');
-  const all = cells();
-  if (dryRun) { console.log(`升目 ${all.length}`); console.log(buildPeakQuery(all[0])); return; }
+  if (dryRun) { console.log(`県 ${PREFS.length}`); console.log(buildPeakQuery(PREFS[0])); return; }
 
   const seen = new Set();
   const items = [];
-  const failed = [];
-  for (const c of all) {
-    try {
-      const got = extractPeaks(await fetchOverpass(c), seen);
-      items.push(...got);
-      if (got.length) console.log(`${c.join(',')}\t${got.length}件`);
-    } catch (e) {
-      failed.push(c.join(','));
-      console.log(`${c.join(',')}\t✗ ${e.message}`);
-    }
+  const one = async pref => {
+    const json = await fetchOverpass(pref);
+    if (!hasArea(json)) throw new Error('area が見つからない');
+    const got = extractPeaks(json, seen);
+    items.push(...got);
+    console.log(`${pref}\t${got.length}件`);
+  };
+  let failed = [];
+  for (const pref of PREFS) {
+    try { await one(pref); } catch (e) { failed.push(pref); console.log(`${pref}\t✗ ${e.message}`); }
     await sleep(OVERPASS_INTERVAL_MS);
+  }
+  if (failed.length) {
+    console.log(`\n失敗した県をもう一度: ${failed.join(' / ')}`);
+    await sleep(RETRY_PAUSE_MS);
+    const again = [];
+    for (const pref of failed) {
+      try { await one(pref); } catch (e) { again.push(pref); console.log(`${pref}\t✗ ${e.message}`); }
+      await sleep(OVERPASS_INTERVAL_MS);
+    }
+    failed = again;
   }
   // ⚠ 欠けたデータはコミットしない
   if (failed.length) {
-    console.log(`\n✗ 取得に失敗した升目: ${failed.join(' / ')}`);
+    console.log(`\n✗ 取得に失敗した県: ${failed.join(' / ')}`);
     process.exit(1);
   }
 
@@ -137,7 +143,7 @@ async function main() {
     license: 'ODbL 1.0（https://opendatacommons.org/licenses/odbl/1-0/）',
     attribution: '© OpenStreetMap contributors',
     generated: new Date().toISOString().slice(0, 10),
-    note: '日本の名前のある山頂（natural=peak）。scripts/buildPeaks.mjs で作る。items は [緯度, 経度, 標高m（読めなければ null）, 名前]。標高の高い順',
+    note: '日本の名前のある山頂（natural=peak・都道府県の area ごと）。scripts/buildPeaks.mjs で作る。items は [緯度, 経度, 標高m（読めなければ null）, 名前]。標高の高い順',
     items,
   };
   const text = JSON.stringify(out);

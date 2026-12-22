@@ -511,7 +511,7 @@ ADR-0011 と同じ形になる。`setWxSource` の帯がその唯一の歯止め
 | `orderLayers` / `layerSectionDefs` / `sanitizeLayerOrder` / `sanitizeLayerHiddenIds` | 一覧の並び（#205 段階1）。保存順＋版で足したものは末尾。⚠ 重ね順（`mapPrefs.overlays`）とは別 | `loadMapPrefs` の上 |
 | `toggleLayerEdit` / `moveLayer` / `toggleLayerHidden` / `resetLayerOrder` / `layerEditRows` / `layerHiddenSummary` | 並べ替え・隠すの編集モード（覚えない）。選択中の下地は隠せない | `renderLayerPanel` の上 |
 | `sanitizeLayerSets` / `captureLayerSet` / `applyLayerSet` / `saveCurrentLayerSet` / `renameLayerSet` / `overwriteLayerSet` / `deleteLayerSet` / `moveLayerSet` / `isLayerSetActive` / `renderLayerSets` | レイヤーセット（#205 段階2）。丸ごと置き換え・重ね方は実効値・分からない項目は変えない・端末だけ8件 | `renderLayerPanel` の上 |
-| `setMapDeclutter(on)` / `toggleMapDeclutter()` | 地図の上の情報を隠す（#185）。隠すものは CSS `#map-stage.declutter`。状態は覚えない | `closeMap` の直後 |
+| `setMapDeclutter(on)` / `toggleMapDeclutter()` | 地図の上の情報を隠す（#185）。隠すものは CSS `#map-stage.declutter`。状態は覚えない。スマホの横向きは隠して開き、縦横の切り替えで合わせる（v4.197.0） | `closeMap` の直後 |
 | `amedasElementChips()` / `satBandChips()` | パネル内のチップ | 約 5712 / 5719 |
 | `setAmedasElement` / `setSatTint` / `setSatBand` | 選択の確定（localStorageへ） | 約 6877-6893 |
 
@@ -588,6 +588,8 @@ SW 側の実装は `sw.js` → `pwa.md`
 | `bootLogPush(log, rec)` / `loadBootLog()` | 純関数：同じ起動は置き換え・直近 `BOOT_LOG_KEEP` 件・壊れた値は捨てる | 同上 |
 | `bootRows(rec)` / `bootTotal(rec)` / `bootHeadline(rec)` / `bootSec` / `bootWhen` | 純関数：記録 → 表の行・合計・見出し。⚠ 経路ごとに印の有無と順序が違う（ある印だけで組む） | 同上 |
 | `refreshBootLogView()` / `bootLogText()` / `copyBootLog()` | パネルの表示（直近1件は表・以前は1行ずつ）と、貼り付け用の文面（行＋生の値） | 同上 |
+
+控えの診断：`cacheDiagSummarize(urls, origin)`（純関数：URL の一覧を種類・ホスト名ごとに数える）／`cacheDiagTimed(p)`（20 秒で待ちを打ち切る）／`runCacheDiag()`（「控えを調べる」。押したときだけ・読むだけ・二重押しは無視）。結果の文面は `cacheDiagLast` に持ち、`bootLogText` が末尾に足す。
 
 入口の内訳（v4.192.0）：`bootHopExtras(h)`（`index.html` が置いた Navigation Timing・URL の形・時計を検査して取り込む）／`bootHopRows(hop)`（入口の行の下の `└ ` の行・start は持たない）／`bootAcceptSwEntry(hop, origin, reply)`（SW の返事を時刻の窓で採るか捨てる）／`bootAskSwEntry()`（`boot` の印の直後に SW へ message `entry-timing`）。いずれも純関数（最後だけ問い合わせ）。
 

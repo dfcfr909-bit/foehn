@@ -222,6 +222,12 @@ const ordered = (m, keys) => {
     out.redirRows = bootRows(redir).map(r => [r.label, r.start, r.dur, r.note]);
     // SW の返事を窓の外で捨てたとき：時刻の差だけ出す
     out.outRows = bootRows({ ...base, hop: { ms: 10710, now: 10700, o: 1000, swOut: -2500 } }).map(r => [r.label, r.start, r.dur, r.note]);
+    // v4.199.0（#227）：SW が控えと通信を競争させる。出どころ（via）と控えの当たり外れ（hit。未確定は null）を分けて言う
+    const viaRow = sw => bootRows({ ...withNav, hop: { ...withNav.hop, sw } }).find(r => r.label === '└ SW の中（控えを開く＋引く）');
+    out.viaNetPending = viaRow({ age: 3, open: null, match: null, hit: null, via: 'net', net: 450 });
+    out.viaNetHit = viaRow({ age: 3, open: 9000, match: 2, hit: true, via: 'net', net: 450 });
+    out.viaCache = viaRow({ age: 3, open: 5, match: 1, hit: true, via: 'cache', net: null });
+    out.viaNone = viaRow({ age: 3, open: 5, match: 1, hit: false, via: 'none', net: null });
     // 旧い入口（nav 無し）
     out.oldRows = bootRows({ ...base, hop: { ms: 1200, now: 700 } }).map(r => r[0] === undefined ? r.label : r.label);
     // 画面（HTML）の取得：応答の始まりが 0 なら分けて読めないと書く（合計は変えない）
@@ -236,6 +242,8 @@ const ordered = (m, keys) => {
       bootAcceptSwEntry(hop, 110000, { age: 1 }),
       bootAcceptSwEntry({ ms: 1 }, 110000, { at: 100050 }),                                   // 旧い入口（o 無し）
       bootAcceptSwEntry(hop, 110000, { at: 100050, age: -3, open: 'x', match: null, hit: 'yes' }),
+      bootAcceptSwEntry(hop, 110000, { at: 100050, age: 3, open: null, match: null, hit: null, via: 'net', net: 450 }),
+      bootAcceptSwEntry(hop, 110000, { at: 100050, age: 3, hit: false, via: 'evil', net: -1 }),
     ];
     return out;
   });
@@ -263,9 +271,16 @@ const ordered = (m, keys) => {
   ok(!q.oldRows.some(l => l.startsWith('└ ')), '純: 旧い入口（nav 無し）では内訳の行を出さない', q.oldRows);
   ok(q.htmlZero.dur === 440 && /分けて読めない/.test(q.htmlZero.note) && !/受信 0\.44/.test(q.htmlZero.note),
     '★純: 画面（HTML）の取得も、応答の始まりが 0 なら分けて読めないと書く（合計は変えない）', q.htmlZero);
-  ok(JSON.stringify(q.acc[0]) === JSON.stringify({ age: 12, open: 8000, match: 900, hit: true }), '★純: SW の返事は時刻の窓の内なら採る', q.acc[0]);
+  ok(JSON.stringify(q.acc[0]) === JSON.stringify({ age: 12, open: 8000, match: 900, hit: true, via: null, net: null, at: 100050 }), '★純: SW の返事は時刻の窓の内なら採る（古い SW は via 無し）', q.acc[0]);
   ok(q.acc.slice(1, 6).every(v => v === null), '★純: 窓の外（前の起動の値）・null・欠けた値・旧い入口は捨てる', q.acc);
-  ok(JSON.stringify(q.acc[6]) === JSON.stringify({ age: null, open: null, match: null, hit: false }), '純: 数でない・負の値は null', q.acc[6]);
+  ok(JSON.stringify(q.acc[6]) === JSON.stringify({ age: null, open: null, match: null, hit: null, via: null, net: null, at: 100050 }), '純: 数でない・負の値は null（hit は true/false 以外を未確定に）', q.acc[6]);
+  ok(q.acc[7] && q.acc[7].via === 'net' && q.acc[7].net === 450 && q.acc[7].hit === null, '★純: 通信が先の返事は via・net を採り、hit は未確定のまま', q.acc[7]);
+  ok(q.acc[8] && q.acc[8].via === null && q.acc[8].net === null && q.acc[8].hit === false, '純: 知らない via・負の net は捨てる', q.acc[8]);
+  ok(q.viaNetPending && q.viaNetPending.dur === null && /開く —・引く —・控えは開き終わらず・通信が先 0\.45/.test(q.viaNetPending.note),
+    '★★純: 通信が先で控えが未確定なら「外れ」と言わず「開き終わらず」（v4.199.0）', q.viaNetPending);
+  ok(q.viaNetHit && q.viaNetHit.dur === 9002 && /控えに当たり・通信が先 0\.45/.test(q.viaNetHit.note), '★純: 後から足した控えの所要と当たりを出す', q.viaNetHit);
+  ok(q.viaCache && /控えに当たり（控えを返した）/.test(q.viaCache.note), '純: 控えが先なら「控えを返した」', q.viaCache);
+  ok(q.viaNone && /控えに外れ・控えも通信も使えず/.test(q.viaNone.note), '純: どちらも使えないとき', q.viaNone);
   ok(s.errors.length === 0, 'A: 例外が出ない', s.errors);
   await s.ctx.close();
 }
@@ -379,9 +394,60 @@ const ordered = (m, keys) => {
   await s.ctx.close();
 }
 
+/* ============ G. 控えの診断（押したときだけ・読むだけ・URL を文面に出さない） ============ */
+{
+  const s = await open();
+  // 起動の間に控えに触れていないことを数える（ページ側の caches を包む）
+  await s.page.addInitScript(() => {
+    window.__cacheCalls = { keys: 0, open: 0 };
+    if (typeof caches === 'undefined') return;
+    const k = caches.keys.bind(caches), o = caches.open.bind(caches);
+    caches.keys = (...a) => { window.__cacheCalls.keys++; return k(...a); };
+    caches.open = (...a) => { window.__cacheCalls.open++; return o(...a); };
+  });
+  await s.page.goto('https://sotoki.test/sotoki_v4.html');
+  await s.rendered();
+  const before = await s.page.evaluate(() => ({ ...window.__cacheCalls }));
+  ok(before.keys === 0 && before.open === 0, 'G: 起動しただけでは控えに触れない', before);
+  const r = await s.page.evaluate(async () => {
+    // 包みを外して控えを2つ用意する（テストの下ごしらえ）
+    const c1 = await caches.open('diag-a');
+    await c1.put('https://sotoki.test/index.html', new Response('a'));
+    await c1.put('https://sotoki.test/data/wind/x.json?v=1', new Response('b'));
+    await c1.put('https://sotoki.test/data/wind/y.json', new Response('c'));
+    const c2 = await caches.open('diag-b');
+    await c2.put('https://cyberjapandata.gsi.go.jp/xyz/std/12/3638/1612.png', new Response('d'));
+    const namesBefore = (await caches.keys()).sort();
+    window.__cacheCalls = { keys: 0, open: 0 };
+    // 二重押し：2回目は何もしない
+    const p1 = runCacheDiag(), p2 = runCacheDiag();
+    await Promise.all([p1, p2]);
+    const calls = { ...window.__cacheCalls };
+    const namesAfter = (await caches.keys()).sort();
+    const pure = cacheDiagSummarize(['https://sotoki.test/', 'https://sotoki.test/sotoki_v4.html?x=1',
+      'https://sotoki.test/vendor/leaflet/leaflet.js', 'https://a.example/t.png', 'https://a.example/u.png'], 'https://sotoki.test');
+    return { text: document.getElementById('layer-cache-diag').textContent, copy: bootLogText(),
+             namesBefore, namesAfter, calls, pure, running: cacheDiagRunning };
+  });
+  ok(r.calls.keys === 1, 'G: 二重押しでも1回だけ走る', r.calls);
+  ok(JSON.stringify(r.namesBefore) === JSON.stringify(r.namesAfter), 'G: 控えを作らない・消さない（名前の一覧が同じ）', [r.namesBefore, r.namesAfter]);
+  ok(/■ diag-a：3件（open \d+ms・keys \d+ms）・\?付き 1件/.test(r.text), 'G: 控えごとの件数・所要・?付き', r.text);
+  ok(/data\/wind 2/.test(r.text) && /入口 1/.test(r.text), 'G: 種類ごとの件数', r.text);
+  ok(/■ diag-b：1件/.test(r.text) && /cyberjapandata\.gsi\.go\.jp 1/.test(r.text), 'G: 別のサイトはホスト名で数える', r.text);
+  ok(/端末の使用量 /.test(r.text) && /タイルの記録/.test(r.text), 'G: 端末の使用量とタイルの記録の行', r.text);
+  ok(!r.running, 'G: 終わったら走行中を外す', r.running);
+  ok(r.copy.includes('控えの診断') && r.copy.includes('■ diag-a'), 'G: コピーの文面に診断が入る', r.copy.slice(-300));
+  const diagPart = r.copy.slice(r.copy.indexOf('控えの診断'));
+  ok(!/https?:|\.json|\.png|3638|1612/.test(diagPart), 'G: 文面に URL・タイルの番号を出さない', diagPart);
+  ok(r.pure.total === 5 && r.pure.query === 1 && JSON.stringify(r.pure.groups) === JSON.stringify([['a.example', 2], ['入口', 1], ['本体', 1], ['vendor', 1]]),
+    '純: cacheDiagSummarize', r.pure);
+  ok(s.errors.length === 0 && s.dialogs.length === 0, 'G: 例外も警告も出ない', [s.errors, s.dialogs]);
+  await s.ctx.close();
+}
+
 await browser.close();
 if (fails.length) {
   console.error('✗ smoke_boottime\n  - ' + fails.join('\n  - '));
   process.exit(1);
 }
-console.log('✓ smoke_boottime（起動の内訳：印の順序・経路ごとの記録・入口の時間・先出しの後の追記・位置を入れない・書けなくても起動）');
+console.log('✓ smoke_boottime（起動の内訳：印の順序・経路ごとの記録・入口の時間・先出しの後の追記・位置を入れない・書けなくても起動・控えの診断は押したときだけ）');

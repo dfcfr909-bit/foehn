@@ -254,11 +254,23 @@ if (hasMap) {
   ok(f0.follow && f0.mode === 'follow' && f0.hu && f0.calls === 1 && f0.pressed === 'true', '★★追従を押すと 2D の追跡とヘディングアップを使う', f0);
   // 動いている：GPS の進む向き 90°
   await page.evaluate(() => onGeoUpdate({ coords: { latitude: 36.95, longitude: 139.25, accuracy: 5, heading: 90, speed: 5 } }));
-  await page.waitForTimeout(900);
+  // ⚠ 時間で待たず、カメラの動き（easeTo 500ms）が止まるまで待つ。CI のソフトウェア描画は遅く、900ms では動きの途中を読んだ（#274）
+  const settled = () => page.waitForFunction(() => { const m = map3dState.map; return m && !m.isMoving() && !map3dState.camTimer; }, null, { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(100); await settled();
   const f1 = await page.evaluate(() => { const m = map3dState.map, c = m.getCenter(); return { lat: c.lat, lng: c.lng, b: m.getBearing(), z: m.getZoom(), me: !!map3dState.me, dot: map3dState.meDot }; });
   ok(Math.abs(f1.lat - 36.95) < 1e-3 && Math.abs(f1.lng - 139.25) < 1e-3, '★★カメラが現在地を追う', f1);
   ok(Math.abs(f1.b - 90) < 0.5, '★★向きは進む向き（ヘディングアップ）', f1);
   ok(f1.z >= 14.99 - 0.01, '★入ったとき縮尺を z15 まで寄せる', f1);
+  // 寄せている途中に次の寄せ（縮尺を持たない）が来ても、途中の縮尺で止めない（CI の遅い描画で z14.89 で止まった）
+  const fz = await page.evaluate(async () => {
+    const m = map3dState.map;
+    map3dSetFollow(false); m.jumpTo({ zoom: 10 }); map3dSetFollow(true);           // 寄せ始め
+    await new Promise(r => setTimeout(r, 120));
+    map3dState.camAt = -Infinity; map3dSyncCamera(false);                          // 途中で次の寄せ
+    for (let k = 0; k < 100 && (m.isMoving() || map3dState.camTimer); k++) await new Promise(r => setTimeout(r, 100));
+    return { z: m.getZoom(), target: map3dState.zoomTarget };
+  });
+  ok(fz.z >= 14.98, '★★寄せの途中に次の寄せが来ても z15 まで届く', fz);
   ok(f1.me && f1.dot === false, '★自分の位置は矢尻', f1);
   // 方位の小さな揺れでは動かさない／1秒以内は間引く
   const f2 = await page.evaluate(() => { const before = map3dState.camAt; setHeading(91); return map3dState.camAt === before; });
@@ -296,6 +308,8 @@ if (hasMap) {
     onGeoUpdate({ coords: { latitude: 36.96, longitude: 139.26, accuracy: 5, heading: 90, speed: 5 } });
     onGeoUpdate({ coords: { latitude: 36.97, longitude: 139.27, accuracy: 5, heading: 90, speed: 5 } });   // 間引かれる
     await new Promise(r => setTimeout(r, 1800));
+    // 動きが止まるまで待つ（上と同じ理由）
+    for (let k = 0; k < 100 && (map3dState.map.isMoving() || map3dState.camTimer); k++) await new Promise(r => setTimeout(r, 100));
     const c = map3dState.map.getCenter(); return { lat: c.lat, lng: c.lng };
   });
   ok(Math.abs(f7.lat - 36.97) < 1e-3 && Math.abs(f7.lng - 139.27) < 1e-3, '★間引いた測位も後追いで寄せる（捨てない）', f7);
