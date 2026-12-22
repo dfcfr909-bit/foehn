@@ -3,11 +3,12 @@
  * 目的はインストール可能にすることと、圏外でも画面が立ち上がること。
  * 「更新したのに古い画面のまま」を絶対に起こさないため、方針を厳密に分けている。
  *
- *   HTML（ナビゲーション）… ネットワーク優先。取れたら必ずそれを表示し、同時にキャッシュを更新。
+ *   HTML（ナビゲーション）… ネットワーク優先。取れたら必ずそれを表示し、控えへの書き込みは裏で（待たない）。
  *                            通信できないときだけキャッシュへフォールバックする
- *   入口（./ と index.html）… 控えを即返して裏で更新（v4.187.0）。中身は「本体へ移れ」だけなので古くても害が無い。
+ *   入口（./ と index.html）… 控えと通信を同時に始め、先に使える方を返す（v4.187.0 → 競争は #227）。
+ *                            中身は「本体へ移れ」だけなので古くても害が無い。
  *                            ⚠ 本体（sotoki_v4.html）は上のネットワーク優先のまま
- *   同梱の静的ファイル      … キャッシュ優先＋裏で更新（stale-while-revalidate）
+ *   同梱の静的ファイル      … 控えと通信の早い方＋裏で控えを更新（#227）
  *   地図タイル              … 別キャッシュにcache-firstで保存（訪問済みのみ・LRUで上限管理）
  *   保存した山域のタイル    … さらに別の箱（AREA_CACHE）。自動では消さない。タイルはまずここを引く（#244 段2）
  *   気象API・地名検索等     … 一切キャッシュしない（常に最新を取りに行く）
@@ -74,7 +75,7 @@ function isAppAsset(url) {
 /* 入口（start_url の ./ と index.html）かどうか（v4.187.0・#227）。
    ホーム画面の PWA は ./ から入り、index.html が sotoki_v4.html へ移すだけ。ここをネットワーク優先で待つと、
    起動のたびに HTML の取得が2本直列になる（弱電波では入口の往復だけで待たされる）。
-   入口だけは控えを即返し、裏で取り直す。
+   入口だけは控えと通信の早い方を返し、裏で取り直す（v4.187.0 は控えを即返す、#227 で競争に）。
    ⚠ **本体（sotoki_v4.html）には広げない。** 本体をネットワーク優先にしているのは「古い画面を出さない」ため（利用者の決定）
    ⚠ この SW の置き場（/foehn/ などのサブパス）から数える。読めなければ空＝今までどおりネットワーク優先 */
 const ENTRY_PATHS = (() => {
@@ -85,6 +86,19 @@ const ENTRY_PATHS = (() => {
 })();
 function isEntry(url) {
   return isAppAsset(url) && ENTRY_PATHS.includes(url.pathname);
+}
+
+/* 控えと通信の競争（#227）。iPhone では SW が起きて最初の控えの操作（caches.open）が 6〜13 秒かかることがある
+   （起動の内訳の実測。控えが重いほど伸びる見込み・推測）。電波があるときは、それを待たずに通信の応答を使う。
+   ・先に「使える」値を出した方を返す。片方が null（外れ・通信の失敗）なら、もう片方を待つ。両方 null なら null
+   ・圏外では通信がすぐ失敗するので、控えを待つ＝今までどおり（速くはならない） */
+function firstUsable(a, b) {
+  return new Promise(resolve => {
+    let left = 2;
+    const done = v => { if (v) resolve(v); else if (--left === 0) resolve(null); };
+    a.then(done, () => done(null));
+    b.then(done, () => done(null));
+  });
 }
 
 /* 入口の処理の時間（v4.192.0・起動の入口が約10秒の切り分け。**測るだけ**）。
@@ -308,30 +322,46 @@ self.addEventListener('fetch', e => {
   // 気象API・地名検索・AI概況は常にネットワーク（キャッシュしない）
   if (!isAppAsset(url) || url.pathname.endsWith('/outlook.json')) return;
 
-  // 入口（./ と index.html）は控えを即返し、裏で取り直す（isEntry の注記）
+  // 入口（./ と index.html）は控えと通信を同時に始め、先に使える方を返す（isEntry・firstUsable の注記）
   if (isEntry(url)) {
     const t0 = swNow(), at = Date.now();
-    e.respondWith((async () => {
+    /* ./ でも index.html でも中身は同じ。?付きで開かれても同じものを返す。
+       ⚠ **引く鍵と入れる鍵を、? を落とした同じ鍵にそろえる。** ignoreSearch で引いて req のまま入れると、
+         ?付きの古い控えが先に当たり、取り直しは別の鍵に入って、古い入口を返し続ける（控えも ? の種類ごとに増える） */
+    const key = url.origin + url.pathname;
+    // ⚠ リダイレクトを経た応答は使わない・控えない（ナビゲーションに返すとブラウザが拒む＝起動できなくなる）
+    const usable = r => (r && !r.redirected ? r : null);
+    /* 入口の中の時間（測るだけ）。要求ごとに新しく作り、控え側（open・match・hit）と通信側（net）は終わったときに、
+       出どころ（via：'cache'／'net'／'none'）は応答を決めたときに、同じ物へ書く。
+       hit は「控えに使える入口があったか」。通信が先に勝ち、控えを引き終えていなければ null（未確定。本体は「開き終わらず」と出す）
+       ⚠ swNow() は t0 より前に呼ばない（age は SW の起動からの経過） */
+    const timing = { at, age: t0 == null ? null : Math.round(t0), open: null, match: null, hit: null, via: null, net: null };
+    lastEntryTiming = timing;
+    // 通信を控えより先に始める。⚠ 写しは届いた時点で作る（返した応答を読まれた後では clone できない）
+    const netP = fetch(req).then(res => {
+      timing.net = msBetween(t0, swNow());
+      return { res, copy: res && res.ok && !res.redirected ? res.clone() : null };
+    }).catch(() => ({ res: null, copy: null }));
+    const cacheP = (async () => {
       const cache = await caches.open(CACHE_NAME);
       const t1 = swNow();
-      /* ./ でも index.html でも中身は同じ。?付きで開かれても同じものを返す。
-         ⚠ **引く鍵と入れる鍵を、? を落とした同じ鍵にそろえる。** ignoreSearch で引いて req のまま入れると、
-           ?付きの古い控えが先に当たり、取り直しは別の鍵に入って、古い入口を返し続ける（控えも ? の種類ごとに増える） */
-      const key = url.origin + url.pathname;
-      // ⚠ リダイレクトを経た応答は使わない・控えない（ナビゲーションに返すとブラウザが拒む＝起動できなくなる）
-      const usable = r => (r && !r.redirected ? r : null);
-      const cached = usable(await cache.match(key)) ||
-                     usable(await cache.match('./index.html')) || usable(await cache.match('./'));
-      lastEntryTiming = { at, age: t0 == null ? null : Math.round(t0), open: msBetween(t0, t1), match: msBetween(t1, swNow()), hit: !!cached };
-      // ⚠ res.ok を見てから控える（404や500を焼き付けない）
-      // ⚠ 控えに入れ終わるまでを1つの仕事にする（waitUntil が書き込みの完了まで SW を生かす）。書けなくても応答は返す
-      const refresh = fetch(req).then(async res => {
-        if (res && res.ok && !res.redirected) await cache.put(key, res.clone()).catch(() => {});
-        return res;
-      }).catch(() => null);
-      if (cached) { e.waitUntil(refresh); return cached; }
-      // 控えが無い（初回）：今までどおり通信で取る。取れなければ（リダイレクトを経た応答も）本体の控えへ
-      return usable(await refresh) || (await caches.match('./sotoki_v4.html')) ||
+      timing.open = msBetween(t0, t1);
+      const hit = usable(await cache.match(key)) ||
+                  usable(await cache.match('./index.html')) || usable(await cache.match('./'));
+      timing.match = msBetween(t1, swNow());
+      timing.hit = !!hit;
+      return hit;
+    })().catch(() => null);
+    // ⚠ res.ok を見てから控える（404や500を焼き付けない）。控えに入れ終わるまでを1つの仕事にする。書けなくても応答は返す
+    const store = netP.then(n => n.copy && caches.open(CACHE_NAME).then(c => c.put(key, n.copy))).catch(() => {});
+    e.waitUntil(Promise.all([store, cacheP]));
+    e.respondWith((async () => {
+      const w = await firstUsable(cacheP.then(r => r && { r, via: 'cache' }),
+                                  netP.then(n => (n.copy ? { r: n.res, via: 'net' } : null)));
+      if (w) { timing.via = w.via; return w.r; }
+      timing.via = 'none';
+      // 控えも使える通信も無い：通信の応答（404 等。リダイレクトを経たものは除く）か、本体の控えへ
+      return usable((await netP).res) || (await caches.match('./sotoki_v4.html')) ||
              new Response('オフラインです', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     })());
     return;
@@ -339,32 +369,29 @@ self.addEventListener('fetch', e => {
 
   // HTMLはネットワーク優先。更新が即座に反映されるようにする
   if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
+    /* ⚠ 控えへの書き込みは待たない（#227）。SW が起きて最初の caches.open は iPhone で数秒〜十数秒かかることがあり、
+         待つと「取れた新しい版」を返すのがその分だけ遅れる。写しは届いた時点で作り、書き込みは裏（waitUntil・同期部分で登録）で
+       ⚠ res.ok を必ず見る。404や500を焼き付けると、以後は圏外でも
+         そのエラーが返り「圏外でも画面が立ち上がる」という目的が壊れる */
+    const netP = fetch(req).then(fresh => ({ fresh, copy: fresh && fresh.ok ? fresh.clone() : null })).catch(() => null);
+    e.waitUntil(netP.then(n => {
+      if (n && n.copy && n.fresh.ok) return caches.open(CACHE_NAME).then(cache => cache.put(req, n.copy));
+    }).catch(() => {}));
     e.respondWith((async () => {
-      try {
-        const fresh = await fetch(req);
-        // ⚠ res.ok を必ず見る。404や500を焼き付けると、以後は圏外でも
-        //   そのエラーが返り「圏外でも画面が立ち上がる」という目的が壊れる
-        if (fresh && fresh.ok) {
-          const cache = await caches.open(CACHE_NAME);
-          cache.put(req, fresh.clone());
-        }
-        return fresh;
-      } catch {
-        return (await caches.match(req)) || (await caches.match('./sotoki_v4.html')) ||
-               new Response('オフラインです', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-      }
+      const n = await netP;
+      if (n) return n.fresh;
+      return (await caches.match(req)) || (await caches.match('./sotoki_v4.html')) ||
+             new Response('オフラインです', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     })());
     return;
   }
 
-  // それ以外の同梱ファイルはキャッシュ優先＋裏で更新
+  // それ以外の同梱ファイルは、控えと通信の早い方を返し、裏で控えを更新する（#227・firstUsable の注記）
+  //   通信は今までも毎回出していた（stale-while-revalidate）ので、通信量は増えない
+  const netP = fetch(req).then(res => ({ res, copy: res && res.ok ? res.clone() : null })).catch(() => ({ res: null, copy: null }));
+  e.waitUntil(netP.then(n => n.copy && caches.open(CACHE_NAME).then(c => c.put(req, n.copy))).catch(() => {}));
   e.respondWith((async () => {
-    const cached = await caches.match(req);
-    const fetching = fetch(req).then(res => {
-      if (res && res.ok) caches.open(CACHE_NAME).then(c => c.put(req, res.clone()));
-      return res;
-    }).catch(() => null);
-    return cached || (await fetching) ||
-      new Response('', { status: 504 });
+    const w = await firstUsable(caches.match(req).catch(() => null), netP.then(n => (n.copy ? n.res : null)));
+    return w || (await netP).res || new Response('', { status: 504 });
   })());
 });

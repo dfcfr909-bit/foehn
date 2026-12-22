@@ -222,6 +222,12 @@ const ordered = (m, keys) => {
     out.redirRows = bootRows(redir).map(r => [r.label, r.start, r.dur, r.note]);
     // SW の返事を窓の外で捨てたとき：時刻の差だけ出す
     out.outRows = bootRows({ ...base, hop: { ms: 10710, now: 10700, o: 1000, swOut: -2500 } }).map(r => [r.label, r.start, r.dur, r.note]);
+    // v4.199.0（#227）：SW が控えと通信を競争させる。出どころ（via）と控えの当たり外れ（hit。未確定は null）を分けて言う
+    const viaRow = sw => bootRows({ ...withNav, hop: { ...withNav.hop, sw } }).find(r => r.label === '└ SW の中（控えを開く＋引く）');
+    out.viaNetPending = viaRow({ age: 3, open: null, match: null, hit: null, via: 'net', net: 450 });
+    out.viaNetHit = viaRow({ age: 3, open: 9000, match: 2, hit: true, via: 'net', net: 450 });
+    out.viaCache = viaRow({ age: 3, open: 5, match: 1, hit: true, via: 'cache', net: null });
+    out.viaNone = viaRow({ age: 3, open: 5, match: 1, hit: false, via: 'none', net: null });
     // 旧い入口（nav 無し）
     out.oldRows = bootRows({ ...base, hop: { ms: 1200, now: 700 } }).map(r => r[0] === undefined ? r.label : r.label);
     // 画面（HTML）の取得：応答の始まりが 0 なら分けて読めないと書く（合計は変えない）
@@ -236,6 +242,8 @@ const ordered = (m, keys) => {
       bootAcceptSwEntry(hop, 110000, { age: 1 }),
       bootAcceptSwEntry({ ms: 1 }, 110000, { at: 100050 }),                                   // 旧い入口（o 無し）
       bootAcceptSwEntry(hop, 110000, { at: 100050, age: -3, open: 'x', match: null, hit: 'yes' }),
+      bootAcceptSwEntry(hop, 110000, { at: 100050, age: 3, open: null, match: null, hit: null, via: 'net', net: 450 }),
+      bootAcceptSwEntry(hop, 110000, { at: 100050, age: 3, hit: false, via: 'evil', net: -1 }),
     ];
     return out;
   });
@@ -263,9 +271,16 @@ const ordered = (m, keys) => {
   ok(!q.oldRows.some(l => l.startsWith('└ ')), '純: 旧い入口（nav 無し）では内訳の行を出さない', q.oldRows);
   ok(q.htmlZero.dur === 440 && /分けて読めない/.test(q.htmlZero.note) && !/受信 0\.44/.test(q.htmlZero.note),
     '★純: 画面（HTML）の取得も、応答の始まりが 0 なら分けて読めないと書く（合計は変えない）', q.htmlZero);
-  ok(JSON.stringify(q.acc[0]) === JSON.stringify({ age: 12, open: 8000, match: 900, hit: true }), '★純: SW の返事は時刻の窓の内なら採る', q.acc[0]);
+  ok(JSON.stringify(q.acc[0]) === JSON.stringify({ age: 12, open: 8000, match: 900, hit: true, via: null, net: null, at: 100050 }), '★純: SW の返事は時刻の窓の内なら採る（古い SW は via 無し）', q.acc[0]);
   ok(q.acc.slice(1, 6).every(v => v === null), '★純: 窓の外（前の起動の値）・null・欠けた値・旧い入口は捨てる', q.acc);
-  ok(JSON.stringify(q.acc[6]) === JSON.stringify({ age: null, open: null, match: null, hit: false }), '純: 数でない・負の値は null', q.acc[6]);
+  ok(JSON.stringify(q.acc[6]) === JSON.stringify({ age: null, open: null, match: null, hit: null, via: null, net: null, at: 100050 }), '純: 数でない・負の値は null（hit は true/false 以外を未確定に）', q.acc[6]);
+  ok(q.acc[7] && q.acc[7].via === 'net' && q.acc[7].net === 450 && q.acc[7].hit === null, '★純: 通信が先の返事は via・net を採り、hit は未確定のまま', q.acc[7]);
+  ok(q.acc[8] && q.acc[8].via === null && q.acc[8].net === null && q.acc[8].hit === false, '純: 知らない via・負の net は捨てる', q.acc[8]);
+  ok(q.viaNetPending && q.viaNetPending.dur === null && /開く —・引く —・控えは開き終わらず・通信が先 0\.45/.test(q.viaNetPending.note),
+    '★★純: 通信が先で控えが未確定なら「外れ」と言わず「開き終わらず」（v4.199.0）', q.viaNetPending);
+  ok(q.viaNetHit && q.viaNetHit.dur === 9002 && /控えに当たり・通信が先 0\.45/.test(q.viaNetHit.note), '★純: 後から足した控えの所要と当たりを出す', q.viaNetHit);
+  ok(q.viaCache && /控えに当たり（控えを返した）/.test(q.viaCache.note), '純: 控えが先なら「控えを返した」', q.viaCache);
+  ok(q.viaNone && /控えに外れ・控えも通信も使えず/.test(q.viaNone.note), '純: どちらも使えないとき', q.viaNone);
   ok(s.errors.length === 0, 'A: 例外が出ない', s.errors);
   await s.ctx.close();
 }

@@ -2766,7 +2766,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.198.0</span></a>
+    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.199.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -3137,7 +3137,12 @@ function bootAcceptSwEntry(hop, origin, reply) {
   if (at == null || o == null || org == null) return null;
   if (at < o - 1000 || at > org + 1000) return null;
   const nn = v => { const x = num(v); return x != null && x >= 0 ? x : null; };
-  return { age: nn(reply.age), open: nn(reply.open), match: nn(reply.match), hit: reply.hit === true };
+  /* v4.199.0（#227・sw.js が控えと通信を競争させる）：via＝返した応答の出どころ（'cache'／'net'／'none'。古い SW は無し＝null）、
+     net＝通信の所要。hit は「控えに使える入口があったか」で、通信が先に勝って控えを引き終えていなければ null（未確定）。
+     ⚠ 古い SW は via を持たず hit が true/false だけ（今までどおり読む） */
+  const via = ['cache', 'net', 'none'].includes(reply.via) ? reply.via : null;
+  const hit = reply.hit === true ? true : (reply.hit === false ? false : null);
+  return { age: nn(reply.age), open: nn(reply.open), match: nn(reply.match), hit, via, net: nn(reply.net), at };
 }
 function bootMark(key) {
   if (key in bootTime.m) return;
@@ -14375,6 +14380,7 @@ function refreshMapOpensView() {
 function bootOut(v) { if (!bootTime.done && !bootTime.out) bootTime.out = v; }
 /* 入口の処理の時間を SW に問い合わせる（v4.192.0）。boot の先頭（bootMark('boot') の直後）から呼ぶ。
    ⚠ script の先頭では呼ばない（後で宣言される const の手前＝TDZ）。届かなければ（3秒・古い SW）何もしない */
+const BOOT_SW_REASK_MS = 20000;   // 通信が先に勝った起動で、控えを開く所要をもう一度聞くまで
 function bootAskSwEntry() {
   try {
     if (!bootTime.hop || !(navigator.serviceWorker && navigator.serviceWorker.controller)) return;
@@ -14389,6 +14395,18 @@ function bootAskSwEntry() {
       }
       bootTime.hop.sw = sw;
       bootAmend();   // 記録を閉じた後に届いたら同じ1件に足す（閉じる前なら閉じるときに入る）
+      /* 通信が先に勝った起動（v4.199.0）は、問い合わせの時点で SW がまだ控えを開いている（iPhone で 6〜13 秒）。
+         控えを開く所要は、遅さの原因（控えの大きさ）を見る数なので、20秒後にもう一度だけ聞いて同じ入口の値なら足す */
+      if (sw.via === 'net' && sw.open == null) {
+        setTimeout(() => {
+          swMessage({ type: 'entry-timing' }, 3000).then(r2 => {
+            const sw2 = bootTime.hop && bootAcceptSwEntry(bootTime.hop, origin, r2);
+            if (!sw2 || sw2.at !== sw.at || sw2.open == null) return;
+            bootTime.hop.sw = sw2;
+            bootAmend();
+          }).catch(() => {});
+        }, BOOT_SW_REASK_MS);
+      }
     }).catch(() => {});
   } catch (e) { /* 測れなくても起動は続ける */ }
 }
@@ -14516,7 +14534,13 @@ function bootHopRows(hop) {
   }
   const sw = hop.sw;
   if (sw) {
-    const parts = [sw.hit ? '控えに当たり' : '控えに外れ（通信で取得）', num(sw.age) != null ? `SW は起動して ${bootSec(sw.age)}` : ''].filter(Boolean).join('・');
+    /* v4.199.0：via があれば出どころと控えの当たり外れを分けて言う。無ければ（古い SW の記録）今までどおり */
+    const hitTxt = sw.hit === true ? '控えに当たり' : (sw.hit === false ? '控えに外れ' : '控えは開き終わらず');
+    const src = sw.via === 'net' ? `${hitTxt}・通信が先 ${num(sw.net) != null ? bootSec(sw.net) : '—'}`
+      : sw.via === 'cache' ? `${hitTxt}（控えを返した）${num(sw.net) != null ? `・通信 ${bootSec(sw.net)}` : ''}`
+      : sw.via === 'none' ? `${hitTxt}・控えも通信も使えず`
+      : (sw.hit ? '控えに当たり' : '控えに外れ（通信で取得）');
+    const parts = [src, num(sw.age) != null ? `SW は起動して ${bootSec(sw.age)}` : ''].filter(Boolean).join('・');
     sub('SW の中（控えを開く＋引く）', num(sw.open) != null || num(sw.match) != null ? (num(sw.open) || 0) + (num(sw.match) || 0) : null,
       `開く ${num(sw.open) != null ? bootSec(sw.open) : '—'}・引く ${num(sw.match) != null ? bootSec(sw.match) : '—'}・${parts}`);
   } else if (Number.isFinite(hop.swOut)) {
