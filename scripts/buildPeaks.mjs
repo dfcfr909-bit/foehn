@@ -15,7 +15,7 @@
  * ⚠ OSM の ele は検証していない値。表示だけに使い、判定（state.summitElev）には入れない（ADR-0006）
  *
  *   node scripts/buildPeaks.mjs            … 生成する
- *   node scripts/buildPeaks.mjs --dry-run  … 通信せず、升目の数と問い合わせ文だけ出す
+ *   node scripts/buildPeaks.mjs --dry-run  … 通信せず、県の数と問い合わせ文だけ出す
  */
 import { writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
