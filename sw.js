@@ -101,6 +101,13 @@ function firstUsable(a, b) {
   });
 }
 
+/* 控えが温まったか（#227）。SW が起きて最初の控えの操作は iPhone で 6〜13 秒かかる（2026-12-24 の実測で、山頂の標高タイルが
+   これに詰まり、予報の表示が 9 秒台に延びた）。一度でも開けた後は数 ms なので、タイルは今までどおり控えを先に引く。
+   開けていない間だけ、HEDGE_MS 待っても控えが来なければ通信も出す（通信が増えるのは SW の起動直後だけ） */
+let cacheWarm = false;
+const HEDGE_MS = 250;
+const openCache = name => caches.open(name).then(c => { cacheWarm = true; return c; });
+
 /* 入口の処理の時間（v4.192.0・起動の入口が約10秒の切り分け。**測るだけ**）。
    iPhone では SW が返した応答の Navigation Timing が欠ける（応答の始まりが 0）ので、SW の中で測る。
    本体の起動の内訳が message 'entry-timing' で問い合わせる。前の起動の値かどうかは本体が at で判定する。
@@ -294,23 +301,43 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
 
   // 地図タイルはcache-first（訪問済みのぶんが圏外でも出るように）
+  //   ⚠ ただし SW が起きて控えがまだ一度も開けていない間だけは、通信も出して早い方を使う（cacheWarm・HEDGE_MS の注記）
   if (isTileRequest(url)) {
     e.respondWith((async () => {
       // 保存した山域を先に引く（LRU に押し出されない・圏外でも出る）
       // ⚠ 読めなくても（例外）LRU・ネットへ進む。ここで落とすとタイルが全部出なくなる
-      try { const saved = await (await caches.open(AREA_CACHE)).match(req.url); if (saved) return saved; } catch (err) { /* 先へ */ }
-      const cache = await caches.open(TILE_CACHE);
-      const hit = await cache.match(req.url);
-      if (hit) {
-        e.waitUntil(touchTile(req.url).catch(() => {}));
-        return hit;                       // ヒットしたら裏でも取り直さない
+      const fromCache = (async () => {
+        try { const saved = await (await openCache(AREA_CACHE)).match(req.url); if (saved) return { r: saved, lru: false }; } catch (err) { /* 先へ */ }
+        const hit = await (await openCache(TILE_CACHE)).match(req.url);
+        return hit ? { r: hit, lru: true } : null;
+      })().catch(() => null);
+      const useHit = h => {
+        if (h.lru) e.waitUntil(touchTile(req.url).catch(() => {}));
+        return h.r;                       // ヒットしたら裏でも取り直さない
+      };
+      // 不透明レスポンス(opaque)はサイズが0に見えLRUが破綻するので保存しない
+      const store = res => { if (res && res.ok && res.type !== 'opaque') e.waitUntil(putTile(req.url, res.clone()).catch(() => {})); };
+
+      if (cacheWarm) {
+        const h = await fromCache;
+        if (h) return useHit(h);
+      } else {
+        // 控えが開くのを HEDGE_MS だけ待つ。間に合わなければ通信も出し、早く使える方を返す
+        const early = await Promise.race([fromCache, new Promise(r => setTimeout(() => r(undefined), HEDGE_MS))]);
+        if (early) return useHit(early);
+        if (early === undefined) {
+          const netP = fetch(req).catch(() => null);
+          const w = await firstUsable(fromCache.then(h => h && { h }),
+                                      netP.then(res => (res && (res.ok || res.type === 'opaque') ? { res } : null)));
+          if (w && w.h) return useHit(w.h);
+          if (w) { store(w.res); return w.res; }
+          return (await netP) || new Response('', { status: 504 });
+        }
+        // early === null：控えは間に合って外れ。下の通信へ（今までどおり）
       }
       try {
         const res = await fetch(req);
-        // 不透明レスポンス(opaque)はサイズが0に見えLRUが破綻するので保存しない
-        if (res && res.ok && res.type !== 'opaque') {
-          e.waitUntil(putTile(req.url, res.clone()).catch(() => {}));
-        }
+        store(res);
         return res;
       } catch (err) {
         return new Response('', { status: 504 });
@@ -343,7 +370,7 @@ self.addEventListener('fetch', e => {
       return { res, copy: res && res.ok && !res.redirected ? res.clone() : null };
     }).catch(() => ({ res: null, copy: null }));
     const cacheP = (async () => {
-      const cache = await caches.open(CACHE_NAME);
+      const cache = await openCache(CACHE_NAME);
       const t1 = swNow();
       timing.open = msBetween(t0, t1);
       const hit = usable(await cache.match(key)) ||

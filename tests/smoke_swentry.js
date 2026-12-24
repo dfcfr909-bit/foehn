@@ -358,6 +358,69 @@ const SHELL = 'sotoki-v2';
     }
   }
 
+  /* ---------- 8. 地図タイル：SW の起動直後で控えが開けない間だけ、通信も出す（#227・2026-12-24） ---------- */
+  {
+    const TILE = 'https://cyberjapandata.gsi.go.jp/xyz/dem_png/14/14000/6000.png';
+    const fireTile = sw => {
+      let responded; const waited = [];
+      const req = { method: 'GET', url: TILE, mode: 'cors', headers: { get: () => '' } };
+      sw.handlers.fetch({ request: req, respondWith: p => { responded = p; }, waitUntil: p => { waited.push(p); } });
+      return { responded, waited };
+    };
+    const slow = sw => {
+      let release; const gate = new Promise(r => { release = r; });
+      const realOpen = sw.caches.open;
+      sw.caches.open = async name => { await gate; return realOpen(name); };
+      return () => release();
+    };
+    const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r('待たされた'), ms))]);
+    // 控えが開けない・通信はすぐ → 通信のタイル（0.25 秒ほどで）
+    {
+      let hits = 0;
+      const sw = loadSw({ fetchImpl: async () => { hits++; return makeResponse('通信のタイル'); } });
+      await (await sw.caches.open('sotoki-tiles-v1')).put(TILE, makeResponse('控えのタイル'));
+      const open = slow(sw);
+      const f = fireTile(sw);
+      const res = await within(f.responded, 800);
+      ok(res && res.body === '通信のタイル' && hits === 1, '★★★タイルは控えが開けなければ 0.25 秒ほどで通信のものを返す（標高が予報を待たせない）', { body: res && res.body, hits });
+      ok(f.waited.length === 1, '通信で取れたタイルは裏で控えに入れる（waitUntil）', f.waited.length);
+      open(); await settle();   // ⚠ 裏の仕事は待たない（偽の indexedDB は返事をしない）
+    }
+    // 控えがすぐ開けて当たり → 通信しない（cache-first のまま）
+    {
+      let hits = 0;
+      const sw = loadSw({ fetchImpl: async () => { hits++; return makeResponse('通信のタイル'); } });
+      await (await sw.caches.open('sotoki-tiles-v1')).put(TILE, makeResponse('控えのタイル'));
+      const res = await fireTile(sw).responded;
+      ok(res && res.body === '控えのタイル' && hits === 0, '★★タイルは控えが間に合えば通信しない', { body: res && res.body, hits });
+      // 温まった後は、控えが遅くても待つ（通信を増やさない）
+      const open = slow(sw);
+      const f = fireTile(sw);
+      setTimeout(open, 400);
+      const res2 = await within(f.responded, 1500);
+      ok(res2 && res2.body === '控えのタイル' && hits === 0, '★温まった後は通信を足さない（控えを待つ）', { body: res2 && res2.body, hits });
+    }
+    // 控えが開けない・圏外 → 控えを待って返す
+    {
+      const sw = loadSw({ fetchImpl: async () => { throw new Error('圏外'); } });
+      await (await sw.caches.open('sotoki-areas-v1')).put(TILE, makeResponse('保存した山域のタイル'));
+      const open = slow(sw);
+      const f = fireTile(sw);
+      setTimeout(open, 400);
+      const res = await within(f.responded, 1500);
+      ok(res && res.body === '保存した山域のタイル', '★★タイルは圏外なら控え（保存した山域）を待って返す', res && res.body);
+    }
+    // 控えが開けない・通信が 404・控えに無い → 404
+    {
+      const sw = loadSw({ fetchImpl: async () => makeResponse('Not Found', 404) });
+      const open = slow(sw);
+      const f = fireTile(sw);
+      setTimeout(open, 400);
+      const res = await within(f.responded, 1500);
+      ok(res && res.status === 404, 'タイルは控えにも無く通信が 404 ならその応答', res && res.status);
+    }
+  }
+
   if (fails.length) {
     console.log(`FAILED ${fails.length}件:`);
     for (const f of fails) console.log('  ✗ ' + f);
