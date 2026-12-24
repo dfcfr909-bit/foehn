@@ -55,7 +55,7 @@ function loadSw({ base = '/', fetchImpl, noHref = false, perf = null }) {
   };
   const ctx = { self, caches, indexedDB: { open: () => ({}) }, fetch: fetchImpl, URL,
     Response: class { constructor(body, init) { Object.assign(this, init || {}); this.body = body; this.ok = false; } },
-    setTimeout, clearTimeout, setImmediate, Promise, console };
+    setTimeout, clearTimeout, setImmediate, Promise, console, AbortController };
   if (perf) ctx.performance = perf;   // 既定は performance 無し（無い環境でも落ちないことを見る）
   ctx.globalThis = ctx;
   vm.createContext(ctx);
@@ -399,6 +399,20 @@ const SHELL = 'sotoki-v2';
       setTimeout(open, 400);
       const res2 = await within(f.responded, 1500);
       ok(res2 && res2.body === '控えのタイル' && hits === 0, '★温まった後は通信を足さない（控えを待つ）', { body: res2 && res2.body, hits });
+    }
+    // 控えが開けない・控えが通信より先に来た → 控えを返し、通信は打ち切る
+    {
+      let aborted = false;
+      const sw = loadSw({ fetchImpl: (r, opt) => new Promise((res, rej) => {
+        if (opt && opt.signal) opt.signal.addEventListener('abort', () => { aborted = true; rej(new Error('abort')); });
+        setTimeout(() => res(makeResponse('通信のタイル')), 600);
+      }) });
+      await (await sw.caches.open('sotoki-tiles-v1')).put(TILE, makeResponse('控えのタイル'));
+      const open = slow(sw);
+      const f = fireTile(sw);
+      setTimeout(open, 350);
+      const res = await within(f.responded, 1500);
+      ok(res && res.body === '控えのタイル' && aborted, '★控えが通信より先なら控えを返し、通信を打ち切る', { body: res && res.body, aborted });
     }
     // 控えが開けない・圏外 → 控えを待って返す
     {

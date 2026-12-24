@@ -103,7 +103,8 @@ function firstUsable(a, b) {
 
 /* 控えが温まったか（#227）。SW が起きて最初の控えの操作は iPhone で 6〜13 秒かかる（2026-12-24 の実測で、山頂の標高タイルが
    これに詰まり、予報の表示が 9 秒台に延びた）。一度でも開けた後は数 ms なので、タイルは今までどおり控えを先に引く。
-   開けていない間だけ、HEDGE_MS 待っても控えが来なければ通信も出す（通信が増えるのは SW の起動直後だけ） */
+   開けていない間だけ、HEDGE_MS 待っても控えが来なければ通信も出す。
+   ⚠ 通信が増えるのは SW の起動直後（控えが開くまでの数秒〜十数秒）だけだが、その間は控えにあるタイルも通信が先に勝てば取り直す。控えが先なら通信は打ち切る */
 let cacheWarm = false;
 const HEDGE_MS = 250;
 const openCache = name => caches.open(name).then(c => { cacheWarm = true; return c; });
@@ -326,10 +327,12 @@ self.addEventListener('fetch', e => {
         const early = await Promise.race([fromCache, new Promise(r => setTimeout(() => r(undefined), HEDGE_MS))]);
         if (early) return useHit(early);
         if (early === undefined) {
-          const netP = fetch(req).catch(() => null);
+          // 控えが勝ったら通信は打ち切る（控えにあるタイルを取り直す通信を減らす）
+          const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+          const netP = fetch(req, ctl ? { signal: ctl.signal } : undefined).catch(() => null);
           const w = await firstUsable(fromCache.then(h => h && { h }),
                                       netP.then(res => (res && (res.ok || res.type === 'opaque') ? { res } : null)));
-          if (w && w.h) return useHit(w.h);
+          if (w && w.h) { if (ctl) ctl.abort(); return useHit(w.h); }
           if (w) { store(w.res); return w.res; }
           return (await netP) || new Response('', { status: 504 });
         }
