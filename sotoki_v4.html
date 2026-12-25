@@ -18105,7 +18105,7 @@ async function map3dBaseTile(params, abort) {
 const OFM_BASE = 'https://tiles.openfreemap.org/planet';
 let ofmTemplate = OFM_BASE + '/latest/{z}/{x}/{y}.pbf', ofmJson = null;
 const map3dOsmCache = new Map();                     // 'z/x/y' → Promise<ArrayBuffer>（地面用と文字用の2つの源で共有・上限48）
-const map3dOsmHave = new Set();                      // 取れたタイルの 'z/x/y'（繋がらないときに、いま見ている所が出ているかを見る）
+const map3dOsmHave = new Set(), map3dOsmBusy = new Set();   // 取れた／いま取っているタイルの 'z/x/y'（繋がらないときに、いま見ている所が出ているかを見る）
 const MAP3D_OSM_CACHE_MAX = 48, MAP3D_OSM_TIMEOUT_MS = 30000;
 async function map3dOsmGet(z, x, y) {
   const at = t => t.replace('{z}', z).replace('{x}', x).replace('{y}', y);
@@ -18118,9 +18118,11 @@ async function map3dOsmGet(z, x, y) {
 async function map3dOsmRead(at, signal) {
   let r = await map3dFetch(at(ofmTemplate), signal);
   if (r.missing) {
-    if (!ofmJson) ofmJson = fetch(OFM_BASE).then(x => { if (!x.ok) throw new Error('HTTP ' + x.status); return x.json(); })
+    // 全部のタイルが待つので、1枚の signal ではなく専用の時間切れを付ける
+    const jc = new AbortController(), jt = setTimeout(() => jc.abort(), MAP3D_OSM_TIMEOUT_MS);
+    if (!ofmJson) ofmJson = fetch(OFM_BASE, { signal: jc.signal }).then(x => { if (!x.ok) throw new Error('HTTP ' + x.status); return x.json(); })
       .then(j => { if (!j.tiles || !j.tiles[0]) throw new Error('形が違う'); return j.tiles[0]; }).catch(() => { ofmJson = null; return null; });
-    const t = await ofmJson;
+    const t = await ofmJson; clearTimeout(jt);
     if (t && t !== ofmTemplate) { r = await map3dFetch(at(t), signal); if (r.blob) ofmTemplate = t; }   // 取れたときだけ乗り換える
   }
   if (!r.blob) throw map3dNetError();
@@ -18129,35 +18131,35 @@ async function map3dOsmRead(at, signal) {
 async function map3dOsmTile(params) {
   const m = /^ofm:\/\/(\d+)\/(\d+)\/(\d+)/.exec(params.url);
   if (!m) throw new Error('bad url');
-  const key = m.slice(1).join('/');
+  const key = m.slice(1).join('/'), map = map3dState.map;
   let p = map3dOsmCache.get(key);
   if (!p) {
     // 取り消しの signal は渡さない（もう一方の源が使う。地形の map3dDemTile と同じ）
     p = map3dOsmGet(m[1], m[2], m[3]);
-    map3dOsmCache.set(key, p);
-    p.catch(() => { if (map3dOsmCache.get(key) === p) map3dOsmCache.delete(key); });
+    map3dOsmCache.set(key, p); map3dOsmBusy.add(key);
+    p.catch(() => { if (map3dOsmCache.get(key) === p) map3dOsmCache.delete(key); }).finally(() => map3dOsmBusy.delete(key));
     if (map3dOsmCache.size > MAP3D_OSM_CACHE_MAX) map3dOsmCache.delete(map3dOsmCache.keys().next().value);
   }
   try {
     const data = (await p).slice(0);   // 写しを渡す（渡した先の worker へ移され、元が空になる）
-    map3dOsmHave.add(key);
+    if (map3dState.map === map) map3dOsmHave.add(key);
     return { data };
-  } catch (e) { map3dOnOsmFail(); throw e; }
+  } catch (e) { if (map3dState.map === map) map3dOnOsmFail(); throw e; }   // 閉じて開き直した後に届いた前の回の失敗は数えない
 }
 /* 取れなかったとき。いま見ている所（画面の中心）の地図が1枚も無ければ標準地図に替え、端が欠けただけなら案内だけ出す。
    ⚠ 覚えた選択（osm）は変えない。次に開くとき・「OSM」を押したときにまた試す */
 const MAP3D_OSM_FAIL_MS = 1200;   // ほかのタイルの結果を待つ（1枚の失敗だけで替えない）
 let map3dOsmTimer = null;
-function map3dOsmCovers(map) {
+function map3dOsmCovers(map, set = map3dOsmHave) {
   const c = map.getCenter();
   for (let z = Math.min(14, Math.max(0, Math.floor(map.getZoom()))), d = 0; d <= 3 && z - d >= 0; d++) {
     const n = 2 ** (z - d), r = c.lat * Math.PI / 180;
-    if (map3dOsmHave.has(`${z - d}/${Math.floor((c.lng + 180) / 360 * n)}/${Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n)}`)) return true;
+    if (set.has(`${z - d}/${Math.floor((c.lng + 180) / 360 * n)}/${Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n)}`)) return true;
   }
   return false;
 }
 function map3dOnOsmFail() {
-  if (map3dOsmTimer || map3dState.base !== 'osm') return;
+  if (map3dOsmTimer || !map3dState.map || map3dState.base !== 'osm') return;
   map3dOsmTimer = setTimeout(() => {
     map3dOsmTimer = null;
     const map = map3dState.map;
@@ -18168,6 +18170,7 @@ function map3dOnOsmFail() {
       map3dState.osmFail = true;
       return;
     }
+    if (map3dOsmCovers(map, map3dOsmBusy)) { map3dOnOsmFail(); return; }   // 中心はまだ取っている途中（遅いだけ）。30秒で切れるので必ず終わる
     map3dApplyBase('std');
     map3dState.osmFail = true;   // 開き終わったとき（load）に案内を消さない
     map3dMsg((off ? '圏外なので' : 'OSM の地図につながらないので') + '標準地図に替えました');
@@ -18187,6 +18190,7 @@ const MAP3D_POI = {
   park: ['park', 'park'], garden: ['garden', 'park'], campsite: ['campsite', 'park'], golf: ['golf', 'park'], winter_sports: ['skiing', 'park'], picnic_site: ['picnic-site', 'park'], viewpoint: ['viewpoint', 'park'],
 };
 const MAP3D_POI_SUB = ['convenience', 'hot_spring', 'public_bath', 'viewpoint', 'bakery'];   // class でなく subclass で見る種類
+const MAP3D_POI_DROP = ['optician', 'hearing_aids', 'medical_supply', 'chemist', 'massage'];   // 「店」の中の医療・薬・施術まわり（名前では落ちない）
 const MAP3D_MEDICAL_WORDS = ['病院', '医院', 'クリニック', '診療所', '歯科', '医科', '医療', '療養所', '整骨', '接骨', '薬局', '内科', '外科', '眼科', '小児科', '皮膚科', '耳鼻', '産婦人科', '精神科', '保健', '救急',
   '心療', '透析', '調剤', 'メディカル', 'ホスピタル', 'hospital', 'clinic', 'medical', 'dental', 'pharmacy'];
 // 記号の絵柄。Maki 8.2.0（https://github.com/mapbox/maki）の SVG のパス。CC0 1.0（改変・再配布とも自由）。15×15 の座標
@@ -18294,7 +18298,7 @@ function map3dOsmLayers() {
     S('rail', 'transportation', 'line', cls('rail', 'transit'), { 'line-color': '#8d9196', 'line-width': w(8, 0.8, 14, 3, 17, 6) }),
     S('rail-in', 'transportation', 'line', cls('rail', 'transit'), { 'line-color': '#ffffff', 'line-width': w(11, 0.4, 14, 1.8, 17, 4), 'line-dasharray': [4, 4] }, { minzoom: 11 }),
     // ここから立つもの（記号・文字）。後の層ほど先に場所を取る
-    S('poi', 'poi', 'symbol', ['all', ['match', key, Object.keys(MAP3D_POI), true, false],
+    S('poi', 'poi', 'symbol', ['all', ['match', key, Object.keys(MAP3D_POI), true, false], ['match', ['get', 'subclass'], MAP3D_POI_DROP, false, true],
       ['any', ['!', cls('parking', 'toilets', 'bus', 'railway')], ['!=', MAP3D_NAME, '']],   // 名前の無い駐車場・トイレ・バス停・駅は出さない
       ['any', ['!', cls('bus')], ['>=', ['zoom'], 15]],
       ['any', ['>=', ['zoom'], 15], ['<=', rank, 24], cls('railway', 'aerialway')], ok],     // 遠目では、近くに多くある種類を間引く
@@ -18468,7 +18472,10 @@ function map3dApplyBase(id) {
   const map = map3dState.map, src = map && map.getSource('base');
   if (!map) return;
   // スタイルごと替えると山名の層も消えるが、style.load で map3dSyncPeaks が足し直す（diff では style.load が来ない）
-  if (swap || !src || typeof src.setTiles !== 'function') map.setStyle(map3dStyle(), { diff: false });
+  if (swap || !src || typeof src.setTiles !== 'function') {
+    clearTimeout(map3dOsmTimer); map3dOsmTimer = null; map3dOsmHave.clear();   // 源ごと作り直すので、取れた記録もやり直す
+    map.setStyle(map3dStyle(), { diff: false });
+  }
   else src.setTiles([`gsimap://${id}/{z}/{x}/{y}`]);
 }
 // 北を上・傾き 70° に戻す（MapLibre の方位ボタンは傾きを 0＝真上に戻すので、別に置く）

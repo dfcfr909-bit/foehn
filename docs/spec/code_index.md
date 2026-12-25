@@ -4,9 +4,9 @@
 > 関数・定数を足す・消す・改名したら作り直す（`tests/smoke_codeindex.mjs` が顔ぶれのずれで落とす。行番号のずれでは落とさない）。
 > 説明・地雷・「なぜ」は手書きの [`code_map.md`](code_map.md) と `docs/adr/`。ここは「どこに何があり、誰が使うか」だけ。
 
-- `sotoki_v4.html`：18,933行／本体の `<script>` は 3117〜18930 行
-- トップレベルの宣言 1209（関数 859・定数と状態 350）／ブロック 41
-- `code_map.md` に説明があるもの：704／1209（📝 印）
+- `sotoki_v4.html`：18,940行／本体の `<script>` は 3117〜18937 行
+- トップレベルの宣言 1210（関数 859・定数と状態 351）／ブロック 41
+- `code_map.md` に説明があるもの：705／1210（📝 印）
 - **参照元**＝その名前を使っているトップレベルの関数（推定。文字列の中の `onclick="名前()"` も数える。コメントは除く）。
   変更の影響範囲を見るときの手がかりで、網羅は保証しない。`（HTML）` は `<script>` の外（マークアップ）、`（トップレベル）` は関数の外の文（起動時の登録など）からの参照
 - 参照元が 0 のもの＝どこからも呼ばれていない候補（起動時に1回だけ動くものや、テストからだけ使うものもある）
@@ -48,9 +48,9 @@
 - 行 17634：新雪ランキング（直近24hの新雪＋今夜〜明朝12hの予想降雪）（13）
 - 行 17842：LOCALSTORAGE – 最終地点（2）
 - 行 17853：LOADING OVERLAY（2）
-- 行 17907：3Dで見る（段1・ADR-0021）（84）
-- 行 18707：天気図（気象庁の速報天気図・予想天気図）（13）
-- 行 18849：AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）（4）
+- 行 17907：3Dで見る（段1・ADR-0021）（85）
+- 行 18714：天気図（気象庁の速報天気図・予想天気図）（13）
+- 行 18856：AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）（4）
 
 ## 起動の内訳の計測（v4.185.0・#227）
 
@@ -1417,7 +1417,7 @@
 | `MAP3D_PITCH` | 定数 | 17921 | 3：`map3dState`、`openMap3d`、`resetMap3dView` |
 | `MAP3D_DEM_MAXZOOM` | 定数 | 17922 | 1：`map3dStyle` |
 | `MAP3D_BASES` 📝 | 定数 | 17924 | 7：`map3dApplyBase`、`map3dBaseTile`、`map3dPaintControls`、`map3dStyle`、`openMap3d`、`setMap3dBase` ほか1 |
-| `map3dState` 📝 | 状態 | 17930 | 29：`closeMap3d`、`map3dAddPoiIcons`、`map3dApplyBase`、`map3dBackToHeading`、`map3dDemTile`、`map3dDrawMe` ほか23 |
+| `map3dState` 📝 | 状態 | 17930 | 30：`closeMap3d`、`map3dAddPoiIcons`、`map3dApplyBase`、`map3dBackToHeading`、`map3dDemTile`、`map3dDrawMe` ほか24 |
 | `MAP3D_DEM_CACHE_MAX` | 定数 | 17934 | 2：`map3dDemTile`、`map3dParentFilled` |
 | `map3dLoadPrefs` | 関数 | 17936 | 1：`openMap3d` |
 | `map3dSavePrefs` | 関数 | 17940 | 3：`setMap3dBase`、`setMap3dExag`、`toggleMap3dPeaks` |
@@ -1440,90 +1440,91 @@
 | `MAP3D_OSM_CACHE_MAX` | 定数 | 18109 | 1：`map3dOsmTile` |
 | `map3dOsmGet` 📝 | 関数 | 18110 | 1：`map3dOsmTile` |
 | `map3dOsmRead` 📝 | 関数 | 18118 | 1：`map3dOsmGet` |
-| `map3dOsmTile` 📝 | 関数 | 18129 | 1：`map3dLoadLib` |
-| `MAP3D_OSM_FAIL_MS` | 定数 | 18149 | 1：`map3dOnOsmFail` |
-| `map3dOsmCovers` 📝 | 関数 | 18151 | 1：`map3dOnOsmFail` |
-| `map3dOnOsmFail` 📝 | 関数 | 18159 | 1：`map3dOsmTile` |
-| `MAP3D_TONES` 📝 | 定数 | 18178 | 3：`map3dOsmLayers`、`map3dPoiIcon`、`map3dSyncOnsen` |
-| `MAP3D_POI` 📝 | 定数 | 18179 | 3：`map3dAddPoiIcons`、`map3dOsmLayers`、`map3dPoiIcon` |
-| `MAP3D_POI_SUB` | 定数 | 18189 | 1：`map3dOsmLayers` |
-| `MAP3D_MEDICAL_WORDS` 📝 | 定数 | 18190 | 1：`map3dNotMedical` |
-| `MAP3D_ICON_PATHS` 📝 | 定数 | 18193 | 1：`map3dPoiIcon` |
-| `map3dPoiIcon` 📝 | 関数 | 18236 | 1：`map3dAddPoiIcons` |
-| `map3dAddPoiIcons` 📝 | 関数 | 18248 | 1：`openMap3d` |
-| `MAP3D_NAME` | 定数 | 18252 | 2：`map3dLabel`、`map3dOsmLayers` |
-| `map3dNotMedical` | 関数 | 18253 | 2：`map3dOsmLayers`、`map3dSyncOnsen` |
-| `MAP3D_FADE` | 定数 | 18255 | 4：`MAP3D_HALO`、`map3dOsmLayers`、`map3dSyncOnsen`、`map3dSyncPeaks` |
-| `MAP3D_HALO` | 定数 | 18256 | 2：`map3dOsmLayers`、`map3dSyncOnsen` |
-| `map3dLabel` | 関数 | 18257 | 2：`map3dOsmLayers`、`map3dPoiLayout` |
-| `map3dPoiLayout` | 関数 | 18258 | 2：`map3dOsmLayers`、`map3dSyncOnsen` |
-| `map3dOsmLayers` 📝 | 関数 | 18259 | 1：`map3dStyle` |
-| `map3dSyncOnsen` 📝 | 関数 | 18308 | 1：`openMap3d` |
-| `map3dShowDemFail` | 関数 | 18320 | 1：`map3dDemTile` |
-| `map3dWebGL` | 関数 | 18325 | 1：`openMap3d` |
-| `map3dLoadLib` 📝 | 関数 | 18328 | 1：`openMap3d` |
-| `map3dPaintControls` | 関数 | 18348 | 4：`map3dApplyBase`、`openMap3d`、`setMap3dExag`、`toggleMap3dPeaks` |
-| `MAP3D_SKY` 📝 | 定数 | 18361 | 1：`map3dStyle` |
-| `map3dStyle` | 関数 | 18362 | 2：`map3dApplyBase`、`openMap3d` |
-| `isMap3dOpen` 📝 | 関数 | 18383 | 2：`openMap3d`、`toggleMap3dFollow` |
-| `openMap3d` 📝 | 関数 | 18384 | 1：（HTML） |
-| `closeMap3d` 📝 | 関数 | 18438 | 1：（HTML） |
-| `setMap3dBase` 📝 | 関数 | 18451 | 1：（HTML） |
-| `map3dApplyBase` 📝 | 関数 | 18464 | 2：`map3dOnOsmFail`、`setMap3dBase` |
-| `resetMap3dView` 📝 | 関数 | 18475 | 1：（HTML） |
-| `MAP3D_PEAK_MIN_ZOOM` | 定数 | 18487 | 1：`map3dSyncPeaks` |
-| `map3dPeakGeojson` 📝 | 関数 | 18488 | 1：`map3dSyncPeaks` |
-| `map3dPeakIcon` 📝 | 関数 | 18494 | 1：`map3dSyncPeaks` |
-| `map3dSyncPeaks` 📝 | 関数 | 18502 | 2：`openMap3d`、`toggleMap3dPeaks` |
-| `toggleMap3dPeaks` 📝 | 関数 | 18523 | 1：（HTML） |
-| `MAP3D_HOLD_MS` | 定数 | 18538 | 1：`map3dSyncCamera` |
-| `MAP3D_CAM_MS` | 定数 | 18539 | 1：`map3dSyncCamera` |
-| `map3dPaintFollow` 📝 | 関数 | 18540 | 6：`closeMap3d`、`map3dBackToHeading`、`map3dOnUserRotate`、`map3dPaintControls`、`map3dSetFollow`、`resetMap3dView` |
-| `map3dGestureActive` 📝 | 関数 | 18550 | 1：`map3dSyncCamera` |
-| `map3dOnUserMove` 📝 | 関数 | 18553 | 2：`openMap3d`、`resetMap3dView` |
-| `map3dOnUserRotate` 📝 | 関数 | 18557 | 1：`openMap3d` |
-| `map3dBackToHeading` 📝 | 関数 | 18567 | 1：（HTML） |
-| `map3dSetFollow` 📝 | 関数 | 18572 | 3：`map3dOnStopTracking`、`openMap3d`、`toggleMap3dFollow` |
-| `toggleMap3dFollow` 📝 | 関数 | 18585 | 1：（HTML） |
-| `map3dDrawMe` 📝 | 関数 | 18601 | 3：`map3dOnGeo`、`map3dOnHeading`、`openMap3d` |
-| `map3dTurnMe` 📝 | 関数 | 18620 | 2：`map3dDrawMe`、`openMap3d` |
-| `MAP3D_FADE_PX` | 定数 | 18628 | 1：`map3dFadeNow` |
-| `map3dFade` 📝 | 関数 | 18631 | 3：`map3dDrawMe`、`map3dOnStopTracking`、`openMap3d` |
-| `map3dFadeNow` 📝 | 関数 | 18635 | 1：`map3dFade` |
-| `map3dSyncCamera` 📝 | 関数 | 18655 | 5：`map3dBackToHeading`、`map3dOnGeo`、`map3dOnHeading`、`map3dOnUserMove`、`map3dSetFollow` |
-| `map3dOnStopTracking` 📝 | 関数 | 18685 | 1：`stopTracking` |
-| `map3dOnGeo` 📝 | 関数 | 18690 | 1：`onGeoUpdate` |
-| `map3dOnHeading` 📝 | 関数 | 18691 | 1：`setHeading` |
-| `setMap3dExag` 📝 | 関数 | 18699 | 1：（HTML） |
+| `map3dOsmTile` 📝 | 関数 | 18131 | 1：`map3dLoadLib` |
+| `MAP3D_OSM_FAIL_MS` | 定数 | 18151 | 1：`map3dOnOsmFail` |
+| `map3dOsmCovers` 📝 | 関数 | 18153 | 1：`map3dOnOsmFail` |
+| `map3dOnOsmFail` 📝 | 関数 | 18161 | 1：`map3dOsmTile` |
+| `MAP3D_TONES` 📝 | 定数 | 18181 | 3：`map3dOsmLayers`、`map3dPoiIcon`、`map3dSyncOnsen` |
+| `MAP3D_POI` 📝 | 定数 | 18182 | 3：`map3dAddPoiIcons`、`map3dOsmLayers`、`map3dPoiIcon` |
+| `MAP3D_POI_SUB` | 定数 | 18192 | 1：`map3dOsmLayers` |
+| `MAP3D_POI_DROP` 📝 | 定数 | 18193 | 1：`map3dOsmLayers` |
+| `MAP3D_MEDICAL_WORDS` 📝 | 定数 | 18194 | 1：`map3dNotMedical` |
+| `MAP3D_ICON_PATHS` 📝 | 定数 | 18197 | 1：`map3dPoiIcon` |
+| `map3dPoiIcon` 📝 | 関数 | 18240 | 1：`map3dAddPoiIcons` |
+| `map3dAddPoiIcons` 📝 | 関数 | 18252 | 1：`openMap3d` |
+| `MAP3D_NAME` | 定数 | 18256 | 2：`map3dLabel`、`map3dOsmLayers` |
+| `map3dNotMedical` | 関数 | 18257 | 2：`map3dOsmLayers`、`map3dSyncOnsen` |
+| `MAP3D_FADE` | 定数 | 18259 | 4：`MAP3D_HALO`、`map3dOsmLayers`、`map3dSyncOnsen`、`map3dSyncPeaks` |
+| `MAP3D_HALO` | 定数 | 18260 | 2：`map3dOsmLayers`、`map3dSyncOnsen` |
+| `map3dLabel` | 関数 | 18261 | 2：`map3dOsmLayers`、`map3dPoiLayout` |
+| `map3dPoiLayout` | 関数 | 18262 | 2：`map3dOsmLayers`、`map3dSyncOnsen` |
+| `map3dOsmLayers` 📝 | 関数 | 18263 | 1：`map3dStyle` |
+| `map3dSyncOnsen` 📝 | 関数 | 18312 | 1：`openMap3d` |
+| `map3dShowDemFail` | 関数 | 18324 | 1：`map3dDemTile` |
+| `map3dWebGL` | 関数 | 18329 | 1：`openMap3d` |
+| `map3dLoadLib` 📝 | 関数 | 18332 | 1：`openMap3d` |
+| `map3dPaintControls` | 関数 | 18352 | 4：`map3dApplyBase`、`openMap3d`、`setMap3dExag`、`toggleMap3dPeaks` |
+| `MAP3D_SKY` 📝 | 定数 | 18365 | 1：`map3dStyle` |
+| `map3dStyle` | 関数 | 18366 | 2：`map3dApplyBase`、`openMap3d` |
+| `isMap3dOpen` 📝 | 関数 | 18387 | 2：`openMap3d`、`toggleMap3dFollow` |
+| `openMap3d` 📝 | 関数 | 18388 | 1：（HTML） |
+| `closeMap3d` 📝 | 関数 | 18442 | 1：（HTML） |
+| `setMap3dBase` 📝 | 関数 | 18455 | 1：（HTML） |
+| `map3dApplyBase` 📝 | 関数 | 18468 | 2：`map3dOnOsmFail`、`setMap3dBase` |
+| `resetMap3dView` 📝 | 関数 | 18482 | 1：（HTML） |
+| `MAP3D_PEAK_MIN_ZOOM` | 定数 | 18494 | 1：`map3dSyncPeaks` |
+| `map3dPeakGeojson` 📝 | 関数 | 18495 | 1：`map3dSyncPeaks` |
+| `map3dPeakIcon` 📝 | 関数 | 18501 | 1：`map3dSyncPeaks` |
+| `map3dSyncPeaks` 📝 | 関数 | 18509 | 2：`openMap3d`、`toggleMap3dPeaks` |
+| `toggleMap3dPeaks` 📝 | 関数 | 18530 | 1：（HTML） |
+| `MAP3D_HOLD_MS` | 定数 | 18545 | 1：`map3dSyncCamera` |
+| `MAP3D_CAM_MS` | 定数 | 18546 | 1：`map3dSyncCamera` |
+| `map3dPaintFollow` 📝 | 関数 | 18547 | 6：`closeMap3d`、`map3dBackToHeading`、`map3dOnUserRotate`、`map3dPaintControls`、`map3dSetFollow`、`resetMap3dView` |
+| `map3dGestureActive` 📝 | 関数 | 18557 | 1：`map3dSyncCamera` |
+| `map3dOnUserMove` 📝 | 関数 | 18560 | 2：`openMap3d`、`resetMap3dView` |
+| `map3dOnUserRotate` 📝 | 関数 | 18564 | 1：`openMap3d` |
+| `map3dBackToHeading` 📝 | 関数 | 18574 | 1：（HTML） |
+| `map3dSetFollow` 📝 | 関数 | 18579 | 3：`map3dOnStopTracking`、`openMap3d`、`toggleMap3dFollow` |
+| `toggleMap3dFollow` 📝 | 関数 | 18592 | 1：（HTML） |
+| `map3dDrawMe` 📝 | 関数 | 18608 | 3：`map3dOnGeo`、`map3dOnHeading`、`openMap3d` |
+| `map3dTurnMe` 📝 | 関数 | 18627 | 2：`map3dDrawMe`、`openMap3d` |
+| `MAP3D_FADE_PX` | 定数 | 18635 | 1：`map3dFadeNow` |
+| `map3dFade` 📝 | 関数 | 18638 | 3：`map3dDrawMe`、`map3dOnStopTracking`、`openMap3d` |
+| `map3dFadeNow` 📝 | 関数 | 18642 | 1：`map3dFade` |
+| `map3dSyncCamera` 📝 | 関数 | 18662 | 5：`map3dBackToHeading`、`map3dOnGeo`、`map3dOnHeading`、`map3dOnUserMove`、`map3dSetFollow` |
+| `map3dOnStopTracking` 📝 | 関数 | 18692 | 1：`stopTracking` |
+| `map3dOnGeo` 📝 | 関数 | 18697 | 1：`onGeoUpdate` |
+| `map3dOnHeading` 📝 | 関数 | 18698 | 1：`setHeading` |
+| `setMap3dExag` 📝 | 関数 | 18706 | 1：（HTML） |
 
 ## 天気図（気象庁の速報天気図・予想天気図）
 
-行 18707〜
+行 18714〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `WXMAP_LIST_URL` | 定数 | 18723 | 1：`loadWxMapList` |
-| `WXMAP_PNG_BASE` | 定数 | 18724 | 1：`renderWxMap` |
-| `isWxMapOpen` | 関数 | 18734 | 1：`renderWxMap` |
-| `openWxMap` | 関数 | 18739 | 1：（HTML） |
-| `closeWxMap` | 関数 | 18743 | 1：（HTML） |
-| `setWxMapWhen` | 関数 | 18746 | 1：（HTML） |
-| `setWxMapArea` | 関数 | 18752 | 1：（HTML） |
-| `loadWxMapList` | 関数 | 18760 | 1：`renderWxMap` |
-| `wxMapParseName` | 関数 | 18776 | 1：`wxMapPick` |
-| `wxMapJst` | 関数 | 18786 | 1：`renderWxMap` |
-| `wxMapPick` | 関数 | 18795 | 1：`renderWxMap` |
-| `toggleWxMapZoom` | 関数 | 18810 | 2：`renderWxMap`、（HTML） |
-| `renderWxMap` | 関数 | 18820 | 3：`openWxMap`、`setWxMapArea`、`setWxMapWhen` |
+| `WXMAP_LIST_URL` | 定数 | 18730 | 1：`loadWxMapList` |
+| `WXMAP_PNG_BASE` | 定数 | 18731 | 1：`renderWxMap` |
+| `isWxMapOpen` | 関数 | 18741 | 1：`renderWxMap` |
+| `openWxMap` | 関数 | 18746 | 1：（HTML） |
+| `closeWxMap` | 関数 | 18750 | 1：（HTML） |
+| `setWxMapWhen` | 関数 | 18753 | 1：（HTML） |
+| `setWxMapArea` | 関数 | 18759 | 1：（HTML） |
+| `loadWxMapList` | 関数 | 18767 | 1：`renderWxMap` |
+| `wxMapParseName` | 関数 | 18783 | 1：`wxMapPick` |
+| `wxMapJst` | 関数 | 18793 | 1：`renderWxMap` |
+| `wxMapPick` | 関数 | 18802 | 1：`renderWxMap` |
+| `toggleWxMapZoom` | 関数 | 18817 | 2：`renderWxMap`、（HTML） |
+| `renderWxMap` | 関数 | 18827 | 3：`openWxMap`、`setWxMapArea`、`setWxMapWhen` |
 
 ## AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）
 
-行 18849〜
+行 18856〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `toggleOutlook` 📝 | 関数 | 18852 | 1：（HTML） |
-| `loadOutlook` 📝 | 関数 | 18855 | 1：（トップレベル） |
-| `escapeHtml` 📝 | 関数 | 18876 | 19：`drawAmedas`、`drawAreas`、`drawOsmPeaks`、`drawPoi`、`layerEditRows`、`loadOutlook` ほか13 |
-| `BOOT_GEO_WAIT_MS` 📝 | 定数 | 18886 | 1：（トップレベル） |
+| `toggleOutlook` 📝 | 関数 | 18859 | 1：（HTML） |
+| `loadOutlook` 📝 | 関数 | 18862 | 1：（トップレベル） |
+| `escapeHtml` 📝 | 関数 | 18883 | 19：`drawAmedas`、`drawAreas`、`drawOsmPeaks`、`drawPoi`、`layerEditRows`、`loadOutlook` ほか13 |
+| `BOOT_GEO_WAIT_MS` 📝 | 定数 | 18893 | 1：（トップレベル） |
 

@@ -85,6 +85,7 @@ const MVT = Buffer.concat([mvtLayer('poi', [
   { x: 1000, y: 3000, p: { class: 'place_of_worship', subclass: 'shinto', name: 'テスト神社', rank: 1 } },
   { x: 2000, y: 3000, p: { class: 'cafe', name: 'Test Clinic', rank: 1 } },
   { x: 2600, y: 2000, p: { class: 'railway', subclass: 'station', name: 'テスト駅', rank: 1 } },
+  { x: 1500, y: 1500, p: { class: 'shop', subclass: 'optician', name: 'テスト眼鏡', rank: 1 } },
   { x: 3000, y: 3000, p: { class: 'cafe', 'name:ja': 'テスト喫茶', name: 'Test Hospital Cafe', rank: 1 } }])]);
 let modeOfm = 'ok';
 const routeAll = async route => {
@@ -106,6 +107,10 @@ const routeAll = async route => {
   if (url.endsWith('/data/peaks.json')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generated: '2026-12-22', items: PEAKS }) });
   if (url === 'https://tiles.openfreemap.org/planet') return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ tiles: ['https://tiles.openfreemap.org/planet/20990101_pt/{z}/{x}/{y}.pbf'] }) });
   if (url.startsWith('https://tiles.openfreemap.org/')) {
+    if (modeOfm === 'slow' && /\/latest\//.test(url)) {   // 端（z14/1/*）はすぐ失敗・ほかは3秒かけて届く
+      if (/\/14\/1\//.test(url)) return route.fulfill({ status: 504, body: '' });
+      await new Promise(r => setTimeout(r, 3000));
+    }
     if (modeOfm === 'off') return route.fulfill({ status: 504, body: '' });
     if (modeOfm === 'nolatest' && url.includes('/latest/')) return route.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' });
     return route.fulfill({ contentType: 'application/vnd.mapbox-vector-tile', headers: { 'Access-Control-Allow-Origin': '*' }, body: MVT });
@@ -287,7 +292,7 @@ if (opened.map) {
     saved: JSON.parse(localStorage.getItem('sotoki.map3d')).osm, msg: document.getElementById('map3d-msg').textContent }; });
   await page.screenshot({ path: path.join(ROOT, 'tests/smoke_map3d_osm.png') });
   ok(JSON.stringify(osm.names) === JSON.stringify(['テスト学校', 'テスト神社', 'テスト駅', 'テスト駐車場']), '★★駅を出す・医療施設は種別でも名前（日本語名と元の名前の両方）でも出さない・名前の無い駐車場も出さない', osm);
-  ok(osm.onScreen === 9, '★検査の点は医療施設も含めて画面の中にある（出ないのは落としたから）', osm.onScreen);
+  ok(osm.onScreen === 10, '★検査の点は医療施設も含めて画面の中にある（出ないのは落としたから）', osm.onScreen);
   const words = await page.evaluate(() => MAP3D_MEDICAL_WORDS), src = fs.readFileSync(path.join(ROOT, 'scripts/buildPoi.mjs'), 'utf8').match(/MEDICAL_RE = \/([^/]+)\//)[1].split('|');
   ok(src.length > 5 && src.every(w => words.some(k => w.includes(k))), '★★医療の語は施設データ（buildPoi）の語をすべて含む', { src, words });
   ok(osm.icons && !osm.glyphs && !osm.sprite, '★★記号と文字は端末で描く（外へ取りに行かない）', osm);
@@ -333,8 +338,31 @@ if (opened.map) {
   const pick = await page.evaluate(() => ({ saved: JSON.parse(localStorage.getItem('sotoki.map3d')).osm, msg: document.getElementById('map3d-msg').textContent }));
   ok(pick.saved === false && pick.msg === '', '★★替わった後に「標準地図」を押せば、次からも標準地図', pick);
   // 「OSM」を押し直せばまた試す
-  modeOfm = 'ok';
+  // TileJSON の応答が来なくても、時間切れで失敗になる（待ったまま止まらない）
+  const hang = await page.evaluate(async () => {
+    const f0 = window.fetch, s0 = window.setTimeout, t0 = ofmTemplate; ofmJson = null; map3dOsmCache.clear();
+    window.setTimeout = (fn, ms, ...a) => s0(fn, ms === MAP3D_OSM_TIMEOUT_MS ? 200 : ms, ...a);
+    window.fetch = (u, o) => String(u) === OFM_BASE ? new Promise((_, no) => { if (o && o.signal) o.signal.addEventListener('abort', () => no(o.signal.reason)); }) : Promise.resolve(new Response('', { status: 404 }));
+    const r = await Promise.race([map3dOsmTile({ url: 'ofm://14/1/9' }).then(() => 'ok', () => 'reject'), new Promise(r => s0(() => r('止まった'), 5000))]);
+    window.fetch = f0; window.setTimeout = s0; ofmTemplate = t0; return { r, json: ofmJson }; });
+  ok(hang.r === 'reject' && hang.json === null, '★★URL の引き直しの応答が来なくても、時間切れで失敗になる', hang);
+  modeOfm = 'slow';
+  await page.evaluate(() => { map3dOsmCache.clear(); ofmTemplate = 'https://tiles.openfreemap.org/planet/latest/{z}/{x}/{y}.pbf'; });
   await page.click('.map3d-base[data-base="osm"]');
+  const slow = await page.evaluate(async () => {
+    const m = map3dState.map, wait = ms => new Promise(r => setTimeout(r, ms));
+    for (let k = 0; k < 100 && !map3dOsmCovers(m, map3dOsmBusy); k++) await wait(20);
+    const busy = map3dOsmCovers(m, map3dOsmBusy);
+    await map3dOsmTile({ url: 'ofm://14/1/7' }).catch(() => {});                    // 端の1枚が先に失敗
+    await wait(MAP3D_OSM_FAIL_MS + 400); const mid = map3dState.base, had = map3dOsmCovers(m);
+    for (let k = 0; k < 100 && !map3dOsmCovers(m); k++) await wait(100);
+    await wait(MAP3D_OSM_FAIL_MS + 400); return { busy, mid, had, end: map3dState.base }; });
+  ok(slow.busy && !slow.had && slow.mid === 'osm' && slow.end === 'osm', '★★中心が遅いだけなら、端が失敗しても標準地図に替えない', slow);
+  // 前の回の失敗が、開き直した後に届いても数えない
+  const late = await page.evaluate(async () => { const keep = map3dOsmGet, fire = {}; map3dOsmGet = () => new Promise((_, no) => { fire.no = no; });
+    const t = map3dOsmTile({ url: 'ofm://14/1/8' }).catch(() => {}); map3dOsmGet = keep; const m = map3dState.map; map3dState.map = { fake: 1 }; fire.no(new Error('x')); await t; const n = map3dOsmTimer; map3dState.map = m; return n; });
+  ok(late === null, '★★閉じる前の取得の失敗は、開き直した後に数えない', late);
+  modeOfm = 'ok';
   await page.waitForFunction(() => map3dState.map.getLayer('o-poi') && map3dOsmCovers(map3dState.map), null, { timeout: 15000 }).catch(() => {});
   ok(await page.evaluate(() => map3dState.base === 'osm' && map3dOsmCovers(map3dState.map)), '★★「OSM」を押し直せばまた取りに行く');
   modeOfm = 'ok';
