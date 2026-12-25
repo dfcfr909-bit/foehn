@@ -720,6 +720,8 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `map3dBaseTile` | 下地の protocol（メインの fetch） |
 | `toggleMap3dFollow()` / `map3dSetFollow(on)` / `map3dPaintFollow()` | 「追従」：2D の追従とヘディングアップを入れて 3D のカメラを付ける／追従の入り切り（入った後の最初の寄せで z15）／ボタンの見た目 |
 | `map3dSyncCamera(force)` / `map3dOnGeo()` / `map3dOnHeading()` / `map3dOnStopTracking()` / `map3dDrawMe()` | カメラを現在地・向きへ（1秒に1回・間引いた分は後追いで1回・3°未満は動かさない）／`onGeoUpdate`・`setHeading`・`stopTracking` から呼ぶ（2D が止まれば 3D の追従とマーカーも外す）／自分の位置の矢印 |
+| `map3dSyncPeaks()` / `toggleMap3dPeaks()` / `map3dPeakGeojson` / `map3dPeakIcon` | 山名の層を足す・見せる・隠す（`loadOsmPeaks` を 2D と共有）／「山名」ボタン／peaks.json → GeoJSON／▲の絵 |
+| `map3dOnUserMove()` / `map3dOnUserRotate()` / `map3dGestureActive(map)` / `map3dBackToHeading()` | 利用者の操作（追従は外さない）：3秒待ってから現在地へ寄せる／回した向きを保つ／指が触れているか／進行方向へ戻す |
 | `map3dFillGaps(elev, n)` / `map3dDemElevFilled` / `map3dParentFilled` | 欠けの塊を縁の陸の最低で埋める／全部の戻りに埋めを通す（map3dDemTile が呼ぶ）／陸に接しない欠けは親の 10B（最大6段）で埋める |
 | `gsiToTerrarium(elev, n)` / `map3dCropElev` | 標高 → terrarium（欠けは 0m）／z15 の 10B は z14 の親を双線形で切り出す |
 
