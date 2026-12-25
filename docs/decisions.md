@@ -1296,3 +1296,4 @@ v4.100.0 で `tileReachable`（no-cors で取り直して「届いたか」を�
   - `smoke_mapui`（ヘディングアップ）：新しい版には iOS と同じ方位センサーの許可の口があり、位置情報だけを許可した検査では「拒否」が返る → 口を外して許可の後の動きを見る
   - `smoke_bootgeo`：新しいヘッドレスは位置情報の問いを待たずに即「拒否」を返す → 「誰も答えない」を差し替えで作る
 - **MapLibre 6 では、足りない記号を `styleimagemissing` の中で足しても間に合わない**（v4.203.0 / 2026-12-26）。「Image could not be loaded」になり出ない。`style.load` でまとめて `addImage` する（`map3dAddPoiIcons`）
+- **OpenMapTiles の施設の種類は、スキーマの名前どおりとは限らない**（v4.204.0 / 2026-12-26）。駅は `rail` でなく `railway`、スキー場は `winter_sports`、温泉は種類が無い。種類を足すときは実際のタイルの `class`・`subclass` を数えて確かめる（間違えても黙って出ないだけで、気づけない）

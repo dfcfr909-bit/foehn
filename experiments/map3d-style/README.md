@@ -1,5 +1,7 @@
 # 3D のベクトル地図の見た目と、自車の浮かび上がりの試作（段階1）
 
+**v4.204.0 で本体に入れた（決めたことは `docs/adr/0023-map3d-look-and-lift.md`）。ここは比べたときの記録。**
+
 2026-12-26。本体（`sotoki_v4.html`・`sw.js`）は変えていない。本体の OSM の下地（v4.203.0・ADR-0022）を土台に、見た目と自車の表示だけを作り直した。
 `experiments/` は GitHub Pages では配らない（`.github/workflows/pages.yml`）。
 

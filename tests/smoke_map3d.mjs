@@ -67,11 +67,11 @@ const vi = n => { const o = []; while (n > 127) { o.push((n & 127) | 128); n = M
 const fld = (no, b) => Buffer.concat([vi(no * 8 + 2), vi(b.length), b]);
 const num = (no, n) => Buffer.concat([vi(no * 8), vi(n)]);
 function mvtLayer(name, feats) {   // feats: [{ x, y, p }]（0〜4095）
-  const keys = [], vals = [], fs2 = feats.map(f => {
+  const keys = [], vals = [], fs2 = feats.map((f, i) => {
     const tags = Object.entries(f.p).flatMap(([k, v]) => {
       if (!keys.includes(k)) keys.push(k); if (!vals.includes(v)) vals.push(v);
       return [vi(keys.indexOf(k)), vi(vals.indexOf(v))]; });
-    return fld(2, Buffer.concat([fld(2, Buffer.concat(tags)), num(3, 1), fld(4, Buffer.concat([vi(9), vi(f.x * 2), vi(f.y * 2)]))]));
+    return fld(2, Buffer.concat([num(1, i + 1), fld(2, Buffer.concat(tags)), num(3, 1), fld(4, Buffer.concat([vi(9), vi(f.x * 2), vi(f.y * 2)]))]));
   });
   return fld(3, Buffer.concat([num(15, 2), fld(1, Buffer.from(name)), ...fs2, ...keys.map(k => fld(3, Buffer.from(k))),
     ...vals.map(v => fld(4, typeof v === 'number' ? num(5, v) : fld(1, Buffer.from(v)))), num(5, 4096)]));
@@ -83,7 +83,9 @@ const MVT = Buffer.concat([mvtLayer('poi', [
   { x: 1000, y: 2000, p: { class: 'parking', name: 'テスト駐車場', rank: 1 } },
   { x: 2000, y: 2000, p: { class: 'parking', rank: 1 } },
   { x: 1000, y: 3000, p: { class: 'place_of_worship', subclass: 'shinto', name: 'テスト神社', rank: 1 } },
-  { x: 2000, y: 3000, p: { class: 'cafe', name: 'Test Clinic', rank: 1 } }])]);
+  { x: 2000, y: 3000, p: { class: 'cafe', name: 'Test Clinic', rank: 1 } },
+  { x: 2600, y: 2000, p: { class: 'railway', subclass: 'station', name: 'テスト駅', rank: 1 } },
+  { x: 3000, y: 3000, p: { class: 'cafe', 'name:ja': 'テスト喫茶', name: 'Test Hospital Cafe', rank: 1 } }])]);
 let modeOfm = 'ok';
 const routeAll = async route => {
   const url = route.request().url();
@@ -99,6 +101,8 @@ const routeAll = async route => {
     if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
     return route.fulfill({ contentType: f.endsWith('.css') ? 'text/css' : 'application/javascript', body: fs.readFileSync(f) });
   }
+  if (url.endsWith('/data/poi.json')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generated: '2026-10-10', types: [{ id: 0, key: 'hut', name: '山小屋' }, { id: 5, key: 'onsen', name: '温泉' }],
+    items: [[36.9, 139.2, 5, 'テスト温泉'], [36.91, 139.21, 5, 'テスト療養所の湯'], [36.91, 139.19, 5], [36.89, 139.2, 0, 'テスト小屋']] }) });
   if (url.endsWith('/data/peaks.json')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generated: '2026-12-22', items: PEAKS }) });
   if (url === 'https://tiles.openfreemap.org/planet') return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ tiles: ['https://tiles.openfreemap.org/planet/20990101_pt/{z}/{x}/{y}.pbf'] }) });
   if (url.startsWith('https://tiles.openfreemap.org/')) {
@@ -238,7 +242,7 @@ ok(opened.open, '★★3D ボタンでかぶせ画面が開く', opened);
 ok(reqs.some(u => u.includes('/vendor/maplibre/maplibre-gl.mjs')), '★★押したときに vendor/maplibre を読む');
 if (opened.map) {
   ok(opened.base === 'std' && /^gsimap:\/\/std\//.test(opened.tiles), '★★2D の下地が OSM なら 3D は標準地図（保存した山域にあるのは std だけ）', opened);
-  ok(opened.pitch === 60 && Math.abs(opened.zoom - (opened.lz - 1)) < 0.01, '★傾き 60°・縮尺は Leaflet の −1（512px の世界）', opened);
+  ok(opened.pitch === 70 && Math.abs(opened.zoom - (opened.lz - 1)) < 0.01, '★傾き 70°・縮尺は Leaflet の −1（512px の世界）', opened);
   ok(opened.terrain && opened.terrain.source === 'dem', '★地形は dem の源', opened.terrain);
   await page.waitForTimeout(2500);
   ok(!reqs.some(u => /tile\.openstreetmap|arcgisonline/.test(u)), '★★3D は OSM・Esri のタイルを取りに行かない');
@@ -282,28 +286,57 @@ if (opened.map) {
     foot: document.getElementById('map3d-foot').innerText, links: [...document.querySelectorAll('#map3d-credit-osm a')].map(a => a.href),
     saved: JSON.parse(localStorage.getItem('sotoki.map3d')).osm, msg: document.getElementById('map3d-msg').textContent }; });
   await page.screenshot({ path: path.join(ROOT, 'tests/smoke_map3d_osm.png') });
-  ok(JSON.stringify(osm.names) === JSON.stringify(['テスト学校', 'テスト神社', 'テスト駐車場']), '★★医療施設は種別でも名前でも出さない・名前の無い駐車場も出さない', osm);
-  ok(osm.onScreen === 7, '★検査の点は医療施設も含めて画面の中にある（出ないのは落としたから）', osm.onScreen);
+  ok(JSON.stringify(osm.names) === JSON.stringify(['テスト学校', 'テスト神社', 'テスト駅', 'テスト駐車場']), '★★駅を出す・医療施設は種別でも名前（日本語名と元の名前の両方）でも出さない・名前の無い駐車場も出さない', osm);
+  ok(osm.onScreen === 9, '★検査の点は医療施設も含めて画面の中にある（出ないのは落としたから）', osm.onScreen);
   const words = await page.evaluate(() => MAP3D_MEDICAL_WORDS), src = fs.readFileSync(path.join(ROOT, 'scripts/buildPoi.mjs'), 'utf8').match(/MEDICAL_RE = \/([^/]+)\//)[1].split('|');
   ok(src.length > 5 && src.every(w => words.some(k => w.includes(k))), '★★医療の語は施設データ（buildPoi）の語をすべて含む', { src, words });
   ok(osm.icons && !osm.glyphs && !osm.sprite, '★★記号と文字は端末で描く（外へ取りに行かない）', osm);
   ok(osm.peaks && Math.abs(osm.terrain - 1.6) < 1e-6, '★★OSM に替えても山名と高さの強調は残る', osm);
   ok(/OpenFreeMap/.test(osm.foot) && !/航空写真/.test(osm.foot) && osm.links.some(h => /openmaptiles\.org/.test(h)) && osm.links.some(h => /openstreetmap\.org\/copyright/.test(h)), '★★出典を出す（OpenMapTiles・OpenStreetMap へのリンク）', osm);
   ok(osm.saved === true, '★OSM を選んだことを端末に覚える', osm);
+  // 温泉（data/poi.json から）・絵柄・源の分け方・空（v4.204.0・ADR-0023）
+  const st = await page.evaluate(() => { const m = map3dState.map, y = m.getStyle(); return {
+    onsen: m.getSource('onsen') ? m.querySourceFeatures('onsen').map(f => f.properties.name) : null,
+    shown: [...new Set(m.querySourceFeatures('onsen', { filter: m.getFilter('o-onsen') }).map(f => f.properties.name))],
+    mixed: y.layers.filter(l => l.type === 'symbol' && l.source === 'osm' || l.type !== 'symbol' && l.source === 'osmSym').map(l => l.id),
+    noMed: y.layers.filter(l => /^o-/.test(l.id) && l.type === 'symbol' && !JSON.stringify(l.filter || '').includes('療養所')).map(l => l.id),
+    hosp: Object.keys(MAP3D_POI).filter(k => /hospital|doctor|dentist|pharmacy|clinic/.test(k)),
+    paths: Object.entries(MAP3D_POI).filter(([, d]) => !MAP3D_ICON_PATHS[d[0]] || !MAP3D_TONES[d[1]]).map(([k]) => k), sky: !!y.sky }; });
+  ok(JSON.stringify(st.shown) === JSON.stringify(['テスト温泉']), '★★温泉は施設データから出す（医療の語・名前なし・ほかの種類は出さない）', st);
+  ok(!st.mixed.length && !st.noMed.length && !st.hosp.length, '★★文字と記号は地面と別の源・どの文字の層にも医療の除外がある・病院の記号は持たない', st);
+  ok(!st.paths.length && st.sky, '★どの種類にも絵柄と色がある・空を付ける', st);
   // latest が無くなったら TileJSON から今の URL を引く／通信の失敗は理由を出す
   modeOfm = 'nolatest';
   const fb = await page.evaluate(async () => { const r = await map3dOsmTile({ url: 'ofm://14/1/1' }, new AbortController()); return { n: r.data.byteLength, t: ofmTemplate }; });
   ok(fb.n === MVT.length && /20990101_pt/.test(fb.t), '★★固定の口が 404 なら TileJSON の URL に乗り換える', fb);
+  // 2つの源が同じタイルを取りに行くのは1回だけ・渡したデータは別の写し
+  const dup = await page.evaluate(async () => { const [a, b] = await Promise.all([1, 2].map(() => map3dOsmTile({ url: 'ofm://14/1/5' }))); return { n: [a.data.byteLength, b.data.byteLength], same: a.data === b.data }; });
+  ok(count(/openfreemap.*\/14\/1\/5\.pbf/) === 1 && dup.n[0] === MVT.length && dup.n[1] === MVT.length && !dup.same, '★★同じタイルは1回だけ取り、写しを渡す', dup);
+  // 端の1枚が取れないだけなら替えない（中心は出ている）
   modeOfm = 'off';
-  const ng = await page.evaluate(async () => { try { await map3dOsmTile({ url: 'ofm://14/1/2' }, new AbortController()); return 'ok'; } catch (e) { return document.getElementById('map3d-msg').textContent; } });
-  ok(/取得できません/.test(ng), '★取れないときは理由を出す', ng);
-  // 前に OSM を選んでいて、圏外で開き直す（地形は控えにある）：案内が load の後も残る
-  const re = await page.evaluate(async () => {
-    closeMap3d(); await openMap3d();
-    const m = map3dState.map; if (!m.loaded()) await new Promise(r => { m.once('load', r); setTimeout(r, 15000); });
+  const ng = await page.evaluate(async () => { try { await map3dOsmTile({ url: 'ofm://14/1/2' }); } catch (e) { }
+    await new Promise(r => setTimeout(r, MAP3D_OSM_FAIL_MS + 300)); return { base: map3dState.base, msg: document.getElementById('map3d-msg').textContent }; });
+  ok(ng.base === 'osm' && /一部を取得できません/.test(ng.msg), '★★中心が出ていれば下地は替えず、理由だけ出す', ng);
+  // 前に OSM を選んでいて、繋がらない所で開く：標準地図に替え、理由は開き終わっても残る。選んだことは忘れない
+  const reopenOff = () => page.evaluate(async () => {
+    closeMap3d(); await openMap3d(); const first = map3dState.base;
+    for (let k = 0; k < 150 && map3dState.base === 'osm'; k++) await new Promise(r => setTimeout(r, 100));
+    const m = map3dState.map; if (!m.loaded()) await new Promise(r => { m.once('idle', r); setTimeout(r, 15000); });
     await new Promise(r => setTimeout(r, 300));
-    return { base: map3dState.base, demFail: map3dState.demFail, loaded: !!m.getLayer('o-poi'), msg: document.getElementById('map3d-msg').textContent }; });
-  ok(re.base === 'osm' && !re.demFail && re.loaded && /標準地図/.test(re.msg), '★★覚えていれば OSM で開く・取れないときの案内は開き終わっても残る', re);
+    return { first, base: map3dState.base, src: !!m.getSource('base') && !m.getSource('osm'), lit: document.querySelector('.map3d-base[data-base="std"]').classList.contains('active'),
+      saved: JSON.parse(localStorage.getItem('sotoki.map3d')).osm, msg: document.getElementById('map3d-msg').textContent }; });
+  const re = await reopenOff();
+  ok(re.first === 'osm' && re.base === 'std' && re.src && re.lit, '★★繋がらないときは標準地図に替わる', re);
+  ok(/標準地図に替えました/.test(re.msg) && re.saved === true, '★★替えた理由が残る・OSM を選んだことは忘れない', re);
+  // 替わった後に「標準地図」を押したら、それを選んだことにする
+  await page.click('.map3d-base[data-base="std"]');
+  const pick = await page.evaluate(() => ({ saved: JSON.parse(localStorage.getItem('sotoki.map3d')).osm, msg: document.getElementById('map3d-msg').textContent }));
+  ok(pick.saved === false && pick.msg === '', '★★替わった後に「標準地図」を押せば、次からも標準地図', pick);
+  // 「OSM」を押し直せばまた試す
+  modeOfm = 'ok';
+  await page.click('.map3d-base[data-base="osm"]');
+  await page.waitForFunction(() => map3dState.map.getLayer('o-poi') && map3dOsmCovers(map3dState.map), null, { timeout: 15000 }).catch(() => {});
+  ok(await page.evaluate(() => map3dState.base === 'osm' && map3dOsmCovers(map3dState.map)), '★★「OSM」を押し直せばまた取りに行く');
   modeOfm = 'ok';
   await page.click('.map3d-base[data-base="std"]');
   await page.waitForFunction(() => { const m = map3dState.map; return m.getSource('base') && m.getLayer('peaks') && !m.getLayer('o-poi'); }, null, { timeout: 10000 }).catch(() => {});
@@ -376,7 +409,39 @@ if (hasMap) {
   // 自分の位置は傾けても潰れない大きさ（v4.202.0。地面に貼っていて高さ 7px ほどになっていた）
   const fm = await page.evaluate(() => { const b = map3dState.me.getElement().getBoundingClientRect(); return { w: b.width, h: b.height, pitch: map3dState.map.getPitch() }; });
   await page.screenshot({ path: path.join(ROOT, 'tests/smoke_map3d_follow.png') });
-  ok(Math.abs(fm.pitch - 60) < 0.5 && fm.w >= 56 && fm.h >= 56, '★★傾けても自分の位置は 56px 以上', fm);
+  ok(Math.abs(fm.pitch - 70) < 0.5 && fm.w >= 56 && fm.h >= 56, '★★傾けても自分の位置は 56px 以上', fm);
+  // 影は回さず、矢印だけ回す（進む向き − 地図の向き）。影と光は飾りなので動きを付けない
+  const lift = await page.evaluate(() => { const el = map3dState.me.getElement(); map3dState.map.jumpTo({ bearing: 30 });
+    const a = Math.round(+el.querySelector('svg').style.transform.match(/-?[\d.]+/)[0]); map3dState.map.jumpTo({ bearing: 90 });
+    return { a, h: Math.round(headingDeg), outer: el.style.transform, parts: el.querySelectorAll('.glow,.shadow').length, anim: el.getAnimations({ subtree: true }).length }; });
+  ok(lift.a === lift.h - 30 && /rotateZ\(0(deg)?\)|^(?!.*rotateZ)/.test(lift.outer) && lift.parts === 2 && lift.anim === 0, '★★矢印だけが回り、影と光は回らない・動かない', lift);
+  // 自分の位置の近くの山名は薄くし、離れたもの・追跡を止めた後・下地を替えた後も正しい
+  const fade = await page.evaluate(async () => {
+    const m = map3dState.map, wait = ms => new Promise(r => setTimeout(r, ms));
+    for (let k = 0; k < 100 && !m.getSource('peaks'); k++) await wait(100);
+    const keep = m.getSource('peaks').serialize().data, sp = map3dState.follow;
+    const put = async () => { const s = m.getSource('peaks'); const c = [myPos.lon, myPos.lat];
+      const q = { lng: c[0], lat: c[1] + 0.0024 };   // z15・東向きの画面で左へ約 140px
+      s.setData({ type: 'FeatureCollection', features: [c, [q.lng, q.lat]].map((p, i) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: p }, properties: { name: 'N' + i, ele: '', rank: i } })) });
+      for (let k = 0; k < 40; k++) {   // 差し替えた点が置かれるまで待つ（置き直しは描画のたびなので、描かせながら）
+        await new Promise(r => { m.once('idle', r); m.triggerRepaint(); setTimeout(r, 1000); });
+        if (new Set(m.queryRenderedFeatures({ layers: ['peaks'] }).map(f => f.properties.name).filter(n => /^N\d/.test(n))).size === 2) return;
+        await wait(100);
+      } };
+    const read = () => [0, 1].map(id => { const o = m.getFeatureState({ source: 'peaks', id }).o; return o === undefined ? 1 : o; });
+    map3dState.follow = false; m.jumpTo({ pitch: 0, bearing: 90 }); await put(); map3dFadeNow(); const std = read();
+    let n = 0; const orig = m.setFeatureState.bind(m); m.setFeatureState = (...a) => { n++; return orig(...a); }; map3dFadeNow(); map3dFadeNow(); m.setFeatureState = orig;
+    setMap3dBase('osm'); for (let k = 0; k < 100 && !(m.getLayer('o-poi') && m.getSource('peaks')); k++) await wait(100);
+    await put(); map3dFadeNow(); const osm = read();
+    const me = map3dState.me; map3dState.me = null; map3dFadeNow(); const gone = read(); map3dState.me = me;
+    setMap3dBase('std'); for (let k = 0; k < 100 && !(m.getSource('base') && m.getSource('peaks')); k++) await wait(100);
+    m.getSource('peaks').setData(keep); m.jumpTo({ pitch: MAP3D_PITCH }); map3dState.follow = sp; map3dSyncCamera(true);
+    return { std, osm, gone, n }; });
+  ok(fade.std[0] === 0 && fade.std[1] === 1, '★★自分の位置に重なる山名を消し、離れた山名はそのまま', fade);
+  ok(fade.osm[0] === 0 && fade.osm[1] === 1, '★★下地を替えた後も効く', fade);
+  ok(fade.gone[0] === 1 && fade.gone[1] === 1, '★★自分の位置が消えたら元に戻す', fade);
+  ok(fade.n === 0, '★★値が変わらなければ書かない（描き直しが回り続けない）', fade.n);
+  await page.waitForTimeout(100); await settled();
   // 本物の操作（マウスの右ドラッグ＝回転）では追従が外れない。向きは保ち、現在地へ戻る
   const box = await page.locator('#map3d-stage').boundingBox();
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
@@ -401,10 +466,10 @@ if (hasMap) {
   await page.click('#btn-map3d-heading'); await page.waitForTimeout(100); await settled();
   const f3c = await page.evaluate(() => ({ b: map3dState.map.getBearing(), hidden: document.getElementById('btn-map3d-heading').hidden }));
   ok(Math.abs(f3c.b - 90) < 0.5 && f3c.hidden, '★★「進行方向を上に」で進行方向へ戻る', f3c);
-  // 北・60° は追従を外さず、北に固定する
+  // 北・70° は追従を外さず、北に固定する
   await page.click('#btn-map3d-reset'); await page.waitForTimeout(3700); await settled();
   const f3d = await page.evaluate(() => { setHeading(180); return { follow: map3dState.follow, b: map3dState.map.getBearing(), p: map3dState.map.getPitch() }; });
-  ok(f3d.follow && Math.abs(f3d.b) < 0.5 && Math.abs(f3d.p - 60) < 0.5, '★「北・60°」は追従を外さず北を上に保つ', f3d);
+  ok(f3d.follow && Math.abs(f3d.b) < 0.5 && Math.abs(f3d.p - 70) < 0.5, '★「北・70°」は追従を外さず北を上に保つ', f3d);
   // 専用のボタンで外す。押し直しても方位センサーのリスナーを重ねない
   await page.click('#btn-map3d-follow');
   const f3e = await page.evaluate(() => ({ follow: map3dState.follow, mode: locateMode }));
@@ -475,7 +540,7 @@ await page.evaluate(() => closeMap3d());
   ok(L.ov.l <= 0.5 && L.ov.r >= L.vw - 0.5, '★★横向きの 3D は全幅（左右に 2D の枠を残さない）', L);
   ok(L.wrap.t <= 0.5 && L.wrap.b >= L.vh - 0.5 && L.cv >= L.vh - 1, '★★横向きの 3D の地図は画面の高さいっぱい（上下の帯を置かない）', L);
   ok(L.wrap.w >= L.vw * 0.7, '★横向きの 3D の地図は幅の 7 割以上', L);
-  ok(L.inView && L.bases, '★横向きでも ✕・下地・強調・追従・北60°・出典が画面の中にある', L);
+  ok(L.inView && L.bases, '★横向きでも ✕・下地・強調・追従・北70°・出典が画面の中にある', L);
   await ctxL.close();
 }
 
