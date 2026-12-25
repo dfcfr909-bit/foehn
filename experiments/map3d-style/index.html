@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>3D の見た目の試作</title>
+<link rel="stylesheet" href="../../vendor/maplibre/maplibre-gl.css">
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font: 14px/1.4 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; color: #222; }
+body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+#stage { position: relative; flex: 1; min-height: 0; background: #f4f7f9; }
+#map { position: absolute; inset: 0; }
+#msg { position: absolute; left: 8px; top: 8px; right: 60px; z-index: 5; font-size: 12px; color: #7a2b20; pointer-events: none; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+#meter { font: 11px/1.45 ui-monospace, Menlo, monospace; white-space: pre-line; margin: 4px 0; }
+#fold { position: absolute; left: 8px; bottom: 8px; z-index: 5; background: rgba(255,255,255,.9); }
+body.full #panel { display: none; } body.full #mini { display: block; } #mini { display: none; position: absolute; right: 6px; bottom: 6px; z-index: 5; font-size: 10px; color: #555; text-shadow: 0 0 3px #fff, 0 0 3px #fff; max-width: 62%; text-align: right; pointer-events: none; }
+#meter:empty { display: none; }
+#panel { padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid #ccc; background: #fff; max-height: 44%; overflow: auto; }
+.row { display: flex; align-items: center; gap: 5px; margin: 4px 0; flex-wrap: wrap; }
+.row > span { flex: 0 0 4.6em; color: #666; font-size: 12px; }
+button { font: inherit; font-size: 13px; padding: 7px 10px; min-height: 36px; border: 1.5px solid #cfcbc2; border-radius: 9px; background: #fff; color: #444; }
+button.on { background: #222; border-color: #222; color: #fff; }
+input[type=range] { flex: 1; min-width: 110px; }
+#credit { font-size: 11px; color: #666; } #credit a { color: inherit; }
+@media (orientation: landscape) and (max-height: 500px) { body { flex-direction: row; } #panel { width: 300px; max-height: none; border-top: 0; border-left: 1px solid #ccc; padding-right: calc(8px + env(safe-area-inset-right)); } }
+/* 自車。形は本体の .map3d-me と同じ（青い矢印／向き不明なら丸）。案B は影と光を足す */
+.me { width: 64px; height: 64px; pointer-events: none; z-index: 3; }
+.me svg { position: absolute; inset: 0; width: 64px; height: 64px; border-radius: 50%; box-shadow: 0 2px 6px rgba(0,0,0,.45); }
+.me .disc { fill: #fff; stroke: #1a73e8; stroke-width: 1.5; } .me .arrow { fill: #1a73e8; }
+.me i { position: absolute; left: 32px; top: 40px; border-radius: 50%; transform: translate(-50%, -50%); }
+.me .glow { width: var(--g); height: var(--g); background: radial-gradient(circle, rgba(255,255,255,.95) 0%, rgba(214,232,255,.72) 42%, rgba(214,232,255,0) 72%); }
+.me .shadow { top: 80px; width: 58px; height: 20px; background: radial-gradient(ellipse, rgba(20,30,50,.5) 0%, rgba(20,30,50,.22) 45%, rgba(20,30,50,0) 72%); }
+</style></head>
+<body>
+<div id="stage"><div id="map"></div><div id="msg"></div><div id="mini"></div><button id="fold">操作を隠す</button></div>
+<div id="panel">
+  <div class="row" data-k="car"><span>自車</span><button data-v="none">なし</button><button data-v="a">案A</button><button data-v="b">案B</button><button data-v="now">今の表示</button></div>
+  <div class="row"><span>抜く範囲</span><input id="r" type="range" min="40" max="140" step="5"><b id="rv"></b></div>
+  <div class="row" data-k="pitch"><span>傾き</span><button data-v="60">60°</button><button data-v="70">70°</button><button data-v="75">75°</button><button data-v="80">80°</button></div>
+  <div class="row" data-k="base"><span>地図</span><button data-v="new">試作</button><button data-v="std">今の3D（標準地図）</button></div>
+  <div class="row" data-k="place"><span>場所</span><button data-v="town">市街地</button><button data-v="nasu">那須高原</button><button data-v="tani">谷川岳</button></div>
+  <div class="row"><span>動かす</span><button id="run">走らせる</button><button id="dir">向き不明</button><button id="bench">計測（約40秒）</button></div>
+  <div id="meter"></div>
+  <div id="credit"></div>
+</div>
+<script type="module" src="./proto.mjs"></script>
+</body></html>
