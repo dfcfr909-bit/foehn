@@ -18105,7 +18105,7 @@ async function map3dBaseTile(params, abort) {
 const OFM_BASE = 'https://tiles.openfreemap.org/planet';
 let ofmTemplate = OFM_BASE + '/latest/{z}/{x}/{y}.pbf', ofmJson = null;
 const map3dOsmCache = new Map();                     // 'z/x/y' → Promise<ArrayBuffer>（地面用と文字用の2つの源で共有・上限48）
-const map3dOsmHave = new Set(), map3dOsmBusy = new Set();   // 取れた／いま取っているタイルの 'z/x/y'（繋がらないときに、いま見ている所が出ているかを見る）
+const map3dOsmHave = new Set(), map3dOsmBusy = new Map();   // 取れた／いま取っているタイルの 'z/x/y'（繋がらないときに、いま見ている所が出ているかを見る）
 const MAP3D_OSM_CACHE_MAX = 48, MAP3D_OSM_TIMEOUT_MS = 30000;
 async function map3dOsmGet(z, x, y) {
   const at = t => t.replace('{z}', z).replace('{x}', x).replace('{y}', y);
@@ -18136,8 +18136,8 @@ async function map3dOsmTile(params) {
   if (!p) {
     // 取り消しの signal は渡さない（もう一方の源が使う。地形の map3dDemTile と同じ）
     p = map3dOsmGet(m[1], m[2], m[3]);
-    map3dOsmCache.set(key, p); map3dOsmBusy.add(key);
-    p.catch(() => { if (map3dOsmCache.get(key) === p) map3dOsmCache.delete(key); }).finally(() => map3dOsmBusy.delete(key));
+    map3dOsmCache.set(key, p); map3dOsmBusy.set(key, p);
+    p.catch(() => { if (map3dOsmCache.get(key) === p) map3dOsmCache.delete(key); }).finally(() => { if (map3dOsmBusy.get(key) === p) map3dOsmBusy.delete(key); });
     if (map3dOsmCache.size > MAP3D_OSM_CACHE_MAX) map3dOsmCache.delete(map3dOsmCache.keys().next().value);
   }
   try {
