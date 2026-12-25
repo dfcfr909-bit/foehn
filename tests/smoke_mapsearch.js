@@ -153,7 +153,8 @@ const GSI = {
         if (!best || d < best.d) best = { d, elev: p.elev || 1000 };
       }
       return route.fulfill({ contentType: 'image/png', body: demPng(best.elev),
-        headers: { 'access-control-allow-origin': '*' } });
+        // no-store：新しい Chromium は読めた画像を覚えから出し、後で demBlocked にしても要求を出さない
+        headers: { 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
     }
     if (url.includes('api.open-meteo.com')) {
       return route.fulfill({ contentType: 'application/json', body: '{}' });
@@ -305,6 +306,9 @@ const GSI = {
   demBlocked = true;
   const noElev = await page.evaluate(async () => {
     demCache.clear();   // ⚠ 前の検索でキャッシュ済み。消さないと「読めた」ままになる
+    // 新しい Chromium は、まだ片付いていない同じ URL の画像を要求なしで使い回す。別の URL にして必ず要求を出させる
+    const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    Object.defineProperty(HTMLImageElement.prototype, 'src', { ...src, set(v) { src.set.call(this, /dem_png/.test(v) ? v + '?again' : v); } });
     document.getElementById('map-search-input').value = '釈迦ヶ岳';
     await doMapSearch();
     await new Promise(r => setTimeout(r, 600));

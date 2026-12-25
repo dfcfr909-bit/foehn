@@ -323,7 +323,8 @@ const MAP_HINT_WAIT = 5200;   // sotoki_v4.html の MAP_HINT_MS(4500) より少�
       if (url.includes('cyberjapandata.gsi.go.jp') || url.includes('tile.openstreetmap.org') ||
           url.includes('server.arcgisonline.com')) {
         tileHits.push(url);
-        return route.fulfill({ contentType: 'image/png', body: TILE_PNG });
+        // no-store：新しい Chromium は読めた画像を覚えから出し、後で 404 に変えても要求を出さない
+        return route.fulfill({ contentType: 'image/png', body: TILE_PNG, headers: { 'cache-control': 'no-store' } });
       }
       if (url.includes('nominatim.openstreetmap.org/search')) {
         return route.fulfill({ contentType: 'application/json', body: JSON.stringify(
@@ -344,6 +345,9 @@ const MAP_HINT_WAIT = 5200;   // sotoki_v4.html の MAP_HINT_MS(4500) より少�
       return route.abort();
     });
     await page.addInitScript(ls => {
+      // 新しい Chromium には iOS と同じ方位センサーの許可の口があり、位置情報だけを許可した検査では「拒否」が返る。
+      // ここで見たいのは許可の後の動きなので、口が無い端末として扱う（CI の版と同じ）
+      if (typeof DeviceOrientationEvent !== 'undefined') delete DeviceOrientationEvent.requestPermission;
       localStorage.setItem('sotoki_last', JSON.stringify({ lat: 36.57, lon: 137.65, name: '立山・黒部' }));
       for (const [k, v] of Object.entries(ls || {})) localStorage.setItem(k, v);
     }, initLocalStorage || {});
