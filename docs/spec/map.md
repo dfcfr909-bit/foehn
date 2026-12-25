@@ -659,13 +659,14 @@ JMA モデルでの確認が済んでいない → `docs/decisions.md` 2026-10-0
 - 部品：MapLibre GL JS 6.23.0（`vendor/maplibre/`・ESM）。**押したときだけ** `import()`。css も押したときに `<link id="map3d-css">` を足す
 - 開く位置：Leaflet の中心・ズーム −1（MapLibre は 512px の世界で数える）・傾き 60°（`MAP3D_PITCH`・最大 80°）・北が上。選択地点に赤いピン
 - 操作：2本指で傾ける・回す・寄る。右上の方位（MapLibre の標準：押すと北・傾き 0＝真上）と ±、下の「北・60°」（北を上・傾き 60° に戻す・`resetMap3dView`）。高さの強調 1.0〜2.0 倍（`sotoki.map3d` に覚える）
-- 下地：地理院の3つだけ（`MAP3D_BASES`＝std / pale / photo）。2D の下地が地理院ならそれ、OSM・Esri なら標準地図で開く（保存した山域にあるのは std だけ）
+- 下地：地理院の3つ（`MAP3D_BASES`＝std / pale / photo）と、OSM のベクトル地図（osm・下の項）。2D の下地が地理院ならそれ、OSM・Esri なら標準地図で開く（保存した山域にあるのは std だけ）
 - 陰影：地形と同じタイルから MapLibre の hillshade（強さ 0.35）。源は `dem` と `demHs` の2つだが取得は `map3dDemCache`（64枚）で共有
 - タイルの経路：`gsidem://z/x/y`・`gsimap://{base}/z/x/y` を `addProtocol` で受け、メインの `fetch`（sw.js の箱を通る）。`ciBlobCache` は使わない
 - 地形の源（`map3dDemElev`）：z13〜15 は DEM5A（いつも取る）→ 404 は `csMissMark` して DEM10B → 通信の失敗は `csMissAny`・`areaMissHas` が当たれば DEM10B・外れなら reject。
   z15 の DEM10B は z14 の親を双線形で切り出す（`map3dCropElev`）。z12 以下は DEM10B。欠け（湖・海・10B の 404）は `map3dFillGaps`：欠けのつながった塊ごとに、接している陸の画素の最低の高さで埋める（湖→ほぼ湖面・海→浜の高さ。v4.194.0：0m で埋めて猪苗代湖の岸に約500m の崖が立った）。陸に接しない塊・全部欠けは親の 10B を最大 6 段さかのぼって埋めたものを切り出す（`map3dDemElevFilled`・`map3dParentFilled`）。陸が無ければ 0m
 - 追従（v4.195.0・`toggleMap3dFollow`）：地図の右下の「現在地を追従」で、現在地を中心（画面の下寄り・上を 40% 空ける）に置き、ヘディングアップならカメラの向きを進行方向へ回す（ナビの3D表示と同じ）。2D の追従（`setLocateMode('follow')`）とヘディングアップ（`setHeadingUp(true)`）をそのまま入れ、測位・向きは 2D と共有（`onGeoUpdate` → `map3dOnGeo`・`setHeading` → `map3dOnHeading`）。入った後の最初の寄せで z15（`MAP3D_FOLLOW_ZOOM`＝`LOCATE_GO_ZOOM`−1）まで寄せる（すでに寄っていれば縮めない）。カメラの動きは 1 秒（`MAP3D_CAM_MS`）に1回まで（間引いた分は捨てず後追いで1回）・向きの変化が 3°（`MAP3D_CAM_DEG`）未満は動かさない。2D が追従中なら 3D を開いたとき自動で追従に入る。2D の追跡が止まれば（GPS の失敗など）3D の追従も外す。自分の位置は白い丸に青い矢印（64px・向き不明なら青い点・`map3dDrawMe`）。画面に正対させる（v4.202.0。地面に貼ると傾けたとき高さ 7px ほどに潰れた）・地形に隠れても薄くしない
 - 追従を外すのは専用のボタン「✕ 追従をやめる」だけ（v4.202.0）。指の操作中と操作後 3 秒（`MAP3D_HOLD_MS`）はカメラを寄せず、過ぎたら現在地へ戻る。10°（`MAP3D_TURN_DEG`）以上回した向きは保ち（`manualBearing`）、「進行方向を上に」（`map3dBackToHeading`）で戻す。「北・60°」は追従を外さず北に固定する。縮尺・傾きも指で変えたまま。追従中の2本指の回転・拡大の軸は現在地。傾きは寄せのたびに入れる（MapLibre が地形に潜りそうなカメラの傾きを起こしたままにするため）
+- OSM のベクトル地図（v4.203.0・ADR-0022）：OpenFreeMap の `planet/latest/{z}/{x}/{y}.pbf`（z14 まで）を `ofm://` の protocol で取り、自前のスタイル（`map3dOsmLayers`）で描く。道路・鉄道・川・水面・森・農地・建物（z13 から・平ら）・県境・地名・施設（z12 から・記号は `MAP3D_POI`）。地名と施設は立つ。403・404 なら TileJSON から URL を引き直す。医療施設は種別と名前で落とす・駐車場は名前のあるものだけ。前に 3D で選んでいれば OSM で開く（`sotoki.map3d` の `osm`）。画像 ⇄ ベクトルは `setStyle`（diff なし）で、山名は `style.load` で足し直す
 - 山名（v4.202.0・`map3dSyncPeaks`）：2D の「山名（OSM）」と同じ `data/peaks.json` を、MapLibre の symbol 層で▲＋名前＋標高にして立てる。下の「山名」で入り切り（既定は入・`sotoki.map3d` に覚える）。z8（`MAP3D_PEAK_MIN_ZOOM`）から。重なりは標高の高い山を優先して間引き、山の陰の山頂は隠れる。文字は端末のフォント（glyphs を取りに行かない）。出している間は出典に OSM を出す。押す操作は無い・判定に使わない
 - スマホの横向き（高さ 500px 以下・指の端末。グラフ画面の横向きと同じ条件）（v4.196.0）：全幅にし、上下の帯をやめて ✕・下地・強調・山名・北60°・出典を右の細い列（追従のボタンは地図の右下）（176px＋ノッチ逃げ）にまとめる。地図は画面の高さいっぱい。⚠ 480px の柱に入れると左右に 2D の地図が枠のように残り、上下の帯で地図が 4 割ほどの高さになった（実機）
 - 失敗：WebGL が無い・部品が読めない（圏外で未取得）・地形が取れない → `#map3d-msg` に理由

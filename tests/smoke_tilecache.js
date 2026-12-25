@@ -166,6 +166,8 @@ async function ask(sw, type) {
     ok(isTile('https://map.ecoris.info/tiles/csmap/14/1/1.png'), 'CS立体図も対象（地形なので変わらない）');
     ok(isTile('https://tile.openstreetmap.org/14/1/1.png'), 'OSMタイルは対象');
     ok(isTile('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/14/1/1'), 'Esriタイルは対象');
+    ok(isTile('https://tiles.openfreemap.org/planet/latest/14/1/1.pbf'), '3D の OSM（OpenFreeMap のベクトルタイル）は対象');
+    ok(!isTile('https://tiles.openfreemap.org/planet'), '★★OpenFreeMap の TileJSON は対象外（控えると古い URL を返し続ける）');
     ok(!isTile('https://api.open-meteo.com/v1/forecast?x=1'), '気象APIは対象外');
     ok(!isTile('https://nominatim.openstreetmap.org/search?q=x'), '地名検索は対象外（OSMでもホストが違う）');
     ok(!isTile('https://sotoki.test/sotoki_v4.html'), 'アプリ本体は対象外');

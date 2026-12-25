@@ -2781,7 +2781,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.202.0</span></a>
+    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.203.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -3088,6 +3088,7 @@ html, body {
       <button class="map3d-base" data-base="std" onclick="setMap3dBase('std')">標準地図</button>
       <button class="map3d-base" data-base="pale" onclick="setMap3dBase('pale')">淡色地図</button>
       <button class="map3d-base" data-base="photo" onclick="setMap3dBase('photo')">航空写真</button>
+      <button class="map3d-base" data-base="osm" onclick="setMap3dBase('osm')">OSM</button>
     </div>
     <div id="map3d-wrap">
       <div id="map3d-stage"></div>
@@ -3104,7 +3105,7 @@ html, body {
       <button id="btn-map3d-peaks" class="map3d-base" style="flex:0 0 auto;padding:0 10px" onclick="toggleMap3dPeaks()" aria-pressed="true">山名</button>
       <button id="btn-map3d-reset" class="map3d-base" style="flex:0 0 auto;padding:0 10px" onclick="resetMap3dView()">北・60°</button>
     </div>
-    <div id="map3d-foot">地理院タイル（標高タイル・<span id="map3d-credit-base">標準地図</span>）<span id="map3d-credit-peaks"></span>。2本指で傾ける・回す</div>
+    <div id="map3d-foot">地理院タイル（標高タイル<span id="map3d-credit-sep">・</span><span id="map3d-credit-base">標準地図</span>）<span id="map3d-credit-osm" hidden>・地図 <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></span><span id="map3d-credit-peaks"></span>。2本指で傾ける・回す</div>
   </div>
 
 </div><!-- #app -->
@@ -17912,26 +17913,27 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
    ============================================================ */
 const MAP3D_LIB = './vendor/maplibre/maplibre-gl.mjs';
 const MAP3D_CSS = 'vendor/maplibre/maplibre-gl.css';
-const MAP3D_LS = 'sotoki.map3d';            // { exag, peaks }。端末だけ
+const MAP3D_LS = 'sotoki.map3d';            // { exag, peaks, osm }。端末だけ
 const MAP3D_PITCH = 60;
 const MAP3D_DEM_MAXZOOM = 15;
-/* 3Dで貼れる下地。⚠ 地理院の3つだけ（OSM・Esri は傾けると地平線側のタイルを大量に引く・利用者の決定 2026-12-20） */
+/* 3Dで貼れる下地。地理院の3つ（画像）と OSM のベクトル地図（ADR-0022）。⚠ OSM・Esri の画像タイルは貼らない（傾けると大量に引く・地名が地面に寝る） */
 const MAP3D_BASES = Object.fromEntries(['std', 'pale', 'photo'].map(id => {
   // ⚠ URL・ズーム範囲は MAP_BASES から取る（書き写さない。地理院の URL を変えたら 3D も追従する）
   const b = MAP_BASES.find(d => d.id === id);
   return [id, { name: b.name, url: b.url, minzoom: b.minNativeZoom, maxzoom: b.maxNativeZoom }];
 }));
+MAP3D_BASES.osm = { name: 'OSM', vector: true, maxzoom: 14 };
 const map3dState = { map: null, lib: null, libP: null, base: 'std', exag: 1, demFail: 0, protocols: false, opening: false,
   follow: false, me: null, meDot: null, camAt: -Infinity, camBearing: null, zoomPending: false, zoomTarget: null, camTimer: null,
-  peaks: true, manualBearing: null, pitch: MAP3D_PITCH, userAt: -Infinity, asking: false };
+  peaks: true, osm: false, manualBearing: null, pitch: MAP3D_PITCH, userAt: -Infinity, asking: false };
 const map3dDemCache = new Map();             // 'z/x/y' → Promise<Float32Array>（地形と陰影の2つの源で共有・上限64）
 const MAP3D_DEM_CACHE_MAX = 64;
 
 function map3dLoadPrefs() {
-  try { const o = JSON.parse(localStorage.getItem(MAP3D_LS) || '{}'); const e = +o.exag; return { exag: e >= 1 && e <= 2 ? e : 1, peaks: o.peaks !== false }; }
-  catch (e) { return { exag: 1, peaks: true }; }
+  try { const o = JSON.parse(localStorage.getItem(MAP3D_LS) || '{}'); const e = +o.exag; return { exag: e >= 1 && e <= 2 ? e : 1, peaks: o.peaks !== false, osm: o.osm === true }; }
+  catch (e) { return { exag: 1, peaks: true, osm: false }; }
 }
-function map3dSavePrefs() { try { localStorage.setItem(MAP3D_LS, JSON.stringify({ exag: map3dState.exag, peaks: map3dState.peaks })); } catch (e) { /* 覚えないだけ */ } }
+function map3dSavePrefs() { try { localStorage.setItem(MAP3D_LS, JSON.stringify({ exag: map3dState.exag, peaks: map3dState.peaks, osm: map3dState.osm })); } catch (e) { /* 覚えないだけ */ } }
 function map3dMsg(t) { const el = document.getElementById('map3d-msg'); if (el) el.textContent = t || ''; }
 
 /* 標高（m・NaN は欠け）を terrarium の RGBA へ。標高＝R·256＋G＋B/256−32768。欠け・null は 0m（海） */
@@ -18090,6 +18092,112 @@ async function map3dBaseTile(params, abort) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return { data: await r.arrayBuffer() };
 }
+/* ------ 3D の OSM のベクトル地図（v4.203.0・ADR-0022） ------
+   OpenFreeMap（OpenMapTiles の形のベクトルタイル・z14 まで）を、色も記号も自前のスタイルで描く。
+   ・取るのは地図のデータだけ。glyphs・sprite は書かない（文字は端末のフォント・記号は map3dPoiIcon が canvas で描く）
+   ・URL は版の番号の代わりに latest を使う。毎週の版の番号を使うと、版が替わるたびに端末の控えが当たらなくなる
+     ⚠ latest は説明ページに書かれていない口（実測で 200・どの番号でも今の版を返す）。403・404 になったら TileJSON（公式の口）から引く
+   ・⚠ 医療施設の名前は出さない（#199 の施設データと同じ）。種別と名前の両方で落とす（「○○病院駐車場」もある） */
+const OFM_BASE = 'https://tiles.openfreemap.org/planet';
+let ofmTemplate = OFM_BASE + '/latest/{z}/{x}/{y}.pbf', ofmJson = null;
+async function map3dOsmTile(params, abort) {
+  const m = /^ofm:\/\/(\d+)\/(\d+)\/(\d+)/.exec(params.url);
+  if (!m) throw new Error('bad url');
+  const signal = abort && abort.signal, at = t => t.replace('{z}', m[1]).replace('{x}', m[2]).replace('{y}', m[3]);
+  let r = await map3dFetch(at(ofmTemplate), signal);
+  if (r.missing) {
+    if (!ofmJson) ofmJson = fetch(OFM_BASE).then(x => { if (!x.ok) throw new Error('HTTP ' + x.status); return x.json(); })
+      .then(j => { if (!j.tiles || !j.tiles[0]) throw new Error('形が違う'); return j.tiles[0]; }).catch(() => { ofmJson = null; return null; });
+    const t = await ofmJson;
+    if (t && t !== ofmTemplate) { r = await map3dFetch(at(t), signal); if (r.blob) ofmTemplate = t; }   // 取れたときだけ乗り換える
+  }
+  if (!r.blob) {
+    if (!map3dState.osmFail && map3dState.base === 'osm') {
+      map3dState.osmFail = true;
+      map3dMsg(navigator.onLine === false
+        ? '圏外です。OSM の地図は一度見た範囲だけ出ます（保存した山域で使えるのは標準地図です）'
+        : 'OSM の地図の一部を取得できませんでした。標準地図に替えると見られることがあります');
+    }
+    throw map3dNetError();
+  }
+  return { data: await r.blob.arrayBuffer() };
+}
+// 施設の記号：OpenMapTiles の poi の class（神社・寺は subclass）→ [絵, 地の色]。ここに無い種類は出さない（医療施設・薬局も入れない）
+const MAP3D_POI = {
+  rail: ['🚉', '#3d5a99'], aerialway: ['🚡', '#3d5a99'], harbor: ['⚓', '#3d5a99'], parking: ['🅿️', '#3d6fb5'], fuel: ['⛽', '#59636e'],
+  shinto: ['⛩️', '#ffffff'], buddhist: ['卍', '#7a5a2b'], campsite: ['⛺', '#2f7d4f'], lodging: ['🏨', '#8a6d3b'], shelter: ['🛖', '#8a6d3b'],
+  toilets: ['🚻', '#59636e'], drinking_water: ['🚰', '#3d6fb5'], information: ['ℹ️', '#3d6fb5'], hot_spring: ['♨️', '#ffffff'], public_bath: ['♨️', '#ffffff'],
+  convenience: ['🏪', '#ffffff'], grocery: ['🛒', '#59636e'], restaurant: ['🍴', '#b5651d'], cafe: ['☕', '#b5651d'], fast_food: ['🍔', '#b5651d'],
+  museum: ['🏛️', '#59636e'], castle: ['🏯', '#59636e'], attraction: ['📷', '#59636e'], viewpoint: ['🔭', '#59636e'], park: ['🌳', '#ffffff'],
+  golf: ['⛳', '#2f7d4f'], skiing: ['⛷️', '#3d6fb5'], school: ['🏫', '#ffffff'], town_hall: ['🏢', '#59636e'], police: ['👮', '#ffffff'], fire_station: ['🚒', '#ffffff'],
+};
+const MAP3D_MEDICAL_WORDS = ['病院', '医院', 'クリニック', '診療所', '歯科', '医科', '医療', '療養所', '整骨', '接骨', '薬局', '内科', '外科', '眼科', '小児科', '皮膚科', '耳鼻', '産婦人科', '精神科', '保健', '救急', 'hospital', 'clinic', 'medical', 'dental', 'pharmacy'];
+function map3dPoiIcon(id) {
+  const d = /^poi-/.test(id) && MAP3D_POI[id.slice(4)];
+  if (!d) return null;
+  const n = 44, c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d');
+  g.beginPath();
+  const q = 11, a = 3, b = n - 3;
+  g.moveTo(a + q, a); g.arcTo(b, a, b, b, q); g.arcTo(b, b, a, b, q); g.arcTo(a, b, a, a, q); g.arcTo(a, a, b, a, q); g.closePath();
+  g.fillStyle = d[1]; g.fill(); g.lineWidth = 3; g.strokeStyle = d[1] === '#ffffff' ? '#9aa0a6' : '#ffffff'; g.stroke();
+  g.fillStyle = '#ffffff'; g.font = '25px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(d[0], n / 2, n / 2 + 2);
+  return g.getImageData(0, 0, n, n);
+}
+// 記号はスタイルを読み終えたとき（地図のデータが来る前）にまとめて足す。⚠ MapLibre 6 は styleimagemissing の中で足しても間に合わない
+function map3dAddPoiIcons(map) {
+  if (map3dState.base !== 'osm') return;
+  for (const k of Object.keys(MAP3D_POI)) if (!map.hasImage('poi-' + k)) map.addImage('poi-' + k, map3dPoiIcon('poi-' + k), { pixelRatio: 2 });
+}
+function map3dOsmLayers() {
+  const S = (id, layer, type, filter, paint, extra) => Object.assign({ id: 'o-' + id, type, source: 'osm', 'source-layer': layer, paint }, filter ? { filter } : {}, extra || {});
+  const cls = (...v) => ['match', ['get', 'class'], v, true, false];
+  const w = (...st) => ['interpolate', ['exponential', 1.5], ['zoom'], ...st];   // [縮尺, 太さ, …]
+  const line = { layout: { 'line-cap': 'round', 'line-join': 'round' } };
+  const surface = ['!=', ['get', 'brunnel'], 'tunnel'];
+  const name = ['coalesce', ['get', 'name:ja'], ['get', 'name'], ''];
+  const notMedical = ['!', ['any', ...MAP3D_MEDICAL_WORDS.map(k => ['in', k, ['downcase', name]])]];
+  const halo = { 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.6 };
+  const label = (size, extra) => ({ layout: Object.assign({ 'text-field': name, 'text-font': ['sans-serif'], 'text-size': size, 'text-max-width': 9, 'text-padding': 6 }, extra || {}) });
+  // 道路：[id, class, 出し始め, 縁の色, 中の色, 太さ]。細い道から順（太い道を上に）
+  const roads = [
+    ['minor', ['minor', 'service'], 12, '#cfc9bb', '#ffffff', [12, 0.6, 14, 2, 17, 10]],
+    ['tertiary', ['tertiary'], 10, '#c2bba9', '#ffffff', [10, 0.7, 14, 3.5, 17, 14]],
+    ['secondary', ['secondary'], 9, '#d0b264', '#fdeaa8', [9, 0.8, 14, 4.5, 17, 17]],
+    ['primary', ['primary'], 8, '#d39a4e', '#fbd08a', [8, 0.9, 14, 5, 17, 19]],
+    ['trunk', ['trunk'], 6, '#c97a4a', '#f6b08a', [6, 0.9, 14, 5.5, 17, 20]],
+    ['motorway', ['motorway'], 5, '#4f8a5b', '#8fcf9b', [5, 0.9, 14, 6, 17, 22]],
+  ];
+  const poiKey = ['case', cls('place_of_worship'), ['get', 'subclass'],
+    ['match', ['get', 'subclass'], ['convenience', 'hot_spring', 'public_bath', 'viewpoint'], true, false], ['get', 'subclass'], ['get', 'class']];
+  return [
+    { id: 'o-bg', type: 'background', paint: { 'background-color': '#f4f1e8' } },
+    S('residential', 'landuse', 'fill', cls('residential', 'industrial', 'commercial', 'retail'), { 'fill-color': '#ebe7dd' }),
+    S('grass', 'landcover', 'fill', cls('grass', 'wetland'), { 'fill-color': '#dcebc4' }),
+    S('farm', 'landcover', 'fill', cls('farmland'), { 'fill-color': '#edf0d6' }),
+    S('wood', 'landcover', 'fill', cls('wood'), { 'fill-color': '#c3dba8' }),
+    S('sand', 'landcover', 'fill', cls('sand', 'rock'), { 'fill-color': '#e8e0cc' }),
+    S('ice', 'landcover', 'fill', cls('ice'), { 'fill-color': '#eef6fb' }),
+    { id: 'hs', type: 'hillshade', source: 'demHs', paint: { 'hillshade-exaggeration': 0.45, 'hillshade-shadow-color': '#4d5b45' } },
+    S('water', 'water', 'fill', surface, { 'fill-color': '#a8d0ec' }),
+    S('river', 'waterway', 'line', surface, { 'line-color': '#7fb8e0', 'line-width': w(8, 0.6, 14, 2, 17, 6) }, line),
+    S('building', 'building', 'fill', null, { 'fill-color': '#dcd5c8', 'fill-outline-color': '#c4bcac' }, { minzoom: 13 }),
+    S('pref', 'boundary', 'line', ['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]], { 'line-color': '#9a86a8', 'line-width': 1.2, 'line-dasharray': [4, 2] }),
+    S('path', 'transportation', 'line', cls('path', 'track'), { 'line-color': '#a0764a', 'line-width': w(12, 0.7, 14, 1.2, 17, 2.5), 'line-dasharray': [3, 1.5] }, { minzoom: 12 }),
+    ...roads.map(([id, c, z, edge, , st]) => S(id + '-edge', 'transportation', 'line', cls(...c), { 'line-color': edge, 'line-width': w(...st.map((v, i) => (i % 2 ? v + 1.6 : v))) }, { minzoom: z, ...line })),
+    ...roads.map(([id, c, z, , fill, st]) => S(id, 'transportation', 'line', cls(...c), { 'line-color': fill, 'line-width': w(...st) }, { minzoom: z, ...line })),
+    S('rail', 'transportation', 'line', cls('rail', 'transit'), { 'line-color': '#6b6b6b', 'line-width': w(8, 0.7, 14, 2, 17, 4) }),
+    S('rail-in', 'transportation', 'line', cls('rail', 'transit'), { 'line-color': '#ffffff', 'line-width': w(12, 0.4, 14, 1, 17, 2.4), 'line-dasharray': [5, 5] }, { minzoom: 12 }),
+    // ここから立つもの（記号・文字）。後の層ほど先に場所を取る
+    S('poi', 'poi', 'symbol', ['all', ['match', poiKey, Object.keys(MAP3D_POI), true, false], ['any', ['!', cls('parking')], ['!=', name, '']], notMedical],
+      { 'text-color': '#444444', ...halo },
+      { minzoom: 12, ...label(11, { 'icon-image': ['concat', 'poi-', poiKey], 'icon-size': 0.95, 'text-anchor': 'top', 'text-offset': [0, 1], 'text-optional': true, 'symbol-sort-key': ['get', 'rank'] }) }),
+    S('water-name', 'water_name', 'symbol', ['all', ['==', ['geometry-type'], 'Point'], notMedical], { 'text-color': '#2f6f9f', ...halo }, label(12)),
+    S('place-small', 'place', 'symbol', ['all', cls('hamlet', 'suburb', 'quarter', 'neighbourhood'), notMedical], { 'text-color': '#666666', ...halo }, { minzoom: 12, ...label(11.5, { 'symbol-sort-key': ['get', 'rank'] }) }),
+    S('place', 'place', 'symbol', ['all', cls('city', 'town', 'village'), notMedical], { 'text-color': '#222222', ...halo }, { minzoom: 6, ...label(['match', ['get', 'class'], 'city', 15, 13], { 'symbol-sort-key': ['get', 'rank'] }) }),
+  ];
+}
 function map3dShowDemFail() {
   map3dMsg(navigator.onLine === false
     ? '圏外です。一度見た範囲と保存した山域の地形だけ立体になります（ほかは平らに出ることがあります）'
@@ -18110,6 +18218,7 @@ function map3dLoadLib() {
     if (!map3dState.protocols) {
       lib.addProtocol('gsidem', map3dDemTile);
       lib.addProtocol('gsimap', map3dBaseTile);
+      lib.addProtocol('ofm', map3dOsmTile);
       map3dState.protocols = true;
     }
     map3dState.lib = lib;
@@ -18119,7 +18228,9 @@ function map3dLoadLib() {
 }
 function map3dPaintControls() {
   document.querySelectorAll('.map3d-base[data-base]').forEach(b => b.classList.toggle('active', b.dataset.base === map3dState.base));   // 追従ボタンは data-base を持たないので除く
-  const cb = document.getElementById('map3d-credit-base'); if (cb) cb.textContent = MAP3D_BASES[map3dState.base].name;
+  const cb = document.getElementById('map3d-credit-base'); if (cb) cb.textContent = map3dState.base === 'osm' ? '' : MAP3D_BASES[map3dState.base].name;
+  const cs = document.getElementById('map3d-credit-sep'); if (cs) cs.hidden = map3dState.base === 'osm';
+  const co = document.getElementById('map3d-credit-osm'); if (co) co.hidden = map3dState.base !== 'osm';
   const ex = document.getElementById('map3d-exag'); if (ex) ex.value = map3dState.exag;
   const ev = document.getElementById('map3d-exag-val'); if (ev) ev.textContent = map3dState.exag.toFixed(1) + '倍';
   const pk = document.getElementById('btn-map3d-peaks');
@@ -18129,7 +18240,10 @@ function map3dPaintControls() {
 }
 function map3dStyle() {
   const b = MAP3D_BASES[map3dState.base];
+  const terrain = { source: 'dem', exaggeration: map3dState.exag };
   const dem = { type: 'raster-dem', tiles: ['gsidem://{z}/{x}/{y}'], tileSize: 256, encoding: 'terrarium', maxzoom: MAP3D_DEM_MAXZOOM };
+  if (b.vector) return { version: 8, terrain, layers: map3dOsmLayers(),
+    sources: { osm: { type: 'vector', tiles: ['ofm://{z}/{x}/{y}'], minzoom: 0, maxzoom: b.maxzoom }, dem, demHs: Object.assign({}, dem) } };
   return {
     version: 8,
     sources: {
@@ -18141,7 +18255,7 @@ function map3dStyle() {
       { id: 'base', type: 'raster', source: 'base' },
       { id: 'hs', type: 'hillshade', source: 'demHs', paint: { 'hillshade-exaggeration': 0.35 } },
     ],
-    terrain: { source: 'dem', exaggeration: map3dState.exag },
+    terrain,
   };
 }
 function isMap3dOpen() { const el = document.getElementById('map3d-overlay'); return !!el && el.classList.contains('open'); }
@@ -18152,7 +18266,9 @@ async function openMap3d() {
   if (map3dState.opening) { ov.classList.add('open'); map3dMsg('読み込み中…'); return; }
   ov.classList.add('open');
   Object.assign(map3dState, map3dLoadPrefs());
-  map3dState.base = MAP3D_BASES[mapPrefs.base] ? mapPrefs.base : 'std';   // OSM・Esri なら標準地図（保存した山域にあるのは std だけ）
+  // 前に 3D で OSM を選んでいたら OSM。それ以外は 2D の下地（2D が OSM・Esri なら標準地図。保存した山域にあるのは std だけ・外の配信元へは 3D で選ぶまで取りに行かない）
+  map3dState.base = map3dState.osm ? 'osm' : MAP3D_BASES[mapPrefs.base] && !MAP3D_BASES[mapPrefs.base].vector ? mapPrefs.base : 'std';
+  map3dState.osmFail = false;
   map3dState.demFail = 0;
   map3dPaintControls();
   if (!map3dWebGL()) { map3dMsg('この端末・ブラウザでは 3D を表示できません（WebGL が使えません）'); return; }
@@ -18180,8 +18296,8 @@ async function openMap3d() {
     map3dState.map = map; map3dState.pitch = MAP3D_PITCH;
     map.addControl(new lib.NavigationControl({ visualizePitch: true }), 'top-right');
     if (Number.isFinite(state.lat) && Number.isFinite(state.lon)) new lib.Marker({ color: '#d33' }).setLngLat([state.lon, state.lat]).addTo(map);
-    map.on('load', () => { if (!map3dState.demFail) map3dMsg(''); });
-    map.on('style.load', () => { if (map3dState.map === map) map3dSyncPeaks(); });
+    map.on('load', () => { if (!map3dState.demFail && !map3dState.osmFail) map3dMsg(''); });
+    map.on('style.load', () => { if (map3dState.map === map) { map3dAddPoiIcons(map); map3dSyncPeaks(); } });
     // 指やボタンでの操作（originalEvent があるもの。コードの easeTo には無い）。追従は外さない（v4.202.0）
     ['movestart', 'move', 'moveend'].forEach(ev => map.on(ev, e => { if (e && e.originalEvent) map3dOnUserMove(); }));
     map.on('rotate', e => { if (e && e.originalEvent) map3dOnUserRotate(); });
@@ -18208,12 +18324,18 @@ function closeMap3d() {
 }
 function setMap3dBase(id) {
   if (!MAP3D_BASES[id]) return;
+  if (id === map3dState.base) return;
+  const swap = !!MAP3D_BASES[id].vector !== !!MAP3D_BASES[map3dState.base].vector;   // 画像 ⇄ ベクトル
   map3dState.base = id;
+  map3dState.osm = id === 'osm'; map3dState.osmFail = false;
+  map3dSavePrefs();
   map3dPaintControls();
+  if (!map3dState.demFail) map3dMsg('');
   const map = map3dState.map, src = map && map.getSource('base');
-  if (!src) return;
-  if (typeof src.setTiles === 'function') src.setTiles([`gsimap://${id}/{z}/{x}/{y}`]);
-  else map.setStyle(map3dStyle());
+  if (!map) return;
+  // スタイルごと替えると山名の層も消えるが、style.load で map3dSyncPeaks が足し直す（diff では style.load が来ない）
+  if (swap || !src || typeof src.setTiles !== 'function') map.setStyle(map3dStyle(), { diff: false });
+  else src.setTiles([`gsimap://${id}/{z}/{x}/{y}`]);
 }
 // 北を上・傾き 60° に戻す（MapLibre の方位ボタンは傾きを 0＝真上に戻すので、別に置く）
 function resetMap3dView() {
@@ -18252,7 +18374,7 @@ async function map3dSyncPeaks() {
   try { d = await loadOsmPeaks(); }
   catch (e) { if (map3dState.map === map && map3dState.peaks) map3dMsg('山名を取得できませんでした（電波のある所で一度出すと、次からは圏外でも出ます）'); return; }
   // 待つ間に閉じた・消した・もう足した・スタイルがまだなら何もしない（style.load でもう一度来る）
-  if (map3dState.map !== map || !map3dState.peaks || map.getLayer('peaks') || !map.getSource('base')) return;
+  if (map3dState.map !== map || !map3dState.peaks || map.getLayer('peaks') || !map.getSource('dem')) return;
   if (!map.hasImage('peak-tri')) map.addImage('peak-tri', map3dPeakIcon(), { pixelRatio: 2 });
   if (!map.getSource('peaks')) map.addSource('peaks', { type: 'geojson', data: map3dPeakGeojson(d.items), maxzoom: 12 });
   map.addLayer({ id: 'peaks', type: 'symbol', source: 'peaks', minzoom: MAP3D_PEAK_MIN_ZOOM,

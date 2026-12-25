@@ -712,7 +712,7 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 
 | 名前 | 役割 |
 |---|---|
-| `MAP3D_LIB` / `MAP3D_CSS` / `MAP3D_BASES` / `map3dState` | 部品の場所（押したときだけ import）／下地は地理院の3つだけ／開いている地図・部品・下地・強調 |
+| `MAP3D_LIB` / `MAP3D_CSS` / `MAP3D_BASES` / `map3dState` | 部品の場所（押したときだけ import）／下地は地理院の3つと OSM（ベクトル）／開いている地図・部品・下地・強調 |
 | `openMap3d()` / `closeMap3d()` / `isMap3dOpen()` | 開く（WebGL・部品の読み込み・Leaflet の中心とズーム −1）／閉じる（`map.remove()`） |
 | `setMap3dBase(id)` / `setMap3dExag(v)` / `resetMap3dView()` | 下地の切り替え（`setTiles`）／高さの強調（`sotoki.map3d` に覚える）／北を上・傾き 60° に戻す |
 | `map3dLoadLib()` | `import()` と css の `<link>`。初回に `addProtocol('gsidem'／'gsimap')` |
@@ -720,6 +720,7 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `map3dBaseTile` | 下地の protocol（メインの fetch） |
 | `toggleMap3dFollow()` / `map3dSetFollow(on)` / `map3dPaintFollow()` | 「追従」：2D の追従とヘディングアップを入れて 3D のカメラを付ける／追従の入り切り（入った後の最初の寄せで z15）／ボタンの見た目 |
 | `map3dSyncCamera(force)` / `map3dOnGeo()` / `map3dOnHeading()` / `map3dOnStopTracking()` / `map3dDrawMe()` | カメラを現在地・向きへ（1秒に1回・間引いた分は後追いで1回・3°未満は動かさない）／`onGeoUpdate`・`setHeading`・`stopTracking` から呼ぶ（2D が止まれば 3D の追従とマーカーも外す）／自分の位置の矢印 |
+| `map3dOsmTile` / `map3dOsmLayers()` / `MAP3D_POI` / `MAP3D_MEDICAL_WORDS` / `map3dPoiIcon` / `map3dAddPoiIcons` | OSM のベクトル地図（ADR-0022）：取得（latest → 404 なら TileJSON）／スタイル／出す施設の種類と記号／名前で落とす語／記号の絵／まとめて登録 |
 | `map3dSyncPeaks()` / `toggleMap3dPeaks()` / `map3dPeakGeojson` / `map3dPeakIcon` | 山名の層を足す・見せる・隠す（`loadOsmPeaks` を 2D と共有）／「山名」ボタン／peaks.json → GeoJSON／▲の絵 |
 | `map3dOnUserMove()` / `map3dOnUserRotate()` / `map3dGestureActive(map)` / `map3dBackToHeading()` | 利用者の操作（追従は外さない）：3秒待ってから現在地へ寄せる／回した向きを保つ／指が触れているか／進行方向へ戻す |
 | `map3dFillGaps(elev, n)` / `map3dDemElevFilled` / `map3dParentFilled` | 欠けの塊を縁の陸の最低で埋める／全部の戻りに埋めを通す（map3dDemTile が呼ぶ）／陸に接しない欠けは親の 10B（最大6段）で埋める |

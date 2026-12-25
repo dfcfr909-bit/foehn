@@ -111,6 +111,7 @@ HTML・静的ファイル・タイルの3つとも `res.ok` を見てから保�
 - 一度も 3D を開いていないと、圏外では 3D が出ない
 - `CACHE_VERSION` を上げると `activate` で消える → 圏内で一度開き直すまで 3D が出ない
 - 3D のタイルは protocol 経由のメインの `fetch` で取るので、`TILE_CACHE`・`AREA_CACHE` をそのまま通る
+- 3D の OSM（`tiles.openfreemap.org`）は `.pbf` だけを `TILE_CACHE` に控える。TileJSON（`/planet`）は控えない（ADR-0022）
 
 ## 地図タイルのキャッシュ
 

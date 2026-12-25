@@ -1295,3 +1295,4 @@ v4.100.0 で `tileReachable`（no-cors で取り直して「届いたか」を�
   - `smoke_mapsearch`・`smoke_wxmap`・`smoke_mapui`（取れないオーバーレイの理由）：新しい版は、同じページで一度読めた画像を要求なしで使い回すので、応答を「失敗」に変えても伝わらない → 作り物の応答に `Cache-Control: no-store`（mapsearch は URL も変える）
   - `smoke_mapui`（ヘディングアップ）：新しい版には iOS と同じ方位センサーの許可の口があり、位置情報だけを許可した検査では「拒否」が返る → 口を外して許可の後の動きを見る
   - `smoke_bootgeo`：新しいヘッドレスは位置情報の問いを待たずに即「拒否」を返す → 「誰も答えない」を差し替えで作る
+- **MapLibre 6 では、足りない記号を `styleimagemissing` の中で足しても間に合わない**（v4.203.0 / 2026-12-26）。「Image could not be loaded」になり出ない。`style.load` でまとめて `addImage` する（`map3dAddPoiIcons`）
