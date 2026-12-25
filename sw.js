@@ -140,8 +140,11 @@ const TILE_HOSTS = [
   'server.arcgisonline.com',
   'map.ecoris.info',           // CS立体図（保留中・#10）
   'rinya-tochigi.geospatial.jp',  // CS立体図（栃木県）・#112
+  'tiles.openfreemap.org',        // 3D の OSM（ベクトル地図）・ADR-0022
 ];
 function isTileRequest(url) {
+  // OpenFreeMap はタイル（.pbf）だけ。/planet（今の URL を引く TileJSON）を控えると、版が替わったときに古い URL を返し続ける
+  if (url.hostname === 'tiles.openfreemap.org') return url.pathname.endsWith('.pbf');
   return TILE_HOSTS.includes(url.hostname);
 }
 

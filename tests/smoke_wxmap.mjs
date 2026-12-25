@@ -108,7 +108,8 @@ await page.route('**/*', route => {
   if (url.includes('weather_map/data/png/')) {
     pngHits++;
     if (pngMode === 'fail') return route.fulfill({ status: 404, body: '' });
-    return route.fulfill({ contentType: 'image/png', body: PNG });
+    // no-store：新しい Chromium は読めた画像を覚えから出し、後で失敗に変えても要求を出さない
+    return route.fulfill({ contentType: 'image/png', body: PNG, headers: { 'cache-control': 'no-store' } });
   }
   return route.abort();
 });

@@ -66,6 +66,9 @@ async function boot(geo) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', d => d.dismiss().catch(() => {}));
+  if (geo === 'none') {   // 新しいヘッドレスの Chromium は問いを待たずに即「拒否」を返すので、答えない状態は差し替えで作る
+    await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = () => {}; });
+  }
   if (geo === 'late') {
     await page.addInitScript(() => {
       navigator.geolocation.getCurrentPosition = ok => setTimeout(() =>
