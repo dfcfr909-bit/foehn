@@ -103,10 +103,14 @@ function firstUsable(a, b) {
 
 /* 控えが温まったか（#227）。SW が起きて最初の控えの操作は iPhone で 6〜13 秒かかる（2026-12-24 の実測で、山頂の標高タイルが
    これに詰まり、予報の表示が 9 秒台に延びた）。一度でも開けた後は数 ms なので、タイルは今までどおり控えを先に引く。
-   開けていない間だけ、HEDGE_MS 待っても控えが来なければ通信も出す。
-   ⚠ 通信が増えるのは SW の起動直後（控えが開くまでの数秒〜十数秒）だけだが、その間は控えにあるタイルも通信が先に勝てば取り直す。控えが先なら通信は打ち切る */
+   開けていない間だけ、**標高タイル（dem_png）に限り**、HEDGE_MS 待っても控えが来なければ通信も出す（isHedgeTile）。
+   ⚠ 通信が増えるのは SW の起動直後（控えが開くまでの数秒〜十数秒）だけだが、その間は控えにある標高タイルも通信が先に勝てば取り直す。控えが先なら通信は打ち切る */
 let cacheWarm = false;
 const HEDGE_MS = 250;
+/* 競争させるタイル。地理院の標高タイル dem_png だけ（v4.206.0・利用者の決定）。狙いは予報の判定が待つ山頂の標高（本体の DEM_TILE_URL）。
+   同じ dem_png を読む地形・風のレイヤーと 3D の地形も、この間は競争に入る（URL では見分けられない）。
+   ⚠ 標準地図や写真など、ほかのタイルには広げない。起動のたびに、控えにある画面ぶんの枚数を取り直してしまう */
+const isHedgeTile = url => url.hostname === 'cyberjapandata.gsi.go.jp' && url.pathname.startsWith('/xyz/dem_png/');
 const openCache = name => caches.open(name).then(c => { cacheWarm = true; return c; });
 
 /* 入口の処理の時間（v4.192.0・起動の入口が約10秒の切り分け。**測るだけ**）。
@@ -305,7 +309,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
 
   // 地図タイルはcache-first（訪問済みのぶんが圏外でも出るように）
-  //   ⚠ ただし SW が起きて控えがまだ一度も開けていない間だけは、通信も出して早い方を使う（cacheWarm・HEDGE_MS の注記）
+  //   ⚠ ただし標高タイル（dem_png）だけは、SW が起きて控えがまだ一度も開けていない間、通信も出して早い方を使う（isHedgeTile・cacheWarm・HEDGE_MS の注記）
   if (isTileRequest(url)) {
     e.respondWith((async () => {
       // 保存した山域を先に引く（LRU に押し出されない・圏外でも出る）
@@ -322,7 +326,7 @@ self.addEventListener('fetch', e => {
       // 不透明レスポンス(opaque)はサイズが0に見えLRUが破綻するので保存しない
       const store = res => { if (res && res.ok && res.type !== 'opaque') e.waitUntil(putTile(req.url, res.clone()).catch(() => {})); };
 
-      if (cacheWarm) {
+      if (cacheWarm || !isHedgeTile(url)) {
         const h = await fromCache;
         if (h) return useHit(h);
       } else {

@@ -361,9 +361,9 @@ const SHELL = 'sotoki-v2';
   /* ---------- 8. 地図タイル：SW の起動直後で控えが開けない間だけ、通信も出す（#227・2026-12-24） ---------- */
   {
     const TILE = 'https://cyberjapandata.gsi.go.jp/xyz/dem_png/14/14000/6000.png';
-    const fireTile = sw => {
+    const fireTile = (sw, tileUrl = TILE) => {
       let responded; const waited = [];
-      const req = { method: 'GET', url: TILE, mode: 'cors', headers: { get: () => '' } };
+      const req = { method: 'GET', url: tileUrl, mode: 'cors', headers: { get: () => '' } };
       sw.handlers.fetch({ request: req, respondWith: p => { responded = p; }, waitUntil: p => { waited.push(p); } });
       return { responded, waited };
     };
@@ -385,6 +385,26 @@ const SHELL = 'sotoki-v2';
       ok(res && res.body === '通信のタイル' && hits === 1, '★★★タイルは控えが開けなければ 0.25 秒ほどで通信のものを返す（標高が予報を待たせない）', { body: res && res.body, hits });
       ok(f.waited.length === 1, '通信で取れたタイルは裏で控えに入れる（waitUntil）', f.waited.length);
       open(); await settle();   // ⚠ 裏の仕事は待たない（偽の indexedDB は返事をしない）
+    }
+    // 標高（dem_png）以外のタイルは、控えが開けなくても競争させない（v4.206.0・利用者の決定）
+    for (const [name, other] of [
+      ['標準地図', 'https://cyberjapandata.gsi.go.jp/xyz/std/14/14000/6000.png'],
+      ['5m の標高', 'https://cyberjapandata.gsi.go.jp/xyz/dem5a_png/14/14000/6000.png'],
+    ]) {
+      let hits = 0;
+      const sw = loadSw({ fetchImpl: async () => { hits++; return makeResponse('通信のタイル'); } });
+      await (await sw.caches.open('sotoki-tiles-v1')).put(other, makeResponse('控えのタイル'));
+      const open = slow(sw);
+      const f = fireTile(sw, other);
+      setTimeout(open, 600);
+      const res = await within(f.responded, 1500);
+      ok(res && res.body === '控えのタイル' && hits === 0, `★★${name}のタイルは控えが遅くても通信を足さず、控えを待つ`, { body: res && res.body, hits });
+    }
+    // 競争させる条件が、本体の山頂の標高の取得先と合っているか（片方だけ変えると予報がまた待たされる）
+    {
+      const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'sotoki_v4.html'), 'utf8');
+      const m = html.match(/const DEM_TILE_URL = '([^']+)'/);
+      ok(m && m[1].startsWith('https://cyberjapandata.gsi.go.jp/xyz/dem_png/'), '★本体の山頂の標高は dem_png から取る（sw.js の isHedgeTile と同じ）', m && m[1]);
     }
     // 控えがすぐ開けて当たり → 通信しない（cache-first のまま）
     {
