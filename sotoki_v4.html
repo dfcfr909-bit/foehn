@@ -2231,7 +2231,8 @@ html, body {
   font-size: 13px; font-weight: 700; cursor: pointer; font-family: var(--font-ui); color: var(--text2);
 }
 .map3d-base.active { background: var(--text); color: #fff; border-color: var(--text); }
-#map3d-wrap { flex: 1; min-height: 0; position: relative; background: var(--bg2); }
+/* 背景は空（MAP3D_SKY）と同じ色。追従中（上に余白を入れて中心を下げる）は、MapLibre が空の下の方を塗らず、ここが透けて見える */
+#map3d-wrap { flex: 1; min-height: 0; position: relative; background: #f4f7f9; }
 #map3d-stage { position: absolute; inset: 0; }
 #map3d-msg {
   position: absolute; left: 10px; right: 10px; top: 10px; z-index: 2;
@@ -2247,13 +2248,14 @@ html, body {
 }
 #btn-map3d { font-size: 14px; letter-spacing: -0.5px; }
 /* 3D の自分の位置（v4.202.0）。白い丸に青い矢印（カーナビの自車と同じ考え方）。
-   ⚠ 地面に貼る（pitchAlignment 'map'）と、傾けたとき潰れて見えなくなる（実機で高さ7pxほど）。画面に正対させる（map3dDrawMe） */
+   ⚠ 地面に貼る（pitchAlignment 'map'）と、傾けたとき潰れて見えなくなる（実機で高さ7pxほど）。丸は CSS で寝かせ、潰れない角度で止める（map3dDrawMe） */
 .map3d-me { width: 64px; height: 64px; pointer-events: none; z-index: 3; }
-.map3d-me svg { position: absolute; left: 0; top: 0; width: 64px; height: 64px; display: block; border-radius: 50%; box-shadow: 0 2px 6px rgba(0,0,0,0.45); }
+.map3d-me { --tilt: 0deg; }   /* 寝かせる角度。map3dTurnMe が地図の傾きに合わせて入れる */
+.map3d-me svg { position: absolute; left: -7px; top: -7px; width: 78px; height: 78px; display: block; border-radius: 50%; box-shadow: 0 0 7px rgba(0,0,0,0.45); }
 /* 浮いて見せる光と影（v4.204.0・ADR-0023）。動きは付けない */
-.map3d-me i { position: absolute; left: 32px; top: 40px; border-radius: 50%; transform: translate(-50%, -50%); }
-.map3d-me .glow { width: 136px; height: 136px; background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(214,232,255,0.72) 42%, rgba(214,232,255,0) 72%); }
-.map3d-me .shadow { top: 80px; width: 58px; height: 20px; background: radial-gradient(ellipse, rgba(20,30,50,0.5) 0%, rgba(20,30,50,0.22) 45%, rgba(20,30,50,0) 72%); }
+.map3d-me i { position: absolute; left: 32px; top: 40px; border-radius: 50%; transform: translate(-50%, -50%) rotateX(var(--tilt)); }
+.map3d-me .glow { width: 160px; height: 160px; background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(214,232,255,0.72) 42%, rgba(214,232,255,0) 72%); }
+.map3d-me .shadow { top: 46px; width: 92px; height: 92px; background: radial-gradient(circle, rgba(20,30,50,0.6) 0%, rgba(20,30,50,0.42) 50%, rgba(20,30,50,0) 72%); }
 .map3d-me .disc { fill: #fff; stroke: #1a73e8; stroke-width: 1.5; }
 .map3d-me .arrow { fill: #1a73e8; }
 /* 地図の上のボタン（追従の入り切り・進行方向を上に）。自分の位置は画面の中央下寄りなので右下に積む */
@@ -2785,7 +2787,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.204.0</span></a>
+    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.205.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -18421,11 +18423,12 @@ async function openMap3d() {
     });
     map3dState.map = map; map3dState.pitch = MAP3D_PITCH;
     map.addControl(new lib.NavigationControl({ visualizePitch: true }), 'top-right');
-    if (Number.isFinite(state.lat) && Number.isFinite(state.lon)) new lib.Marker({ color: '#d33' }).setLngLat([state.lon, state.lat]).addTo(map);
+    map3dDrawPin();
+    map.on('click', map3dOnTap);
     map.on('load', () => { if (!map3dState.demFail && !map3dState.osmFail) map3dMsg(''); });
     map.on('style.load', () => { if (map3dState.map === map) { map3dFaded.clear(); map3dAddPoiIcons(map); map3dSyncPeaks(); map3dSyncOnsen(); } });
     map.on('move', map3dFade); map.on('idle', map3dFade);   // idle：後から出てきた記号のぶん
-    map.on('rotate', map3dTurnMe);
+    map.on('rotate', map3dTurnMe); map.on('pitch', map3dTurnMe);
     // 指やボタンでの操作（originalEvent があるもの。コードの easeTo には無い）。追従は外さない（v4.202.0）
     ['movestart', 'move', 'moveend'].forEach(ev => map.on(ev, e => { if (e && e.originalEvent) map3dOnUserMove(); }));
     map.on('rotate', e => { if (e && e.originalEvent) map3dOnUserRotate(); });
@@ -18447,7 +18450,7 @@ function closeMap3d() {
   if (map3dState.camTimer) { clearTimeout(map3dState.camTimer); map3dState.camTimer = null; }
   for (const t of [map3dFadeTimer, map3dOsmTimer]) clearTimeout(t);
   map3dFadeTimer = map3dOsmTimer = null; map3dFaded.clear(); map3dOsmCache.clear();
-  map3dState.follow = false; map3dState.zoomPending = false; map3dState.zoomTarget = null; map3dState.me = null; map3dState.meDot = null; map3dState.camAt = -Infinity; map3dState.camBearing = null;
+  map3dState.follow = false; map3dState.zoomPending = false; map3dState.zoomTarget = null; map3dState.me = null; map3dState.pin = null; map3dState.meDot = null; map3dState.camAt = -Infinity; map3dState.camBearing = null;
   map3dState.manualBearing = null; map3dState.userAt = -Infinity;
   map3dPaintFollow();
   map3dMsg('');
@@ -18576,6 +18579,44 @@ function map3dBackToHeading() {
   map3dPaintFollow();
   map3dSyncCamera(true);
 }
+// 選択地点の赤いピン。追従中は出さない（v4.205.0・利用者の指定）
+function map3dDrawPin() {
+  const map = map3dState.map, lib = map3dState.lib;
+  if (map3dState.pin) { map3dState.pin.remove(); map3dState.pin = null; }
+  if (!map || !lib || map3dState.follow || !Number.isFinite(state.lat) || !Number.isFinite(state.lon)) return;
+  map3dState.pin = new lib.Marker({ color: '#d33' }).setLngLat([state.lon, state.lat]).addTo(map);
+}
+/* 山名（▲）を押したら、その山を地点に選んで移る（v4.205.0）。選び方は 2D の▲（pickOsmPeak）と同じで、標高は判定に渡さない。
+   移った先から現在地へ引き戻さないよう、追従は外す（「現在地を追従」で戻る） */
+// ⚠ 地形に隠れた山は queryRenderedFeatures に出てこない（本物の地形で確かめた）。隠れているかの判定は要らない
+const MAP3D_TAP_PX = 14, MAP3D_JUMP_ZOOM = 13;
+function map3dPeakAt(pt) {
+  const map = map3dState.map;
+  if (!map || !map.getLayer('peaks')) return null;
+  const R = MAP3D_TAP_PX;
+  let best = null, bestD = Infinity;
+  for (const f of map.queryRenderedFeatures([[pt.x - R, pt.y - R], [pt.x + R, pt.y + R]], { layers: ['peaks'] })) {
+    const c = f.geometry.coordinates, faded = map3dFaded.get([f.source, f.sourceLayer || '', f.id].join('|'));
+    if (faded && faded.o < 0.5) continue;                 // 自分の位置の近くで消えている
+    const q = map.project(c), d = Math.hypot(q.x - pt.x, q.y - pt.y);
+    if (d < bestD) { best = f; bestD = d; }
+  }
+  return best;
+}
+let map3dNoteTimer = null;
+function map3dOnTap(e) {
+  const map = map3dState.map, f = map && map3dPeakAt(e.point);
+  if (!f) return;
+  const [lon, lat] = f.geometry.coordinates, { name, ele } = f.properties;
+  if (map3dState.follow) map3dSetFollow(false);
+  pickMapPoint(lat, lon, name, undefined, MAP3D_JUMP_ZOOM + 1);
+  map3dDrawPin();
+  map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), MAP3D_JUMP_ZOOM), pitch: map3dState.pitch, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 1500 });
+  const t = `${name}${ele ? ' ' + ele : ''} を選びました。グラフもこの地点になります`;
+  map3dMsg(t);
+  clearTimeout(map3dNoteTimer);
+  map3dNoteTimer = setTimeout(() => { if (document.getElementById('map3d-msg').textContent === t) map3dMsg(''); }, 4000);
+}
 function map3dSetFollow(on) {
   map3dState.follow = !!on;
   map3dState.manualBearing = null; map3dState.userAt = -Infinity;
@@ -18587,6 +18628,7 @@ function map3dSetFollow(on) {
   map3dState.zoomTarget = null;
   map3dState.zoomPending = !!on;   // 入った後の最初の寄せで縮尺を寄せる（現在地がまだ無ければ最初の測位で）
   map3dPaintFollow();
+  map3dDrawPin();
   if (on) map3dSyncCamera(true);
 }
 async function toggleMap3dFollow() {
@@ -18615,7 +18657,7 @@ function map3dDrawMe() {
     el.className = 'map3d-me';
     el.innerHTML = '<i class="glow"></i><i class="shadow"></i><svg viewBox="0 0 64 64"><circle class="disc" cx="32" cy="32" r="31"/>' +
       (dot ? '<circle class="arrow" cx="32" cy="32" r="13"/>' : '<path class="arrow" d="M32 9 L49 50 L32 41 L15 50 Z"/>') + '</svg>';
-    // 画面に正対させる（傾けても潰れない）。地形に隠れても薄くしない（自分の位置は見失わせない）。8px 持ち上げて影と離す
+    // 印は画面に正対させ、中の丸だけを map3dTurnMe で寝かせる（潰れない角度で止める）。地形に隠れても薄くしない（自分の位置は見失わせない）。8px 持ち上げて影と離す
     map3dState.me = new lib.Marker({ element: el, opacityWhenCovered: '1', offset: [0, -8] }).setLngLat([myPos.lon, myPos.lat]).addTo(map);
     map3dState.meDot = dot;
   }
@@ -18623,10 +18665,16 @@ function map3dDrawMe() {
   map3dTurnMe();
   map3dFade();
 }
-// 矢印は地図の上の方位を指す（ヘディングアップでは上を向く）。⚠ 印ごと回すと影も回るので、中の丸だけ回す
+/* 丸を地図の傾きに合わせて寝かせ、矢印は地図の上の方位を指す（v4.205.0・利用者の指定）。
+   ⚠ 傾きのとおりに寝かせると 80° では高さ 13px に潰れて見えない（v4.202.0 の前の不具合）ので、MAP3D_ME_TILT で止める。
+   ⚠ 印ごと回すと影も回るので、中の丸だけ回す */
+const MAP3D_ME_TILT = 65;
 function map3dTurnMe() {
-  if (!map3dState.me || map3dState.meDot || !map3dState.map) return;
-  map3dState.me.getElement().querySelector('svg').style.transform = `rotate(${headingDeg - map3dState.map.getBearing()}deg)`;
+  const map = map3dState.map, el = map3dState.me && map3dState.me.getElement();
+  if (!el || !map) return;
+  const tilt = Math.min(map.getPitch(), MAP3D_ME_TILT);
+  el.style.setProperty('--tilt', tilt + 'deg');
+  el.querySelector('svg').style.transform = `rotateX(${tilt}deg) rotate(${map3dState.meDot ? 0 : headingDeg - map.getBearing()}deg)`;   // 回してから寝かせる
 }
 /* 自分の位置のまわりの記号・文字・山名を、中心に近いほど薄くする（v4.204.0・ADR-0023）。
    地図は1枚の canvas なので 2D の CSS のマスク（SPOT_CLEAR_PX）は使えない。近くに出ている記号を引き、画面の距離で濃さを決めて

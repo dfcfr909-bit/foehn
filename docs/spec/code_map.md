@@ -721,6 +721,7 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `toggleMap3dFollow()` / `map3dSetFollow(on)` / `map3dPaintFollow()` | 「追従」：2D の追従とヘディングアップを入れて 3D のカメラを付ける／追従の入り切り（入った後の最初の寄せで z15）／ボタンの見た目 |
 | `map3dSyncCamera(force)` / `map3dOnGeo()` / `map3dOnHeading()` / `map3dOnStopTracking()` / `map3dDrawMe()` | カメラを現在地・向きへ（1秒に1回・間引いた分は後追いで1回・3°未満は動かさない）／`onGeoUpdate`・`setHeading`・`stopTracking` から呼ぶ（2D が止まれば 3D の追従とマーカーも外す）／自分の位置の矢印 |
 | `map3dOsmTile` / `map3dOsmLayers()` / `MAP3D_POI` / `MAP3D_POI_DROP` / `MAP3D_MEDICAL_WORDS` / `map3dPoiIcon` / `map3dAddPoiIcons` | OSM のベクトル地図（ADR-0022）：取得（latest → 404 なら TileJSON）／スタイル／出す施設の種類と記号／種類で落とす店／名前で落とす語／記号の絵／まとめて登録 |
+| `map3dOnTap(e)` / `map3dPeakAt(pt)` / `map3dDrawPin()` | 3D の山名を押したらその山へ（`pickMapPoint` を 2D と共有・追従は外す）／押した所の山名／選択地点のピン（追従中は出さない） |
 | `map3dOsmGet` / `map3dOsmRead` / `map3dOnOsmFail()` / `map3dOsmCovers(map)` / `map3dApplyBase(id)` | OSM のタイルを1回だけ取る（30秒で打ち切り）／取れないとき標準地図に替えるか案内だけ出すか／画面の中心が出ているか／下地を替える（覚えない。`setMap3dBase` は覚える） |
 | `map3dSyncOnsen()` / `MAP3D_ICON_PATHS` / `MAP3D_TONES` / `MAP3D_SKY` | 温泉の層（`loadPoi` を 2D と共有）／記号の絵柄（Maki・CC0）／記号の色の組／空 |
 | `map3dFade()` / `map3dFadeNow()` / `map3dTurnMe()` | 自分の位置のまわりの記号・文字・山名を薄くする（150ms に1回・変わった値だけ）／矢印だけ回す |
