@@ -59,7 +59,7 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 const reqs = [];   // { kind, z, x, y } と url
-let mode5a = 'ok', mode10b = 'ok', parentZ = -1;
+let mode5a = 'ok', mode10b = 'ok', parentZ = -1, demFlat = false;
 // 地図の中心（36.9, 139.2）の北に2つ（近いと間引かれるので離す）。標高の無い山も1つ
 const PEAKS = [[36.915, 139.2, 2000, '甲山'], [37.0, 139.1, null, '乙山<b>']];
 /* ---- 作り物のベクトルタイル（MVT）。点だけ。医療施設の名前は架空 ---- */
@@ -122,7 +122,7 @@ const routeAll = async route => {
     if (mode === 'off') return route.fulfill({ status: 504, body: '' });
     if (mode === 'none') return route.fulfill({ status: 404, body: '' });
     if (mode === 'parentOnly' && +m[2] !== parentZ) return route.fulfill({ status: 404, body: '' });
-    return route.fulfill({ contentType: 'image/png', body: await demPng(m[1] === 'dem5a_png' ? 1500 : 1000), headers: { 'Access-Control-Allow-Origin': '*' } });
+    return route.fulfill({ contentType: 'image/png', body: await demPng(m[1] === 'dem5a_png' && !demFlat ? 1500 : 1000), headers: { 'Access-Control-Allow-Origin': '*' } });
   }
   if (/xyz\/(std|pale|seamlessphoto)\//.test(url)) return route.fulfill({ contentType: 'image/png', body: basePng, headers: { 'Access-Control-Allow-Origin': '*' } });
   return route.fulfill({ status: 404, body: '' });
@@ -388,6 +388,8 @@ const reopen = await page.evaluate(async () => {
 });
 ok(reopen.open && /読み込み中/.test(reopen.msg), '★読み込み中に閉じて押し直すと、画面が開いて待つ', reopen);
 /* ============ 4. 追従とヘディングアップ（v4.195.0） ============ */
+// 地形を同じ高さの平地にする。5A（1500m）と 10B（1000m）が混ざると、読み込みの順でカメラが地面に潜り、MapLibre が傾きと縮尺を変えてしまう
+demFlat = true; await page.evaluate(() => map3dDemCache.clear());
 await page.evaluate(() => {
   // 測位と方位センサーは作り物（watchPosition は何も返さない・enableHeading は許可されたことにする）
   navigator.geolocation.watchPosition = () => 1; navigator.geolocation.clearWatch = () => {};
@@ -435,15 +437,18 @@ if (hasMap) {
   const f2 = await page.evaluate(() => { const before = map3dState.camAt; setHeading(91); return map3dState.camAt === before; });
   ok(f2, '★向きの小さな揺れ（3°未満）ではカメラを動かさない');
   // 自分の位置は傾けても潰れない大きさ（v4.202.0。地面に貼っていて高さ 7px ほどになっていた）
-  const fm = await page.evaluate(() => { const b = map3dState.me.getElement().getBoundingClientRect(); return { w: b.width, h: b.height, pitch: map3dState.map.getPitch() }; });
+  const fm = await page.evaluate(() => { const b = map3dState.me.getElement().querySelector('svg').getBoundingClientRect(); return { w: b.width, h: b.height, pitch: map3dState.map.getPitch() }; });
   await page.screenshot({ path: path.join(ROOT, 'tests/smoke_map3d_follow.png') });
-  ok(Math.abs(fm.pitch - 70) < 0.5 && fm.w >= 56 && fm.h >= 56, '★★傾けても自分の位置は 56px 以上', fm);
+  ok(Math.abs(fm.pitch - 70) < 0.5 && fm.w >= 70 && fm.h >= 28 && fm.h < fm.w * 0.6, '★★自分の位置は地面に沿って寝るが、潰れない（高さ 28px 以上）', fm);
   // 影は回さず、矢印だけ回す（進む向き − 地図の向き）。影と光は飾りなので動きを付けない
   const lift = await page.evaluate(() => { const el = map3dState.me.getElement(); map3dState.map.jumpTo({ bearing: 30 });
-    const a = Math.round(+el.querySelector('svg').style.transform.match(/-?[\d.]+/)[0]); map3dState.map.jumpTo({ bearing: 90 });
+    const a = Math.round(+el.querySelector('svg').style.transform.match(/rotate\((-?[\d.]+)/)[1]); map3dState.map.jumpTo({ bearing: 90 });
     return { a, h: Math.round(headingDeg), outer: el.style.transform, parts: el.querySelectorAll('.glow,.shadow').length, anim: el.getAnimations({ subtree: true }).length }; });
   ok(lift.a === lift.h - 30 && /rotateZ\(0(deg)?\)|^(?!.*rotateZ)/.test(lift.outer) && lift.parts === 2 && lift.anim === 0, '★★矢印だけが回り、影と光は回らない・動かない', lift);
   // 自分の位置の近くの山名は薄くし、離れたもの・追跡を止めた後・下地を替えた後も正しい
+  const flat = await page.evaluate(() => { const m = map3dState.map, h = p => { m.jumpTo({ pitch: p }); return map3dState.me.getElement().querySelector('svg').getBoundingClientRect().height; };
+    const r = [h(0), h(80)]; m.jumpTo({ pitch: MAP3D_PITCH }); return r; });
+  ok(flat[0] >= 76 && flat[1] >= 28, '★★真上からは丸・いちばん傾けても潰れない', flat);
   const fade = await page.evaluate(async () => {
     const m = map3dState.map, wait = ms => new Promise(r => setTimeout(r, ms));
     for (let k = 0; k < 100 && !m.getSource('peaks'); k++) await wait(100);
@@ -498,6 +503,35 @@ if (hasMap) {
   await page.click('#btn-map3d-reset'); await page.waitForTimeout(3700); await settled();
   const f3d = await page.evaluate(() => { setHeading(180); return { follow: map3dState.follow, b: map3dState.map.getBearing(), p: map3dState.map.getPitch() }; });
   ok(f3d.follow && Math.abs(f3d.b) < 0.5 && Math.abs(f3d.p - 70) < 0.5, '★「北・70°」は追従を外さず北を上に保つ', f3d);
+  // 追従中は赤いピンを出さない・空の下の方が透けても同じ色（v4.205.0）
+  const pin = () => page.evaluate(() => ({ n: document.querySelectorAll('#map3d-stage .maplibregl-marker:not(.map3d-me)').length, pin: !!map3dState.pin }));
+  const p1 = await pin();
+  ok(p1.n === 0 && !p1.pin, '★★追従中は選択地点の赤いピンを出さない', p1);
+  const bg = await page.evaluate(() => { const c = document.createElement('i'); c.style.color = MAP3D_SKY['sky-color']; return [getComputedStyle(document.getElementById('map3d-wrap')).backgroundColor, c.style.color]; });
+  ok(bg[0] === bg[1], '★地図の入れ物の背景は空と同じ色', bg);
+  // 山名を押すとその山へ移る：地点が替わり、追従が外れ、ピンが付く。何も無い所を押しても何も起きない
+  await page.evaluate(() => { map3dSetFollow(false); map3dState.map.jumpTo({ center: [139.2, 36.915], zoom: 11, pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } }); });
+  await page.waitForFunction(() => map3dState.map.queryRenderedFeatures({ layers: ['peaks'] }).some(f => f.properties.name === '甲山'), null, { timeout: 15000 }).catch(() => {});
+  await page.evaluate(() => { map3dState.follow = true; map3dDrawPin(); state.locationName = '前の地点'; });
+  const at = await page.evaluate(() => { const b = map3dState.map.getCanvas().getBoundingClientRect(), q = map3dState.map.project([139.2, 36.915]); return { x: b.left + q.x, y: b.top + q.y }; });
+  await page.mouse.click(at.x - 110, at.y + 90);
+  const miss = await page.evaluate(() => ({ name: state.locationName, follow: map3dState.follow }));
+  ok(miss.name === '前の地点' && miss.follow, '★★山名の無い所を押しても何も起きない', miss);
+  await page.waitForTimeout(500);   // 続けて押すと2度押し（拡大）になる
+  await page.mouse.click(at.x + 4, at.y - 6);
+  const hit = await page.evaluate(() => ({ name: state.locationName, lat: state.lat, lon: state.lon, ele: state.summitElev, follow: map3dState.follow, msg: document.getElementById('map3d-msg').textContent }));
+  ok(hit.name === '甲山' && Math.abs(hit.lat - 36.915) < 1e-3 && Math.abs(hit.lon - 139.2) < 1e-3 && hit.ele === null, '★★山名を押すとその山を地点に選ぶ（標高は判定に渡さない）', hit);
+  ok(!hit.follow && /甲山 2000m/.test(hit.msg), '★★追従を外す・選んだ山を出す', hit);
+  await page.waitForTimeout(100); await settled();
+  const p2 = await pin(), jumped = await page.evaluate(() => { const m = map3dState.map, c = m.getCenter(); return { d: Math.hypot(c.lat - 36.915, c.lng - 139.2), z: m.getZoom() }; });
+  ok(jumped.d < 1e-3 && jumped.z >= 12.99 && p2.n === 1, '★★地図がその山へ寄り、赤いピンが付く', [jumped, p2]);
+  await page.waitForTimeout(4200);
+  ok(await page.evaluate(() => document.getElementById('map3d-msg').textContent === ''), '★選んだ山の表示はしばらくで消える');
+  await page.evaluate(() => { onGeoUpdate({ coords: { latitude: 36.951, longitude: 139.251, accuracy: 5, heading: 90, speed: 5 } }); });
+  await page.click('#btn-map3d-follow'); await page.waitForTimeout(100); await settled();
+  ok(await page.evaluate(() => map3dState.follow && locateMode === 'follow'), '★★移った後も「現在地を追従」で戻れる');
+  // 地点を選ぶと方位センサーは外れる（releaseFollow）ので、戻るときに付け直すのは正しい。下の検査のために数え直す
+  ok(await page.evaluate(() => { const n = window.__enableCalls; window.__enableCalls = 1; return n === 2; }), '★付け直しは1回だけ');
   // 専用のボタンで外す。押し直しても方位センサーのリスナーを重ねない
   await page.click('#btn-map3d-follow');
   const f3e = await page.evaluate(() => ({ follow: map3dState.follow, mode: locateMode }));
