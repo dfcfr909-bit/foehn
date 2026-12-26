@@ -18609,7 +18609,7 @@ function map3dOnTap(e) {
   if (!f) return;
   const [lon, lat] = f.geometry.coordinates, { name, ele } = f.properties;
   if (map3dState.follow) map3dSetFollow(false);
-  pickMapPoint(lat, lon, name, undefined, MAP3D_JUMP_ZOOM + 1);
+  pickMapPoint(lat, lon, name, undefined, MAP3D_JUMP_ZOOM + 1);   // ＋1：Leaflet と MapLibre の縮尺の数え方の差（閉じたとき 2D も同じ縮尺）
   map3dDrawPin();
   map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), MAP3D_JUMP_ZOOM), pitch: map3dState.pitch, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 1500 });
   const t = `${name}${ele ? ' ' + ele : ''} を選びました。グラフもこの地点になります`;
@@ -18657,7 +18657,7 @@ function map3dDrawMe() {
     el.className = 'map3d-me';
     el.innerHTML = '<i class="glow"></i><i class="shadow"></i><svg viewBox="0 0 64 64"><circle class="disc" cx="32" cy="32" r="31"/>' +
       (dot ? '<circle class="arrow" cx="32" cy="32" r="13"/>' : '<path class="arrow" d="M32 9 L49 50 L32 41 L15 50 Z"/>') + '</svg>';
-    // 印は画面に正対させ、中の丸だけを map3dTurnMe で寝かせる（潰れない角度で止める）。地形に隠れても薄くしない（自分の位置は見失わせない）。8px 持ち上げて影と離す
+    // 印そのものは画面に正対させ、中の丸・光・影を map3dTurnMe で寝かせる（潰れない角度で止める）。地形に隠れても薄くしない（自分の位置は見失わせない）。8px 持ち上げて影と離す
     map3dState.me = new lib.Marker({ element: el, opacityWhenCovered: '1', offset: [0, -8] }).setLngLat([myPos.lon, myPos.lat]).addTo(map);
     map3dState.meDot = dot;
   }
