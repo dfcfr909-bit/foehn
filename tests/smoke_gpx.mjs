@@ -100,6 +100,9 @@ for (const [st, name] of [[3000, '行き'], [7500, '帰り']]) {
   ok(f([1000, 1010, 0, 1020, 1030, 1040, 1050, 1060, 1070, 1080]) === 80, '★途中に混ざった標高 0 で登りを膨らませない', f([1000, 1010, 0, 1020, 1030, 1040, 1050, 1060, 1070, 1080]));
   ok(f([0, 0, 10, 30, 60]) === 60, '海辺の 0m は本物として扱う', f([0, 0, 10, 30, 60])); }
 
+{ const l = G.buildLine(mk([0, 100, 200, 300, 400].map((y, i) => [36.8 + y / 111320, 138.9, [1000, 1100, 1040, 1140, 1000][i]]))), t = G.newTracker(l); G.force(t, 250);
+  const p = G.progress(t); ok(Math.abs(p.up - 150) < 2 && Math.abs(p.down - 60) < 2 && Math.abs(p.ele - 1090) < 2, '★ここまでの登り・下り・標高', p); }
+
 // 外れの判定
 const offRun = (seq, limit = 50) => { const o = G.newOff(); let fired = 0; seq.forEach(([d, acc], i) => { if (G.offStep(o, d, acc, 1e6 + i * 3000, limit)) fired++; }); return { fired, off: o.off }; };
 const rep = (n, v) => Array.from({ length: n }, () => v);
@@ -209,6 +212,14 @@ const land = await (async () => { await page.setViewportSize({ width: 844, heigh
     return { dc: d, bottom: Math.round(innerHeight - b.bottom), hit: [...document.querySelectorAll('#map-tools > button')].filter(e => { const r = e.getBoundingClientRect(); return r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom; }).map(e => e.id) }; }, dc));
   await page.setViewportSize({ width: 390, height: 750 }); return o; })();
 ok(land.every(l => !l.hit.length) && land[0].bottom < 40, '★横向きで案内の帯がボタン列と重ならず、下に寄る', land);
+// 標高の断面：いまの位置が濃淡の境目・閉じられて覚える・標高の無いルートでは出さない
+const prof = await page.evaluate(async () => { const g = () => document.querySelector('#gpx-bar .gpx-prof'); const l = gpxNav.tr.line, s = gpxNav.tr.s; renderGpxBar();
+  const o = { left: g() && parseFloat(g().querySelector('i').style.left), want: s / l.L * 100, bad: /NaN|undefined/.test(document.getElementById('gpx-bar').innerHTML), txt: document.getElementById('gpx-bar').textContent };
+  document.getElementById('gpx-fold').click(); o.closed = !g() && !gpxSettings().prof; document.getElementById('gpx-fold').click(); o.back = !!g(); const e = l.ele, u = l.up; l.ele = l.up = null; renderGpxBar(); o.none = !g() && !document.getElementById('gpx-fold'); l.ele = e; l.up = u; renderGpxBar();
+  const id = gpxState.routes[0].id; await gpxWrite('routes', st => st.put({ ...gpxState.routes[0], color: '#d6006e' })); const keep = gpxState.routes; gpxState.routes = null; o.col = (await gpxLoadRoutes()).find(r => r.id === id).color; gpxState.routes = keep; await gpxSaveRoute(keep[0]); return o; });
+ok(prof.left != null && Math.abs(prof.left - prof.want) < 0.2 && !prof.bad && /ここまで/.test(prof.txt), '★標高の断面に、いまの位置が出る', prof);
+ok(prof.col === '#0288d1', '★前の版で読み込んだピンクのルートも、予定の色（青）になる', prof.col);
+ok(prof.closed && prof.back && prof.none, '断面は閉じられる・標高が無ければ出さない', prof);
 // 縦：ノッチのある iPhone の大きさで、注記とボタンが出ていちばん背が高いときも、右のボタン列と重ならない
 await page.setViewportSize({ width: 390, height: 844 });
 const port = await page.evaluate(async () => { const root = document.documentElement; root.style.setProperty('--sa-top', '47px'); root.style.setProperty('--sa-bottom', '34px');
