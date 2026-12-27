@@ -18339,7 +18339,11 @@ const gpxState = { routes: null, layers: new Map(), msg: '', loadErr: false };
 const gpxNav = { on: false, id: null, route: null, tr: null, off: null, last: null, watch: null, timer: null, err: '', drawnS: null, line: null, passed: null, lead: null, savedAt: 0, beepAt: 0 };
 
 let gpxDbPromise = null;
-function gpxDbReset() { gpxDbPromise = null; }
+function gpxDbReset() {
+  const p = gpxDbPromise;
+  gpxDbPromise = null;
+  if (p) p.then(db => db.close()).catch(() => {});
+}
 function gpxDb() {
   if (gpxDbPromise) return gpxDbPromise;
   gpxDbPromise = new Promise((resolve, reject) => {
@@ -18638,6 +18642,16 @@ function gpxStartNav(id, resume) {
   if (locateMode !== 'follow') setLocateMode('follow');
   drawGpxRoutes(); renderGpxBar(); syncWakeLock();
 }
+/* 帯の書き換え。⚠ 押している間は待つ（指の下でボタンが作り直されると、タップが届かない） */
+function gpxSetBar(el, html) {
+  if (!el._press) {
+    el._press = { t: 0 };
+    el.addEventListener('pointerdown', () => { el._press.t = Date.now(); });
+    el.addEventListener('click', () => { el._press.t = 0; }, true);
+  }
+  if (Math.abs(Date.now() - el._press.t) < 1500 || el._html === html && el.firstChild) return;
+  el._html = html; el.innerHTML = html;
+}
 function gpxStopNav(keepScreen) {
   clearInterval(gpxNav.timer);
   Object.assign(gpxNav, { on: false, id: null, route: null, tr: null, off: null, last: null, timer: null, line: null, lead: null, drawnS: null });
@@ -18652,7 +18666,8 @@ function gpxAskStop() { if (confirm('案内を終わりますか？')) gpxStopNa
 function gpxOnPosition(pos) {
   const c = pos.coords;
   gpxNav.err = '';
-  recOnFix({ lat: c.latitude, lon: c.longitude, ele: c.altitude, acc: c.accuracy, t: Date.now(), ts: pos.timestamp });
+  // 片方の失敗で、もう片方を止めない
+  try { recOnFix({ lat: c.latitude, lon: c.longitude, ele: c.altitude, acc: c.accuracy, t: Date.now(), ts: pos.timestamp }); } catch (e) { console.error(e); recState.err = '記録の処理で問題が起きています'; }
   gpxOnFix(pos);
 }
 function gpxOnFix(pos) {
@@ -18721,11 +18736,11 @@ function renderGpxBar() {
   if (p && t.amb) note.push('行きか帰りか判定中（数十m 歩くと決まります）');
   else if (p && t.back > 60) note.push('ルートと逆向きに進んでいます');
   el.className = cls;
-  el.innerHTML = `<div class="gpx-st"><span>${st}</span><button type="button" id="gpx-stop" onclick="gpxAskStop()">終了</button></div>
+  gpxSetBar(el, `<div class="gpx-st"><span>${st}</span><button type="button" id="gpx-stop" onclick="gpxAskStop()">終了</button></div>
     ${p ? `<div class="gpx-nums">${cell('残り', gpxDistText(p.left))}${cell('残りの登り', p.climb == null ? '—' : Math.round(p.climb) + 'm')}${p.next
       ? cell(`次：${escapeHtml(p.next.name)}`, gpxDistText(p.next.left)) : cell('次：到着点', gpxDistText(p.left))}</div>` : ''}
     ${note.length ? `<div class="gpx-note">${note.join('・')}</div>` : ''}
-    ${p && alt != null && (t.amb || t.stale || t.back > 60) ? `<div class="gpx-btns"><button type="button" onclick="gpxSwitchLeg()">同じ場所を通る別の区間へ（残り ${gpxDistText(t.line.L - alt)}）</button></div>` : ''}`;
+    ${p && alt != null && (t.amb || t.stale || t.back > 60) ? `<div class="gpx-btns"><button type="button" onclick="gpxSwitchLeg()">同じ場所を通る別の区間へ（残り ${gpxDistText(t.line.L - alt)}）</button></div>` : ''}`);
   document.getElementById('map-stage').style.setProperty('--gpx-bar-h', el.offsetHeight + 'px');     // 「情報を隠す」で記録の帯を上に重ねるため
 }
 
@@ -18794,10 +18809,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const REC_KEY = 'foehn_gpx_rec';          // 記録中・一時停止中の id（起動直後に IndexedDB を開かずに気づくため）
 const REC_ACC_M = 50;                     // これより誤差の大きい点は残さない
 const REC_MOVE_M = 5, REC_KEEP_MS = 30000;
-const REC_WRITE_MS = 10000;
 const REC_GAP_MS = 60000, REC_GAP_M = 30; // これ以上空いて、これ以上動いていたら「途切れ」
 const REC_WHY = { hidden: '画面が消えていた・別のアプリ', nofix: '位置が取れなかった', stopped: 'アプリが終了していた', pause: '一時停止' };
-const recState = { cur: null, running: false, pts: [], pending: [], writing: false, dirty: false, err: '', listErr: false, since: 0, from: null, good: null, anchor: null, hidden: false, list: null, layer: null, shown: new Set(), timer: null, lastRecv: 0, busy: false };
+const recState = { cur: null, running: false, pts: [], pending: [], writing: false, dirty: false, err: '', listErr: false, since: 0, leftAt: 0, writeMs: 10000, win: [], from: null, good: null, anchor: null, hidden: false, list: null, layer: null, shown: new Set(), timer: null, lastRecv: 0, busy: false };
 
 function recActiveId() { try { return localStorage.getItem(REC_KEY); } catch (e) { return null; } }
 function recMark(id) { try { if (id) localStorage.setItem(REC_KEY, id); else localStorage.removeItem(REC_KEY); } catch (e) { /* 一覧からは続けられる */ } }
@@ -18814,8 +18828,10 @@ function recWrite(m, batch) {
     const tx = db.transaction(['recs', 'recpts'], 'readwrite');
     batch.forEach(p => tx.objectStore('recpts').put(p));
     tx.objectStore('recs').put(m);
-    tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error);
-    setTimeout(() => reject(new Error('timeout')), REC_WRITE_MS);     // 返事が無いまま待ち続けない（同じ番号へ書くので、書き直しても重複しない）
+    // 返事が無いまま待ち続けない（同じ番号へ書くので、書き直しても重複しない）
+    const t = setTimeout(() => { reject(new Error('timeout')); try { tx.abort(); } catch (e) { /* もう終わっている */ } }, recState.writeMs);
+    tx.oncomplete = () => { clearTimeout(t); resolve(); };
+    tx.onerror = tx.onabort = () => { clearTimeout(t); reject(tx.error); };
   }));
 }
 async function recFlush() {
@@ -18860,7 +18876,9 @@ async function recReadPoints(id) {
 async function recLoadList() {
   try {
     const db = await gpxDb();
-    recState.list = (await wxReq(db.transaction('recs').objectStore('recs').getAll())).sort((a, b) => b.at - a.at);
+    const all = wxReq(db.transaction('recs').objectStore('recs').getAll());
+    // ⚠ 保存先が詰まっているときに待ち続けない（一覧も帯も出なくなる）
+    recState.list = (await Promise.race([all, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), recState.writeMs))])).sort((a, b) => b.at - a.at);
     recState.listErr = false;
   } catch (e) { recState.list = null; recState.listErr = true; gpxDbReset(); }
   return recState.list;
@@ -18873,7 +18891,7 @@ function recStart() {
   if (!navigator.geolocation) { alert('この端末では位置情報を使えません'); return; }
   const now = Date.now();
   recState.cur = { id: 'r' + now.toString(36), name: recName(now), at: now, end: now, status: 'rec', n: 0, seg: 0, dist: 0, breaks: [], log: [], fixes: 0, maxGap: 0 };
-  Object.assign(recState, { pts: [], pending: [], good: null, anchor: null, hidden: false, err: '', list: null });
+  Object.assign(recState, { pts: [], pending: [], good: null, anchor: null, win: [], leftAt: 0, from: null, hidden: false, err: '', list: null });
   recMark(recState.cur.id);
   wakeLockOptOut = false;                 // 案内などで押した「やめる」を持ち越さない（記録中に押した分は守る）
   recRun('開始');
@@ -18890,7 +18908,7 @@ function recRun(e) {
 function recPause() {
   if (!recState.running) return;
   recDiag('一時停止');
-  recState.running = false; recState.cur.status = 'pause'; recState.cur.end = Date.now();
+  recState.running = false; recState.cur.status = 'pause'; recState.cur.end = recState.leftAt = Date.now();
   recState.good = recState.good && { ...recState.good, why: 'pause', at: Date.now() };
   recFlush(); gpxWatchSync(); syncWakeLock(); renderRecBar(); renderGpxPanel();
 }
@@ -18907,7 +18925,7 @@ async function recResume(id = recActiveId()) {
       const last = pts[pts.length - 1];
       m.n = last ? last.n + 1 : 0;
       Object.assign(recState, { cur: m, pts, pending: [], hidden: false, from: null, err: '', list: null,
-        good: last ? { lat: last.lat, lon: last.lon, t: last.t, why: m.status === 'pause' ? 'pause' : 'stopped', at: last.t } : null, anchor: last ? { lat: last.lat, lon: last.lon } : null });
+        good: last ? { lat: last.lat, lon: last.lon, t: last.t, why: m.status === 'pause' ? 'pause' : 'stopped', at: last.t } : null, anchor: null, win: [], leftAt: last ? last.t : 0 });
       recMark(id);
       recRun('再開');
       drawRecs(); recLoadList().then(renderGpxPanel);
@@ -18939,7 +18957,7 @@ async function recFinish(id = recState.cur ? recState.cur.id : recActiveId()) {
     if (recActiveId() === id) recMark(null);
   } catch (e) { gpxDbReset(); alert('保存できなかったため、まだ終わっていません。もう一度押してください'); }
   recState.busy = false;
-  gpxWatchSync(); syncWakeLock();
+  gpxWatchSync(); syncWakeLock(); renderRecBar();
   await recLoadList();
   renderRecBar(); renderGpxPanel(); drawRecs();
 }
@@ -18952,9 +18970,9 @@ function recOnFix(fix) {
   if (!recState.hidden) m.maxGap = Math.max(m.maxGap, now - recState.lastRecv);
   recState.lastRecv = now;
   if (!(fix.acc <= REC_ACC_M)) { renderRecBar(); return; }
-  /* ⚠ 戻った直後は、隠れる前の古い位置が先に届くことがある。使うと「途切れなし」になり、次の点まで直線の距離が足される。
+  /* ⚠ 戻った直後は、隠れる（一時停止する）前に測った古い位置が先に届くことがある。使うと「途切れなし」になり、次の点まで直線の距離が足される。
      時刻がおかしい端末で記録が止まらないよう、捨てるのは戻ってから30秒の間だけ */
-  if (fix.ts > 0 && recState.since - fix.ts > 2000 && now - recState.since < 30000) { renderRecBar(); return; }
+  if (fix.ts > 0 && fix.ts <= recState.leftAt + 1000 && now - recState.since < 30000) { renderRecBar(); return; }
   const g = recState.good;
   const d = g ? gpxCore.dist(g.lat, g.lon, fix.lat, fix.lon) : 0;
   let cut = false;
@@ -18973,11 +18991,17 @@ function recOnFix(fix) {
   }
   recState.good = { lat: fix.lat, lon: fix.lon, t: now }; recState.hidden = false;
   const last = recState.pts[recState.pts.length - 1];
-  const a = recState.anchor, step = a ? gpxCore.dist(a.lat, a.lon, fix.lat, fix.lon) : Infinity;
-  const moved = step >= Math.max(REC_MOVE_M, fix.acc * 0.5);
-  if (last && !cut && !moved && now - last.t < REC_KEEP_MS) { renderRecBar(); return; }
-  // ⚠ 距離は動いたときだけ足す（休憩中の揺れで伸ばさない）。途切れた区間は足さない
-  if (moved || cut) { if (a && !cut) m.dist += step; recState.anchor = { lat: fix.lat, lon: fix.lon }; }
+  /* ⚠⚠ **距離は「直近の位置の平均」が、誤差の2倍（最低10m）動いたときだけ足す。** 点と点の間をそのまま足すと、
+     休憩中の揺れで伸び続ける（模擬の計算で、30分の休憩が 1〜8km になった）。途切れた区間は足さない */
+  if (cut) { recState.win = []; recState.anchor = null; }
+  const w = recState.win;
+  w.push({ lat: fix.lat, lon: fix.lon, t: now });
+  while (w.length > 5 || now - w[0].t > 10000) w.shift();
+  const c = { lat: w.reduce((s, x) => s + x.lat, 0) / w.length, lon: w.reduce((s, x) => s + x.lon, 0) / w.length }, a = recState.anchor;
+  const step = a ? gpxCore.dist(a.lat, a.lon, c.lat, c.lon) : 0;
+  if (!a) recState.anchor = c; else if (step >= Math.max(10, fix.acc * 2)) { m.dist += step; recState.anchor = c; }
+  // 残す点（線の形）は、動いたときか30秒ごと
+  if (last && !cut && gpxCore.dist(last.lat, last.lon, fix.lat, fix.lon) < Math.max(REC_MOVE_M, fix.acc) && now - last.t < REC_KEEP_MS) { renderRecBar(); return; }
   const p = { rec: m.id, n: m.n++, seg: m.seg, t: now, lat: fix.lat, lon: fix.lon, ele: Number.isFinite(fix.ele) ? fix.ele : null, acc: Math.round(fix.acc) };
   m.end = now;
   recState.pts.push(p); recState.pending.push(p);
@@ -18985,7 +19009,7 @@ function recOnFix(fix) {
 }
 document.addEventListener('visibilitychange', () => {
   if (!recState.running) return;
-  if (document.visibilityState === 'hidden') { recState.hidden = true; recDiag('画面が隠れた'); recFlush(); }
+  if (document.visibilityState === 'hidden') { recState.hidden = true; recState.leftAt = Date.now(); recDiag('画面が隠れた'); recFlush(); }
   else { recState.since = Date.now(); recDiag('画面に戻った'); renderRecBar(); }
 });
 
@@ -19049,8 +19073,8 @@ function renderRecBar() {
   const sleepy = recState.running && !wakeLock;             // 画面を消さない機能が取れていない（「やめる」を含む）
   if (sleepy) cls = 'wait';
   el.className = cls;
-  el.innerHTML = `<div class="gpx-st"><span>${st}</span>${btns}<button type="button" onclick="recFinish()">終了</button></div>
-    <div class="gpx-note">${m ? recGapText(m) + '・' : ''}${sleepy ? '<b>⚠ いまの設定では画面が自動で消えます。</b>' : ''}画面を消す・別のアプリを開くと、記録は止まります</div>`;
+  gpxSetBar(el, `<div class="gpx-st"><span>${st}</span>${btns}<button type="button" onclick="recFinish()">終了</button></div>
+    <div class="gpx-note">${m ? recGapText(m) + '・' : ''}${sleepy ? '<b>⚠ いまの設定では画面が自動で消えます。</b>' : ''}画面を消す・別のアプリを開くと、記録は止まります</div>`);
   // 地図を閉じているとき（グラフの画面）にも、記録の状態を出す
   pill.className = isMapOpen() ? 'hidden' : cls;
   pill.innerHTML = m && recState.running && cls === 'rec' ? `<i></i>記録中 ${gpxDistText(m.dist)}` : m && !recState.running ? '⏸ 記録を一時停止中' : !m ? '⚠ 記録が止まっています' : recState.err || !sleepy ? '⚠ 記録できていません' : '⚠ 記録中（画面が自動で消えます）';
@@ -19119,7 +19143,7 @@ function recPanelHtml() {
   return `<div class="layer-section-title">軌跡の記録（試験版）</div>
     ${act ? '<div class="gpx-msg">記録の途中です。操作は地図の下の帯で</div>' : '<div class="gpx-btns"><button type="button" class="go" onclick="recStart()">記録を始める</button></div>'}
     <div class="gpx-help"><b>画面を消す・別のアプリを開くと、記録は止まります。</b>記録中は画面を点けたままにするので電池を使います。止まった区間は「途切れ」として残り、線でつなぎません。
-      大事な記録は、専用の記録アプリや GPS 時計と併用してください。記録はこの端末の中だけにあり、アプリを消すと一緒に消えます（書き出して残してください）。</div>
+      大事な記録は、専用の記録アプリや GPS 時計と併用してください。記録はこの端末の中だけにあり、アプリを消すと一緒に消えます（書き出して残してください）。距離は GPS の揺れを除いた目安です。</div>
     ${recState.listErr ? '<div class="gpx-msg">保存した記録を読めませんでした。開き直してください</div>' : ''}
     ${(list || []).filter(m => m.status !== 'done' && !(recState.cur && recState.cur.id === m.id)).map(m => `<div class="gpx-row"><span class="gpx-name">⚠ ${escapeHtml(m.name)}<small>途中で止まった記録・${gpxDistText(m.dist)}</small></span>
       <div class="gpx-btns">${recState.cur ? '' : `<button type="button" class="go" onclick="recResume('${m.id}')">続ける</button>`}<button type="button" onclick="recFinish('${m.id}')">終了</button></div></div>`).join('')}

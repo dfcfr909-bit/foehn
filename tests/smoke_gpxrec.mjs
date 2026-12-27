@@ -61,8 +61,12 @@ const a = await page.evaluate(() => {
   for (let i = 0; i < 200; i++) fix(5, 300 + (i % 3) * 2 - 2, (i % 2) * 3);   // 休憩 16分・数m の揺れ
   return { d1, d2: recState.cur.dist, bar: document.getElementById('rec-bar').textContent, brk: recState.cur.breaks.length, awake: wantsWakeLock(), n: recState.cur.n };
 });
-ok(Math.abs(a.d1 - 300) < 10, '歩いた距離', a);
+ok(a.d1 > 280 && a.d1 <= 305 && Math.abs(a.d2 - 300) < 15, '歩いた距離（平均を取るぶん遅れ、休むと追いつく）', a);
 ok(a.d2 - a.d1 < 40, '★休憩中の揺れで距離を伸ばさない', a);
+const rest = await page.evaluate(() => { // 30分の休憩。誤差に見合う大きさの揺れ（毎秒）
+  let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = () => Math.sqrt(-2 * Math.log(r())) * Math.cos(6.2832 * r());
+  return [6, 15, 30].map(acc => { const d0 = recState.cur.dist; for (let i = 0; i < 1800; i++) fix(1, 300 + g() * acc / 1.5, g() * acc / 1.5, acc); return Math.round(recState.cur.dist - d0); }); });
+ok(rest.every(d => d < 120), '★★休憩中に、誤差なりに大きく揺れても距離を伸ばさない（30分・誤差 6／15／30m）', rest);
 ok(a.brk === 0, '★止まっているだけなら途切れにしない', a);
 ok(/記録中/.test(a.bar) && /画面を消す・別のアプリを開くと、記録は止まります/.test(a.bar) && a.awake, '★★記録中は画面を消さず、止まる条件を常に出す', a);
 await settle();
@@ -110,7 +114,7 @@ const back = await page.evaluate(async () => { const wait = async () => { while 
   const vis = v => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); };
   const nap = ms => { vis('hidden'); window.__now += ms; vis('visible'); };
   // 戻って最初に届いたのが古い位置（時刻で分かる／分からない）
-  const d0 = recState.cur.dist, b0 = recState.cur.breaks.length; nap(600e3); fix(1, 2340, 0, 5, 599); fix(1, 2840); const d1 = recState.cur.dist, b1 = recState.cur.breaks.length;
+  const d0 = recState.cur.dist, b0 = recState.cur.breaks.length; nap(600e3); fix(1, 2340, 0, 5, 605); fix(1, 2840); const d1 = recState.cur.dist, b1 = recState.cur.breaks.length;
   nap(600e3); fix(1, 2840); fix(1, 3340); const d2 = recState.cur.dist, b2 = recState.cur.breaks.length, m2 = recState.cur.breaks.at(-1).m;
   // 同じ所へ戻った
   nap(3600e3); fix(1, 3345); const b3 = recState.cur.breaks.length;
@@ -130,6 +134,12 @@ await page.close(); page = await newPage(); await drive(); await page.evaluate(t
 await page.evaluate(() => openGpxPanel()); await page.click('#gpx-panel .gpx-row button:has-text("続ける")'); await page.waitForFunction(() => recState.running);
 ok(await page.evaluate(id => recState.cur.id === id && localStorage.getItem('foehn_gpx_rec') === id, lost), '★目印が消えても、途中の記録を一覧から続けられる');
 await page.evaluate(() => { fix(5, 3345); fix(5, 3360); }); await settle();
+const stuck = await page.evaluate(async () => { // 保存先が詰まって返事が無い → 言う・終了させない → 空いたら書き直す
+  recState.writeMs = 150; const db = await gpxDb(); let hold = true; const tx = db.transaction(['recs', 'recpts'], 'readwrite'), st = tx.objectStore('recs'); const spin = () => { if (hold) st.get('x').onsuccess = spin; }; spin();
+  const al = []; const a0 = window.alert; window.alert = t => al.push(t); fix(5, 3400); await recFinish(); const o = { al, cur: !!recState.cur, st: recState.cur && recState.cur.status, err: recState.err, mark: localStorage.getItem('foehn_gpx_rec') };
+  hold = false; window.alert = a0; recState.writeMs = 10000; await new Promise(r => setTimeout(r, 100)); recTick(); while (recState.writing) await new Promise(r => setTimeout(r, 10)); o.left = recState.pending.length; o.err2 = recState.err; return o; });
+ok(stuck.al.length === 1 && stuck.cur && stuck.st === 'pause' && stuck.err && stuck.mark, '★★保存できないときは終了させず、記録を手放さない', stuck);
+ok(stuck.left === 0 && !stuck.err2, '★詰まりが解けたら書き直す', stuck);
 await page.evaluate(() => recFinish());
 await page.waitForFunction(() => !recState.cur);
 if (process.env.GPX_SHOT) { await page.evaluate(() => openGpxPanel()); await page.waitForTimeout(500); await page.screenshot({ path: process.env.GPX_SHOT + '-rec.png' }); }
