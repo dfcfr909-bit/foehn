@@ -706,6 +706,22 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | Service Worker 登録 | 失敗してもアプリの動作に影響させない | 約 7058 |
 | BOOT | 起動 | 約 7069 |
 
+## ルート（GPX）
+
+3D の節の直前。仕様は `map.md`「ルート（GPX）の案内」・ADR-0024。検査は `tests/smoke_gpx.mjs`。
+
+| 名前 | 役割 |
+|---|---|
+| `gpxCore` | 計算だけの塊（読み取り `parse`／線 `buildLine`／候補 `candidates`／追跡 `newTracker`・`track`・`force`／残り `progress`／外れ `newOff`・`offStep`）。⚠ 外の物を参照しない |
+| `gpxState` / `gpxNav` | 一覧と描いた層／案内の状態 |
+| `gpxDb()` / `gpxWrite()` / `gpxLoadRoutes()` | IndexedDB `foehn-gpx`。書き込みはトランザクションの完了まで待つ |
+| `gpxImportFiles(files)` / `gpxDecode(buf)` | 読み込み（1件の失敗でほかを止めない）／文字コード |
+| `drawGpxRoutes()` / `gpxDrawArrows()` / `gpxPaintAhead()` | 線と地点／向きの矢印（見えている範囲だけ）／この先の道・ルートまでの点線 |
+| `gpxStartNav(id, resume)` / `gpxStopNav()` / `gpxOnFix(pos)` | 案内の開始・終了・測位 |
+| `renderGpxBar()` / `renderGpxPanel()` | 案内の帯／シート |
+| `gpxAudioUnlock()` / `gpxBeep(freqs)` | 音。タップの中で作る（iOS） |
+| `wakeLockScene()` | 画面を消さずにおく場面か（追跡のヘディングアップ・GPX の案内中） |
+
 ## 3Dで見る
 
 天気図の節の直前（smoke_wxmap が天気図〜AI全国概況の間を天気図の節として読むため）。仕様は `map.md`「3Dで見る」・ADR-0021。検査は `tests/smoke_map3d.mjs`。
