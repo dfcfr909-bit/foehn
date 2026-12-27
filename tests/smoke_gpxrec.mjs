@@ -48,7 +48,7 @@ let page = await newPage();
 // 作り物の測位を、時刻を進めながら流す（y・x は m）
 const drive = () => page.evaluate(() => {
   window.__now = window.__now || Date.now(); Date.now = () => window.__now;
-  window.fix = (dt, y, x = 0, acc = 6) => { window.__now += dt * 1000; gpxOnPosition({ coords: { latitude: 36.8 + y / 111320, longitude: 138.9 + x / 89100, altitude: 1000 + y / 10, accuracy: acc } }); };
+  window.fix = (dt, y, x = 0, acc = 6, old = 0) => { window.__now += dt * 1000; gpxOnPosition({ timestamp: window.__now - old * 1000, coords: { latitude: 36.8 + y / 111320, longitude: 138.9 + x / 89100, altitude: 1000 + y / 10, accuracy: acc } }); };
   if (navigator.geolocation) { navigator.geolocation.watchPosition = () => 7; navigator.geolocation.clearWatch = () => { window.__cleared = (window.__cleared || 0) + 1; }; }
 });
 const settle = () => page.waitForFunction(() => !recState.writing && !recState.pending.length);
@@ -101,9 +101,35 @@ const pz = await page.evaluate(() => { recPause(); const w = wantsWakeLock(), n 
 ok(pz.same && pz.why === 'pause' && /途切れ 2回/.test(pz.txt) && !pz.w, '一時停止中は記録せず、途切れの回数に数えない', pz);
 // 保存に失敗したら言い、あとで書き直す
 await settle();
-const bad = await page.evaluate(async () => { const p = gpxDbPromise; gpxDbPromise = Promise.reject(new Error('x')); gpxDbPromise.catch(() => {}); fix(5, 2310); fix(5, 2320); await new Promise(r => setTimeout(r, 100)); const o = { bar: document.getElementById('rec-bar').textContent, left: recState.pending.length }; gpxDbPromise = p; fix(5, 2330); return o; });
-ok(/保存できていません/.test(bad.bar) && bad.left === 2, '★★保存に失敗したら言う・点は手元に残す', bad);
+const bad = await page.evaluate(async () => { const p = gpxDb; gpxDb = () => Promise.reject(new Error('x')); fix(5, 2310); fix(5, 2320); await new Promise(r => setTimeout(r, 100)); const o = { bar: document.getElementById('rec-bar').textContent, left: recState.pending.length }; recPause(); await new Promise(r => setTimeout(r, 50)); o.pause = document.getElementById('rec-bar').textContent; gpxDb = p; recTick(); return o; });
+ok(/保存できていません/.test(bad.bar) && /保存できていません/.test(bad.pause) && bad.left === 2, '★★保存に失敗したら言う・点は手元に残す', bad);
 await settle();
+const back = await page.evaluate(async () => { const wait = async () => { while (recState.writing || recState.pending.length) await new Promise(r => setTimeout(r, 10)); };
+  const saved = await recGet(recState.cur.id); recResume(); fix(5, 2330); await wait();
+  (await gpxDb()).close(); fix(5, 2340); await new Promise(r => setTimeout(r, 200)); const re = { left: recState.pending.length, err: recState.err }; await wait();
+  const vis = v => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); };
+  const nap = ms => { vis('hidden'); window.__now += ms; vis('visible'); };
+  // 戻って最初に届いたのが古い位置（時刻で分かる／分からない）
+  const d0 = recState.cur.dist, b0 = recState.cur.breaks.length; nap(600e3); fix(1, 2340, 0, 5, 599); fix(1, 2840); const d1 = recState.cur.dist, b1 = recState.cur.breaks.length;
+  nap(600e3); fix(1, 2840); fix(1, 3340); const d2 = recState.cur.dist, b2 = recState.cur.breaks.length, m2 = recState.cur.breaks.at(-1).m;
+  // 同じ所へ戻った
+  nap(3600e3); fix(1, 3345); const b3 = recState.cur.breaks.length;
+  const txt = recState.cur.log.length, badges = () => document.getElementById('rec-bar').textContent + document.getElementById('rec-pill').textContent;
+  toggleWakeLock(); await new Promise(r => setTimeout(r, 50)); const off = badges(); toggleWakeLock(); await new Promise(r => setTimeout(r, 50)); const on = badges();
+  let asked = 0; const cf = window.confirm; window.confirm = () => { asked++; return false; }; document.getElementById('btn-about').click(); const lk = gpxLeaveOk(); window.confirm = cf;
+  await wait(); return { st: saved.status, re, d: [d1 - d0, d2 - d1], b: [b1 - b0, b2 - b1, b3 - b2], m2, off, on, asked, lk, txt }; });
+ok(back.st === 'pause', '★保存に失敗したまま一時停止しても、あとで一時停止まで書き直す', back);
+ok(back.re.left === 0 && !back.re.err, '★★保存先との接続が切れても、開き直して保存する', back.re);
+ok(back.d.every(d => d < 20) && back.b[0] === 1 && back.b[1] === 1 && Math.abs(back.m2 - 500) < 10, '★★戻った直後に古い位置が届いても、直線の距離を足さない', back);
+ok(back.b[2] === 1, '★画面を消していた1時間は、同じ所へ戻っていても途切れにする', back.b);
+ok(/自動で消えます/.test(back.off) && !/自動で消えます/.test(back.on), '★画面が消える状態なら、そう言う', back);
+ok(back.asked === 2 && back.lk === false, '★ほかのページへ移る前に、記録が止まると確かめる', back);
+// 目印が消えても、一覧から続けられる
+const lost = await page.evaluate(() => { localStorage.removeItem('foehn_gpx_rec'); return recState.cur.id; });
+await page.close(); page = await newPage(); await drive(); await page.evaluate(t => { window.__now = t + 7200e3; }, before.now + 86400e3);
+await page.evaluate(() => openGpxPanel()); await page.click('#gpx-panel .gpx-row button:has-text("続ける")'); await page.waitForFunction(() => recState.running);
+ok(await page.evaluate(id => recState.cur.id === id && localStorage.getItem('foehn_gpx_rec') === id, lost), '★目印が消えても、途中の記録を一覧から続けられる');
+await page.evaluate(() => { fix(5, 3345); fix(5, 3360); }); await settle();
 await page.evaluate(() => recFinish());
 await page.waitForFunction(() => !recState.cur);
 if (process.env.GPX_SHOT) { await page.evaluate(() => openGpxPanel()); await page.waitForTimeout(500); await page.screenshot({ path: process.env.GPX_SHOT + '-rec.png' }); }
@@ -113,11 +139,11 @@ const fin = await page.evaluate(async () => {
   let shared = null; Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true }); Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { shared = { name: d.files[0].name, text: await d.files[0].text() }; } });
   await recExport(m.id);
   const r0 = (gpxState.routes || []).length; await recToRoute(m.id);
-  return { status: m.status, n: m.n, pts: pts.length, uniq: new Set(pts.map(p => p.n)).size, err: doc.getElementsByTagName('parsererror').length, name: line.name, segs: line.seg.length, len: line.lat.length, shared: shared && shared.name, same: shared && shared.text === text, time: /<time>\d{4}-\d\d-\d\dT/.test(text), routes: gpxState.routes.length - r0,
+  return { want: new Set(pts.map(p => p.seg)).size, status: m.status, n: m.n, pts: pts.length, uniq: new Set(pts.map(p => p.n)).size, err: doc.getElementsByTagName('parsererror').length, name: line.name, segs: line.seg.length, len: line.lat.length, shared: shared && shared.name, same: shared && shared.text === text, time: /<time>\d{4}-\d\d-\d\dT/.test(text), routes: gpxState.routes.length - r0,
     mark: localStorage.getItem('foehn_gpx_rec'), awake: wantsWakeLock(), locks: window.__locks, bar: document.getElementById('rec-bar').className, watch: gpxNav.watch };
 });
 ok(fin.status === 'done' && fin.pts === fin.n && fin.uniq === fin.n, '★終了後も点が欠けていない（失敗した分も書き直した）', fin);
-ok(!fin.err && fin.name === '<b>&"記録' && fin.len === fin.n && fin.segs === 4 && fin.time, '★★書き出した GPX を読み戻せる・途切れは trkseg を分ける', fin);
+ok(!fin.err && fin.name === '<b>&"記録' && fin.len === fin.n && fin.segs === fin.want && fin.time, '★★書き出した GPX を読み戻せる・途切れは trkseg を分ける', fin);
 ok(fin.shared === '_b_&_記録.gpx' && fin.same, '共有シートへ渡す', fin);
 ok(fin.routes === 1, '記録をルートにできる', fin);
 ok(!fin.mark && !fin.awake && fin.locks === 0 && fin.bar === 'hidden' && fin.watch == null, '★終わったら測位と画面の保持を手放す', fin);
