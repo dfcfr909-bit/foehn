@@ -718,7 +718,7 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `gpxImportFiles(files)` / `gpxDecode(buf)` | 読み込み（1件の失敗でほかを止めない）／文字コード |
 | `drawGpxRoutes()` / `gpxDrawArrows()` / `gpxPaintAhead()` | 線と地点／向きの矢印（見えている範囲だけ）／この先の道・ルートまでの点線 |
 | `gpxStartNav(id, resume)` / `gpxStopNav()` / `gpxOnFix(pos)` | 案内の開始・終了・測位 |
-| `renderGpxBar()` / `renderGpxPanel()` | 案内の帯／シート |
+| `renderGpxBar()` / `gpxProfileHtml(line, s)` / `renderGpxPanel()` | 案内の帯／その中の標高の断面／シート |
 | `gpxAudioUnlock()` / `gpxBeep(freqs)` | 音。タップの中で作る（iOS） |
 | `wakeLockScene()` | 画面を消さずにおく場面か（追跡のヘディングアップ・GPX の案内中・軌跡の記録中） |
 | `gpxWatchSync(restart)` / `gpxOnPosition(pos)` | 測位の受け口（案内と記録で1本）。両方へ配る |

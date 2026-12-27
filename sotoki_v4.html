@@ -2238,6 +2238,7 @@ html, body {
 }
 @media (orientation: landscape) and (max-height: 500px) {
   #gpx-bar, #rec-bar { max-width: 460px; }
+  .gpx-more, #gpx-fold { display: none; }     /* 横向きは高さが足りない */
 }
 #gpx-bar.wait, #gpx-bar.ask { border-left-color: #f9a825; }
 #gpx-bar.off { background: #c62828; color: #fff; border-left-color: #fff; }
@@ -2248,8 +2249,15 @@ html, body {
 .gpx-nums small { display: block; font-size: 10.5px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gpx-nums b { font-size: 19px; font-variant-numeric: tabular-nums; }
 .gpx-note { font-size: 11px; margin-top: 2px; }
+/* 標高の断面。色は文字色の濃淡（外れて赤くなった帯でも読める） */
+.gpx-prof { position: relative; height: 46px; margin-top: 5px; }
+.gpx-prof svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+.gpx-prof .done { opacity: .62; }
+.gpx-prof .ahead { opacity: .22; }
+.gpx-prof i { position: absolute; width: 11px; height: 11px; margin: -6px 0 0 -6px; border-radius: 50%; background: #1e6fd9; border: 2px solid #fff; box-shadow: 0 0 2px rgba(0,0,0,.6); box-sizing: border-box; }
+.gpx-prof small { position: absolute; right: 0; top: -2px; font-size: 10px; opacity: .8; }
 .gpx-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.gpx-btns button, #gpx-stop {
+.gpx-btns button, #gpx-stop, #gpx-fold {
   min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border);
   background: var(--surface); color: var(--text); font-family: var(--font-ui); font-size: 12.5px; font-weight: 700; cursor: pointer;
 }
@@ -2861,7 +2869,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.208.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.209.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -18112,7 +18120,8 @@ const gpxCore = (() => {
     for (let i = 0; i < n; i++) { const j = r.rev ? n - 1 - i : i; lat[i] = r.lat[j]; lon[i] = r.lon[j]; ele[i] = r.ele[j]; }
     const d = new Float64Array(n);
     for (let i = 1; i < n; i++) d[i] = d[i - 1] + dist(lat[i - 1], lon[i - 1], lat[i], lon[i]);
-    const line = { n, lat, lon, d, L: n ? d[n - 1] : 0, up: climbProfile(ele, d), stops: [] };
+    const line = { n, lat, lon, d, L: n ? d[n - 1] : 0, ele: fillEle(ele, d), up: null, stops: [] };
+    if (line.ele) line.up = climbProfile(line.ele);
     // 地点を線に投影する。往復なら行きと帰りの両方に出る
     for (const w of r.wpts || []) {
       const { list, near } = candidates(line, w.lat, w.lon, WPT_NEAR_M);
@@ -18126,9 +18135,8 @@ const gpxCore = (() => {
     line.stops.sort((a, b) => a.s - b.s);
     return line;
   }
-  /* 登りの積み上げ（各点までに登った m）。標高がそろわなければ null。
-     CLIMB_M 未満の上下を捨てて山と谷を拾い、谷→山の間だけ積む */
-  function climbProfile(ele, d) {
+  // 標高の欠けを補う。そろわなければ null
+  function fillEle(ele, d) {
     const n = ele.length;
     ele = Float32Array.from(ele);
     for (let i = 0, prev = NaN; i < n; i++) {                // 途中に混ざった 0 は欠けとみなす（隣が 50m より高いとき。海辺の 0m は残す）
@@ -18148,7 +18156,12 @@ const gpxCore = (() => {
       for (let k = i; k < b; k++) e[k] = a < 0 ? e[b] : b >= n ? e[a] : e[a] + (e[b] - e[a]) * ((d[k] - d[a]) / ((d[b] - d[a]) || 1));
       i = b;
     }
-    const turn = [0]; let dir = 0, ext = 0;
+    return e;
+  }
+  /* 登りの積み上げ（各点までに登った m）。CLIMB_M 未満の上下を捨てて山と谷を拾い、谷→山の間だけ積む */
+  function climbProfile(e) {
+    const n = e.length, turn = [0];
+    let dir = 0, ext = 0;
     for (let i = 1; i < n; i++) {
       if (dir >= 0 && e[i] > e[ext]) { ext = i; if (!dir && e[i] - e[turn[0]] >= CLIMB_M) dir = 1; }
       else if (dir <= 0 && e[i] < e[ext]) { ext = i; if (!dir && e[turn[0]] - e[i] >= CLIMB_M) dir = -1; }
@@ -18296,6 +18309,9 @@ const gpxCore = (() => {
     return {
       s, left: Math.max(0, l.L - s),
       climb: l.up ? Math.max(0, l.up[l.n - 1] - at(l, l.up, s)) : null,
+      ele: l.ele ? at(l, l.ele, s) : null,
+      up: l.up ? at(l, l.up, s) : null,                                                     // ここまでの登り・下り
+      down: l.up ? Math.max(0, at(l, l.up, s) - (at(l, l.ele, s) - l.ele[0])) : null,
       next: next ? { name: next.name, left: next.s - s } : null,
       goal: l.L - s < 30,
     };
@@ -18330,7 +18346,9 @@ const gpxCore = (() => {
    ============================================================ */
 const GPX_DB_NAME = 'foehn-gpx';
 const GPX_MAX_FILE = 15 * 1024 * 1024;
-const GPX_COLORS = ['#d6006e', '#6a1b9a', '#e65100', '#00695c', '#283593'];
+// ⚠ 予定（読み込んだルート）は青、歩いた記録はピンク。併用する登山アプリと同じにする（逆だと見比べて取り違える）
+const GPX_REC_COLOR = '#d6006e';
+const GPX_COLORS = ['#0288d1', '#6a1b9a', '#e65100', '#00695c', '#283593'];
 const GPX_OFF_LIMITS = [30, 50, 100, 200];
 const GPX_SET_KEY = 'foehn_gpx_set', GPX_NAV_KEY = 'foehn_gpx_nav';
 const GPX_STALE_MS = 20000;               // これだけ測位が来なければ「止まっている」と言う
@@ -18378,7 +18396,7 @@ function gpxWrite(store, fn) {
 function gpxSettings() {
   let v = {};
   try { v = JSON.parse(localStorage.getItem(GPX_SET_KEY)) || {}; } catch (e) { /* 壊れていれば既定 */ }
-  return { limit: GPX_OFF_LIMITS.includes(v.limit) ? v.limit : 50, sound: v.sound !== false };
+  return { limit: GPX_OFF_LIMITS.includes(v.limit) ? v.limit : 50, sound: v.sound !== false, prof: v.prof !== false };
 }
 function gpxSaveSetting(k, v) {
   try { localStorage.setItem(GPX_SET_KEY, JSON.stringify({ ...gpxSettings(), [k]: v })); } catch (e) { /* 覚えられなくても動く */ }
@@ -18389,7 +18407,7 @@ async function gpxLoadRoutes() {
   try {
     const db = await gpxDb();
     const list = await wxReq(db.transaction('routes').objectStore('routes').getAll());
-    if (!gpxState.routes) gpxState.routes = list.sort((a, b) => a.at - b.at);
+    if (!gpxState.routes) gpxState.routes = list.sort((a, b) => a.at - b.at).map(r => r.color === GPX_REC_COLOR ? { ...r, color: GPX_COLORS[0] } : r);     // v4.208.0 までに読み込んだルートはピンク
     gpxState.loadErr = false;
   } catch (e) { gpxState.loadErr = true; return []; }     // 空として覚えない（次に開いたとき読み直す）
   return gpxState.routes;
@@ -18705,6 +18723,21 @@ function gpxSwitchLeg() {
 function gpxDistText(m) { return m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(m < 10000 ? 2 : 1)}km`; }
 
 /* 案内の帯。⚠ **分からないときに分かったふりをしない**：測位が古い・精度が低い・行きか帰りか決め切れない、をそのまま出す */
+/* 標高の断面（ここまで＝濃い・この先＝薄い）。高さは最低 100m の幅で描く（平らな道を山に見せない） */
+function gpxProfileHtml(line, s) {
+  if (!line.ele || !(line.L > 0)) return '';
+  if (!line.prof) {
+    const N = 150, v = Array.from({ length: N + 1 }, (_, i) => gpxCore.at(line, line.ele, line.L * i / N));
+    const lo = Math.min(...v), hi = Math.max(...v), span = Math.max(100, hi - lo);
+    line.prof = { lo, hi, y: e => 40 - (e - lo) / span * 36, pts: v.map((e, i) => [i * 300 / N, e]) };
+  }
+  const p = line.prof, x = Math.min(300, Math.max(0, s / line.L * 300)), e = gpxCore.at(line, line.ele, s);
+  const area = a => a.length < 2 ? '' : `M${a[0][0].toFixed(1)},44${a.map(q => `L${q[0].toFixed(1)},${p.y(q[1]).toFixed(1)}`).join('')}L${a[a.length - 1][0].toFixed(1)},44Z`;
+  const me = [x, e];
+  return `<div class="gpx-prof" role="img" aria-label="標高の断面。いまの標高 約${Math.round(e)}m、最高 ${Math.round(p.hi)}m、最低 ${Math.round(p.lo)}m">
+    <svg viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><path class="ahead" d="${area([me, ...p.pts.filter(q => q[0] > x)])}"/><path class="done" d="${area([...p.pts.filter(q => q[0] < x), me])}"/></svg>
+    <i style="left:${(x / 3).toFixed(1)}%;top:${(p.y(e) / 44 * 100).toFixed(1)}%"></i><small>${Math.round(p.hi)}m</small></div>`;
+}
 function renderGpxBar() {
   const el = document.getElementById('gpx-bar');
   if (!el) return;
@@ -18736,9 +18769,10 @@ function renderGpxBar() {
   if (p && t.amb) note.push('行きか帰りか判定中（数十m 歩くと決まります）');
   else if (p && t.back > 60) note.push('ルートと逆向きに進んでいます');
   el.className = cls;
-  gpxSetBar(el, `<div class="gpx-st"><span>${st}</span><button type="button" id="gpx-stop" onclick="gpxAskStop()">終了</button></div>
+  gpxSetBar(el, `<div class="gpx-st"><span>${st}</span>${p && t.line.ele ? `<button type="button" id="gpx-fold" aria-expanded="${cfg.prof}" aria-label="標高の断面" onclick="gpxSaveSetting('prof', ${!cfg.prof})">${cfg.prof ? '▾' : '▴'}</button>` : ''}<button type="button" id="gpx-stop"onclick="gpxAskStop()">終了</button></div>
     ${p ? `<div class="gpx-nums">${cell('残り', gpxDistText(p.left))}${cell('残りの登り', p.climb == null ? '—' : Math.round(p.climb) + 'm')}${p.next
       ? cell(`次：${escapeHtml(p.next.name)}`, gpxDistText(p.next.left)) : cell('次：到着点', gpxDistText(p.left))}</div>` : ''}
+    ${p && cfg.prof && t.line.ele ? `<div class="gpx-more">${gpxProfileHtml(t.line, p.s)}<div class="gpx-note">ここまで ${gpxDistText(p.s)}・登り ${Math.round(p.up)}m・下り ${Math.round(p.down)}m・標高 約${Math.round(p.ele)}m</div></div>` : ''}
     ${note.length ? `<div class="gpx-note">${note.join('・')}</div>` : ''}
     ${p && alt != null && (t.amb || t.stale || t.back > 60) ? `<div class="gpx-btns"><button type="button" onclick="gpxSwitchLeg()">同じ場所を通る別の区間へ（残り ${gpxDistText(t.line.L - alt)}）</button></div>` : ''}`);
   document.getElementById('map-stage').style.setProperty('--gpx-bar-h', el.offsetHeight + 'px');     // 「情報を隠す」で記録の帯を上に重ねるため
@@ -19026,7 +19060,7 @@ function recLines(pts) {
 let recCurLayer = null;
 function recLayer(pts) {
   const pane = gpxPane(), o = { pane, interactive: false, lineJoin: 'round' }, { solid, gaps } = recLines(pts);
-  return L.layerGroup([L.polyline(solid, { ...o, color: '#fff', weight: 6 }), L.polyline(solid, { ...o, color: '#0277bd', weight: 3.5 }), L.polyline(gaps, { ...o, color: '#616161', weight: 3, dashArray: '3 7' })]);
+  return L.layerGroup([L.polyline(solid, { ...o, color: '#fff', weight: 6 }), L.polyline(solid, { ...o, color: GPX_REC_COLOR, weight: 3.5 }), L.polyline(gaps, { ...o, color: '#616161', weight: 3, dashArray: '3 7' })]);
 }
 let recDrawnAt = 0;
 function drawRecCur(force) {
@@ -19137,7 +19171,7 @@ async function recCopyDiag(id) {
 function recPanelHtml() {
   const act = recState.cur || recActiveId(), list = recState.list;
   const row = m => `<div class="gpx-row${recState.shown.has(m.id) ? ' on' : ''}">
-      <button type="button" class="gpx-show" role="switch" aria-checked="${recState.shown.has(m.id)}" onclick="recToggleShow('${m.id}')"><span class="layer-ov-box">${recState.shown.has(m.id) ? '✓' : ''}</span><i style="background:#0277bd"></i>
+      <button type="button" class="gpx-show" role="switch" aria-checked="${recState.shown.has(m.id)}" onclick="recToggleShow('${m.id}')"><span class="layer-ov-box">${recState.shown.has(m.id) ? '✓' : ''}</span><i style="background:${GPX_REC_COLOR}"></i>
         <span class="gpx-name">${escapeHtml(m.name)}<small>${gpxDistText(m.dist)}・${recLen(m.end - m.at)}・${recGapText(m)}</small></span></button>
       <div class="gpx-btns"><button type="button" class="go" onclick="recExport('${m.id}')">GPX を書き出す</button><button type="button" onclick="recToRoute('${m.id}')">ルートにする</button><button type="button" onclick="recCopyDiag('${m.id}')">診断</button><button type="button" onclick="recDelete('${m.id}')">削除</button></div></div>`;
   return `<div class="layer-section-title">軌跡の記録（試験版）</div>
