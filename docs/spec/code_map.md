@@ -720,7 +720,13 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `gpxStartNav(id, resume)` / `gpxStopNav()` / `gpxOnFix(pos)` | 案内の開始・終了・測位 |
 | `renderGpxBar()` / `renderGpxPanel()` | 案内の帯／シート |
 | `gpxAudioUnlock()` / `gpxBeep(freqs)` | 音。タップの中で作る（iOS） |
-| `wakeLockScene()` | 画面を消さずにおく場面か（追跡のヘディングアップ・GPX の案内中） |
+| `wakeLockScene()` | 画面を消さずにおく場面か（追跡のヘディングアップ・GPX の案内中・軌跡の記録中） |
+| `gpxWatchSync(restart)` / `gpxOnPosition(pos)` | 測位の受け口（案内と記録で1本）。両方へ配る |
+| `recState` / `recStart()` / `recPause()` / `recResume()` / `recFinish()` | 軌跡の記録（試験版）の状態と操作 |
+| `recOnFix(fix)` / `recFlush()` | 点の取捨と途切れの判定／保存（書けなかった点は残して書き直す） |
+| `recLines()` / `drawRecCur()` / `drawRecs()` | 線と途切れの点線 |
+| `renderRecBar()` / `recPanelHtml()` | 帯と札／シートの中 |
+| `recToGpx()` / `recExport()` / `recToRoute()` / `recCopyDiag()` | 書き出し／ルートへ写す／診断（位置は入れない） |
 
 ## 3Dで見る
 

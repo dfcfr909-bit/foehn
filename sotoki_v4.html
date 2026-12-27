@@ -2220,14 +2220,24 @@ html, body {
 }
 #gpx-bar.hidden { display: none; }
 #gpx-bar:not(.hidden) ~ #map-hint { display: none; }     /* 案内中は長押しの説明を出さない（地図を広く） */
+#rec-bar { align-self: stretch; margin-bottom: 6px; padding: 6px 10px; border-radius: 10px; background: rgba(var(--surface-rgb), 0.96); color: var(--text); border-left: 6px solid #c62828; box-shadow: 0 1px 5px rgba(0,0,0,0.3); font-size: 13px; line-height: 1.35; }
+#rec-bar.wait { border-left-color: #f9a825; }
+#rec-bar.hidden, #rec-pill.hidden { display: none; }
+#rec-bar:not(.hidden) ~ #map-hint { display: none; }
+#rec-bar .gpx-st button { min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: var(--font-ui); font-size: 12.5px; font-weight: 700; cursor: pointer; }
+#rec-bar i, #rec-pill i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #c62828; margin-right: 5px; }
+#rec-pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(128px + var(--sa-bottom)); z-index: 90; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 2px solid #c62828; background: var(--surface); color: var(--text); font-family: var(--font-ui); font-size: 13px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,0.35); cursor: pointer; white-space: nowrap; }
+#rec-pill.wait { border-color: #f9a825; }
 /* 「情報を隠す」では下の部品が場所だけ残るので、帯は重ねて下に寄せる。スマホの横向きは左下・幅を絞る（右のボタン列と重ねない） */
-#map-stage.declutter #gpx-bar { position: absolute; left: calc(8px + var(--sa-left)); right: var(--mb-pr); bottom: var(--mb-pad); }
+#map-stage.declutter #gpx-bar:not(.hidden) ~ #rec-bar { bottom: calc(var(--mb-pad) + var(--gpx-bar-h, 0px) + 6px); }
+#map-stage.declutter #rec-bar { position: absolute; margin: 0; left: calc(8px + var(--sa-left)); right: var(--mb-pr); bottom: var(--mb-pad); }
+#map-stage.declutter #gpx-bar { margin-bottom: 0; position: absolute; left: calc(8px + var(--sa-left)); right: var(--mb-pr); bottom: var(--mb-pad); }
 /* 縦向きは、帯が高くなると右の丸ボタン（44px＋余白）の列に届くので、その幅を空けておく */
 @media (orientation: portrait) {
-  #gpx-bar { margin-right: 52px; }
+  #gpx-bar, #rec-bar { margin-right: 52px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  #gpx-bar { max-width: 460px; }
+  #gpx-bar, #rec-bar { max-width: 460px; }
 }
 #gpx-bar.wait, #gpx-bar.ask { border-left-color: #f9a825; }
 #gpx-bar.off { background: #c62828; color: #fff; border-left-color: #fff; }
@@ -2851,7 +2861,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.207.0</span></a>
+    <a id="about-link" href="about.html" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.208.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -2885,6 +2895,9 @@ html, body {
       <button id="btn-work" class="spot-btn" type="button" onclick="goSpot('work')" aria-label="職場" title="職場（お気に入り一覧で設定）">🏥</button>
     </div>
   </div>
+
+  <!-- 軌跡の記録（#206）。地図を閉じているときにも状態を出す。押すと地図へ -->
+  <button id="rec-pill" type="button" class="hidden" onclick="openMap()"></button>
 
   <!-- Map Overlay -->
   <!-- 地図は全画面。操作はすべて地図の上に浮かせる（v4.60.0）。
@@ -2921,6 +2934,7 @@ html, body {
       <div id="map-bottom">
         <!-- GPX の案内（#206）。「情報を隠す」でも残す（安全に関わる知らせのため） -->
         <div id="gpx-bar" class="hidden" role="status"></div>
+        <div id="rec-bar" class="hidden" role="status"></div>
         <div id="map-hint">地図を<b>長押し</b>して地点を選ぶ（画面は開いたまま）</div>
         <div id="map-rain" class="hidden"></div>
         <!-- 取得できていないことを地図の上にも出す。押すとレイヤーを開いて内訳が見える -->
@@ -13769,6 +13783,7 @@ function closeMap() {
   if (geoWatchId != null) stopTracking();   // 見ていない間は追跡しない（電池のため）
   syncWakeLock();                           // 閉じたら画面の保持も手放す
   paintTileTrouble();                       // 閉じたら取得失敗の帯も畳む
+  renderRecBar();                           // 記録中なら、グラフの画面に札を出す
   setMapDeclutter(false);                   // 隠した状態は覚えない（開くたびに表示へ戻す・#185）
 }
 
@@ -14359,9 +14374,9 @@ let wakeLock = null;
 let wakeLockOptOut = false;      // 帯の「やめる」を押した
 let wakeLockFailed = false;      // この端末では取れなかった
 
-// 画面を消さずにおきたい場面か（地図を開いて、ヘディングアップで追跡中か、GPX の案内中）
+// 画面を消さずにおきたい場面か（地図を開いて、ヘディングアップで追跡中か GPX の案内中。または軌跡の記録中）
 function wakeLockScene() {
-  return isMapOpen() && ((mapHeadingUp && locateMode === 'follow') || gpxKeepsAwake());
+  return isMapOpen() && ((mapHeadingUp && locateMode === 'follow') || gpxKeepsAwake()) || recState.running;     // 記録中は、地図を閉じていても
 }
 function wantsWakeLock() { return wakeLockScene() && !wakeLockOptOut; }
 
@@ -14380,11 +14395,13 @@ async function syncWakeLock() {
         const lock = await navigator.wakeLock.request('screen');
         wakeLock = lock;
         wakeLockFailed = false;
+        recDiag('画面を消さない：取れた');
         // ⚠ 勝手に解放されたら取り直す（画面を隠した・電話が来た等）
-        lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; paintWakeBadge(); });
+        lock.addEventListener('release', () => { if (wakeLock === lock) { wakeLock = null; recDiag('画面を消さない：外れた'); } paintWakeBadge(); });
       } catch (e) {
         wakeLock = null;
         wakeLockFailed = true;     // ⚠ 黙らない
+        recDiag('画面を消さない：取れなかった');
         break;
       }
     } else if (!want && wakeLock) {
@@ -18576,7 +18593,7 @@ function gpxBeep(freqs) {
 function gpxTestSound() { gpxAudioUnlock(); gpxBeep([880, 660, 880]); }
 
 /* ---- 案内 ---- */
-function gpxKeepsAwake() { return gpxNav.on; }
+function gpxKeepsAwake() { return gpxNav.on || recState.running; }
 function gpxReadSaved() {
   try {
     const v = JSON.parse(localStorage.getItem(GPX_NAV_KEY));
@@ -18594,9 +18611,9 @@ function gpxSaveNav(force) {
 }
 // 測位が要る間だけ受ける。restart：画面に戻ったとき取り直す（隠れている間に届かなくなったまま戻らないことに備える）
 function gpxWatchSync(restart) {
-  const want = gpxNav.on;
+  const want = gpxNav.on || recState.running;
   if (gpxNav.watch != null && (!want || restart)) { navigator.geolocation.clearWatch(gpxNav.watch); gpxNav.watch = null; }
-  if (want && gpxNav.watch == null) gpxNav.watch = navigator.geolocation.watchPosition(gpxOnFix, gpxOnFixError, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  if (want && gpxNav.watch == null) gpxNav.watch = navigator.geolocation.watchPosition(gpxOnPosition, gpxOnFixError, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
 }
 function gpxStartNav(id, resume) {
   const r = gpxFind(id);
@@ -18619,10 +18636,17 @@ function gpxStopNav(keepScreen) {
   gpxWatchSync();
   gpxForgetNav();
   if (keepScreen) return;
-  if (!mapHeadingUp) wakeLockOptOut = false;             // 次の案内で「やめる」を引きずらない
+  if (!mapHeadingUp && !recState.running) wakeLockOptOut = false;             // 次の案内で「やめる」を引きずらない
   drawGpxRoutes(); renderGpxBar(); renderGpxPanel(); syncWakeLock();
 }
 function gpxAskStop() { if (confirm('案内を終わりますか？')) gpxStopNav(); }
+// 測位1回を、案内と記録の両方へ配る
+function gpxOnPosition(pos) {
+  const c = pos.coords;
+  gpxNav.err = '';
+  recOnFix({ lat: c.latitude, lon: c.longitude, ele: c.altitude, acc: c.accuracy, t: Date.now() });
+  gpxOnFix(pos);
+}
 function gpxOnFix(pos) {
   if (!gpxNav.on) return;
   const c = pos.coords, now = Date.now();
@@ -18639,7 +18663,7 @@ function gpxOnFix(pos) {
 }
 function gpxOnFixError(e) {
   gpxNav.err = e && e.code === 1 ? '位置情報が許可されていません（iPhone の設定で許可してください）' : '位置を取得できません（空の開けた所で待ってください）';
-  renderGpxBar();
+  renderGpxBar(); renderRecBar();
 }
 // 同じ場所を通る別の区間へ。いまより先にある区間を優先し、無ければいちばん手前へ戻る
 function gpxAltTarget() {
@@ -18694,6 +18718,7 @@ function renderGpxBar() {
       ? cell(`次：${escapeHtml(p.next.name)}`, gpxDistText(p.next.left)) : cell('次：到着点', gpxDistText(p.left))}</div>` : ''}
     ${note.length ? `<div class="gpx-note">${note.join('・')}</div>` : ''}
     ${p && alt != null && (t.amb || t.stale || t.back > 60) ? `<div class="gpx-btns"><button type="button" onclick="gpxSwitchLeg()">同じ場所を通る別の区間へ（残り ${gpxDistText(t.line.L - alt)}）</button></div>` : ''}`;
+  document.getElementById('map-stage').style.setProperty('--gpx-bar-h', el.offsetHeight + 'px');     // 「情報を隠す」で記録の帯を上に重ねるため
 }
 
 /* ---- シート ---- */
@@ -18705,6 +18730,7 @@ async function openGpxPanel() {
   document.getElementById('map-stage').classList.add('panel-open');
   renderGpxPanel();
   await gpxLoadRoutes();
+  await recLoadList();
   renderGpxPanel(); drawGpxRoutes();
 }
 function closeGpxPanel() {
@@ -18733,6 +18759,7 @@ function renderGpxPanel() {
     ${gpxState.msg ? `<div class="gpx-msg">${escapeHtml(gpxState.msg)}</div>` : ''}
     ${gpxState.loadErr ? '<div class="gpx-msg">⚠ 保存したルートを読めませんでした。閉じて開き直してください</div>' : ''}
     ${routes ? routes.map(row).join('') || '<div class="gpx-msg">まだルートがありません。「ファイル」に保存した GPX を選んでください</div>' : gpxState.loadErr ? '' : '<div class="gpx-msg">読み込み中…</div>'}
+    ${recPanelHtml()}
     <div class="layer-section-title">外れたときの知らせ</div>
     <div class="gpx-btns">${GPX_OFF_LIMITS.map(v => `<button type="button" class="${v === cfg.limit ? 'sel' : ''}" aria-pressed="${v === cfg.limit}" onclick="gpxSaveSetting('limit', ${v})">${v}m</button>`).join('')}
       <button type="button" class="${cfg.sound ? 'sel' : ''}" aria-pressed="${cfg.sound}" onclick="gpxSaveSetting('sound', ${!cfg.sound})">音 ${cfg.sound ? 'あり' : 'なし'}</button><button type="button" onclick="gpxTestSound()">音を試す</button></div>
@@ -18745,10 +18772,308 @@ async function gpxOnMapReady() {
   await gpxLoadRoutes();
   if (!leafletMap || !isMapOpen()) return;
   if (!leafletMap._gpxBound) { leafletMap._gpxBound = true; leafletMap.on('moveend zoomend', gpxDrawArrows); }
-  drawGpxRoutes(); renderGpxBar();
+  drawGpxRoutes(); renderGpxBar(); drawRecCur(true); renderRecBar();
   if (gpxNav.on && locateMode !== 'follow') setLocateMode('follow');
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { gpxWatchSync(true); renderGpxBar(); } else gpxSaveNav(true); });
+
+/* ============================================================
+   GPX：軌跡の記録・試験版（#206・v4.208.0）
+   ⚠⚠ **画面を消す・別のアプリを開くと止まる**（W3C の仕様で、見えていないページに位置は届かない）。
+     止まった区間を直線でつないで「歩いた」ことにしない：区切りを分け、回数と時間を出す
+   ⚠⚠ 点は受け取るたびに IndexedDB へ書く。書けなかった点は手元に残して次で書き直し、画面で言う
+   ============================================================ */
+const REC_KEY = 'foehn_gpx_rec';          // 記録中・一時停止中の id（起動直後に IndexedDB を開かずに気づくため）
+const REC_ACC_M = 50;                     // これより誤差の大きい点は残さない
+const REC_MOVE_M = 5, REC_KEEP_MS = 30000;
+const REC_GAP_MS = 60000, REC_GAP_M = 30; // これ以上空いて、これ以上動いていたら「途切れ」
+const REC_WHY = { hidden: '画面が消えていた・別のアプリ', nofix: '位置が取れなかった', stopped: 'アプリが終了していた', pause: '一時停止' };
+const recState = { cur: null, running: false, pts: [], pending: [], writing: false, err: '', good: null, anchor: null, hidden: false, list: null, layer: null, shown: new Set(), timer: null, lastRecv: 0, busy: false };
+
+function recActiveId() { try { return localStorage.getItem(REC_KEY); } catch (e) { return null; } }
+function recMark(id) { try { if (id) localStorage.setItem(REC_KEY, id); else localStorage.removeItem(REC_KEY); } catch (e) { /* 一覧からは続けられる */ } }
+function recDiag(e) {
+  const m = recState.cur;
+  if (!m || (!recState.running && e !== '再開')) return;
+  m.log.push([Date.now(), e]);
+  if (m.log.length > 300) m.log.splice(50, 1);     // 始まりの様子は残す
+}
+// 点と記録の見出しを同じトランザクションで書く（点の数と中身が食い違わない）
+async function recFlush() {
+  if (recState.writing || !recState.cur) return;
+  recState.writing = true;
+  const m = recState.cur, batch = recState.pending.slice();
+  try {
+    await gpxDb().then(db => new Promise((resolve, reject) => {
+      const tx = db.transaction(['recs', 'recpts'], 'readwrite');
+      batch.forEach(p => tx.objectStore('recpts').put(p));
+      tx.objectStore('recs').put(m);
+      tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error);
+    }));
+    recState.pending.splice(0, batch.length);
+    recState.err = '';
+  } catch (e) { recState.err = '端末に保存できていません（空き容量を確かめてください）'; }
+  recState.writing = false;
+  if (recState.err) renderRecBar();
+  else if (recState.pending.length && recState.cur === m) recFlush();
+}
+async function recReadPoints(id) {
+  const db = await gpxDb();
+  return wxReq(db.transaction('recpts').objectStore('recpts').getAll(IDBKeyRange.bound([id, 0], [id, Infinity])));
+}
+async function recLoadList() {
+  try {
+    const db = await gpxDb();
+    recState.list = (await wxReq(db.transaction('recs').objectStore('recs').getAll())).sort((a, b) => b.at - a.at);
+  } catch (e) { recState.list = null; }
+  return recState.list;
+}
+function recName(t) { const d = new Date(t), z = n => String(n).padStart(2, '0'); return `記録 ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; }
+
+/* ---- 開始・一時停止・再開・終了 ---- */
+function recStart() {
+  if (recState.cur || recActiveId()) return;
+  if (!navigator.geolocation) { alert('この端末では位置情報を使えません'); return; }
+  const now = Date.now();
+  recState.cur = { id: 'r' + now.toString(36), name: recName(now), at: now, end: now, status: 'rec', n: 0, seg: 0, dist: 0, breaks: [], log: [], fixes: 0, maxGap: 0 };
+  Object.assign(recState, { pts: [], pending: [], good: null, anchor: null, hidden: false, err: '', list: null });
+  recMark(recState.cur.id);
+  recRun('開始');
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* 無い端末 */ }
+  closeGpxPanel();
+  if (isMapOpen() && locateMode === 'off') setLocateMode('follow');
+}
+function recRun(e) {
+  recState.running = true; recState.cur.status = 'rec'; recState.lastRecv = Date.now();
+  recDiag(e); recFlush();
+  clearInterval(recState.timer); recState.timer = setInterval(renderRecBar, 5000);
+  gpxWatchSync(); syncWakeLock(); renderRecBar(); renderGpxPanel();
+}
+function recPause() {
+  if (!recState.running) return;
+  recDiag('一時停止');
+  recState.running = false; recState.cur.status = 'pause'; recState.cur.end = Date.now();
+  recState.good = recState.good && { ...recState.good, why: 'pause', at: Date.now() };
+  clearInterval(recState.timer);
+  recFlush(); gpxWatchSync(); syncWakeLock(); renderRecBar(); renderGpxPanel();
+}
+// 一時停止から、または終了していたアプリから続ける
+async function recResume() {
+  if (recState.running || recState.busy) return;
+  if (recState.cur) { recRun('再開'); return; }
+  recState.busy = true;
+  const id = recActiveId();
+  try {
+    const db = await gpxDb();
+    const m = await wxReq(db.transaction('recs').objectStore('recs').get(id));
+    const pts = m ? await recReadPoints(id) : [];
+    if (!m) { recMark(null); alert('記録が見つかりませんでした'); }
+    else {
+      const last = pts[pts.length - 1];
+      m.n = last ? last.n + 1 : 0;
+      Object.assign(recState, { cur: m, pts, pending: [], hidden: false, err: '', list: null,
+        good: last ? { lat: last.lat, lon: last.lon, t: last.t, why: m.status === 'pause' ? 'pause' : 'stopped', at: last.t } : null, anchor: last ? { lat: last.lat, lon: last.lon } : null });
+      recRun('再開');
+      drawRecs();
+    }
+  } catch (e) { recState.err = '保存した記録を読めませんでした。もう一度押してください'; }
+  recState.busy = false;
+  renderRecBar();
+}
+async function recFinish() {
+  if (!confirm('記録を終わりますか？')) return;
+  if (!recState.cur) {                                      // 落ちたあと、続けずに終える
+    try {
+      const db = await gpxDb(), m = await wxReq(db.transaction('recs').objectStore('recs').get(recActiveId()));
+      if (m) { m.status = 'done'; await gpxWrite('recs', st => st.put(m)); }
+    } catch (e) { alert('保存した記録を読めませんでした。もう一度押してください'); return; }
+  } else {
+    if (recState.running) recState.cur.end = Date.now();
+    recDiag('終了');
+    recState.running = false; recState.cur.status = 'done';
+    clearInterval(recState.timer);
+    while (recState.writing) await new Promise(r => setTimeout(r, 30));
+    await recFlush();
+    if (recState.err) { recState.cur.status = 'pause'; gpxWatchSync(); syncWakeLock(); renderRecBar(); alert('端末に保存できないため、終了できません。空き容量を作ってからもう一度押してください'); return; }
+    recState.shown.add(recState.cur.id);
+  }
+  recMark(null);
+  Object.assign(recState, { cur: null, pts: [], pending: [], good: null, anchor: null });
+  gpxWatchSync(); syncWakeLock();
+  if (!wakeLockScene()) wakeLockOptOut = false;
+  await recLoadList();
+  renderRecBar(); renderGpxPanel(); drawRecs();
+}
+
+/* ---- 点 ---- */
+function recOnFix(fix) {
+  const m = recState.cur, now = fix.t;
+  if (!recState.running || !m) return;
+  m.fixes++;
+  if (!recState.hidden) m.maxGap = Math.max(m.maxGap, now - recState.lastRecv);
+  recState.lastRecv = now;
+  if (!(fix.acc <= REC_ACC_M)) { renderRecBar(); return; }
+  const g = recState.good;
+  const d = g ? gpxCore.dist(g.lat, g.lon, fix.lat, fix.lon) : 0;
+  let cut = false;
+  if (g) {
+    const why = g.why || (recState.hidden ? 'hidden' : 'nofix');
+    if (g.why || (now - g.t > REC_GAP_MS && d > REC_GAP_M)) {
+      m.breaks.push({ t0: g.at || g.t, t1: now, m: Math.round(d), why }); m.seg++; cut = true;
+      if (why !== 'pause') recDiag(`途切れ ${Math.round((now - (g.at || g.t)) / 1000)}秒（${REC_WHY[why]}）`);
+    }
+  }
+  recState.good = { lat: fix.lat, lon: fix.lon, t: now }; recState.hidden = false;
+  const last = recState.pts[recState.pts.length - 1];
+  const a = recState.anchor, step = a ? gpxCore.dist(a.lat, a.lon, fix.lat, fix.lon) : Infinity;
+  const moved = step >= Math.max(REC_MOVE_M, fix.acc * 0.5);
+  if (last && !cut && !moved && now - last.t < REC_KEEP_MS) { renderRecBar(); return; }
+  // ⚠ 距離は動いたときだけ足す（休憩中の揺れで伸ばさない）。途切れた区間は足さない
+  if (moved || cut) { if (a && !cut) m.dist += step; recState.anchor = { lat: fix.lat, lon: fix.lon }; }
+  const p = { rec: m.id, n: m.n++, seg: m.seg, t: now, lat: fix.lat, lon: fix.lon, ele: Number.isFinite(fix.ele) ? fix.ele : null, acc: Math.round(fix.acc) };
+  m.end = now;
+  recState.pts.push(p); recState.pending.push(p);
+  recFlush(); drawRecCur(); renderRecBar();
+}
+document.addEventListener('visibilitychange', () => {
+  if (!recState.running) return;
+  if (document.visibilityState === 'hidden') { recState.hidden = true; recDiag('画面が隠れた'); recFlush(); }
+  else { recDiag('画面に戻った'); renderRecBar(); }
+});
+
+/* ---- 地図 ---- 途切れは灰色の点線（歩いた線と見分ける） */
+function recLines(pts) {
+  const solid = [], gaps = [];
+  for (const p of pts) {
+    const ll = [p.lat, p.lon], cur = solid[solid.length - 1];
+    if (!cur || cur.seg !== p.seg) { if (cur) gaps.push([cur.ll[cur.ll.length - 1], ll]); solid.push({ seg: p.seg, ll: [ll] }); }
+    else cur.ll.push(ll);
+  }
+  return { solid: solid.map(s => s.ll), gaps };
+}
+let recCurLayer = null;
+function recLayer(pts) {
+  const pane = gpxPane(), o = { pane, interactive: false, lineJoin: 'round' }, { solid, gaps } = recLines(pts);
+  return L.layerGroup([L.polyline(solid, { ...o, color: '#fff', weight: 6 }), L.polyline(solid, { ...o, color: '#0277bd', weight: 3.5 }), L.polyline(gaps, { ...o, color: '#616161', weight: 3, dashArray: '3 7' })]);
+}
+let recDrawnAt = 0;
+function drawRecCur(force) {
+  if (!leafletMap || !isMapOpen()) return;
+  if (!force && Date.now() - recDrawnAt < 4000) return;      // 長い記録を毎秒引き直さない
+  recDrawnAt = Date.now();
+  if (recCurLayer) leafletMap.removeLayer(recCurLayer);
+  recCurLayer = recState.pts.length ? recLayer(recState.pts).addTo(leafletMap) : null;
+}
+async function drawRecs() {
+  if (!leafletMap) return;
+  drawRecCur(true);
+  const g = L.layerGroup();
+  for (const id of recState.shown) { try { recLayer(await recReadPoints(id)).addTo(g); } catch (e) { /* 読めない記録は飛ばす */ } }
+  if (recState.layer) leafletMap.removeLayer(recState.layer);
+  recState.layer = g.addTo(leafletMap);
+}
+
+/* ---- 帯と、地図を閉じているときの札 ---- */
+function recLen(ms) { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`; }
+function recGapText(m) {
+  const b = m.breaks.filter(x => x.why !== 'pause');
+  return b.length ? `途切れ ${b.length}回・計${Math.max(1, Math.round(b.reduce((s, x) => s + x.t1 - x.t0, 0) / 60000))}分` : '途切れなし';
+}
+function renderRecBar() {
+  const el = document.getElementById('rec-bar'), pill = document.getElementById('rec-pill');
+  if (!el || !pill) return;
+  const m = recState.cur, id = recActiveId();
+  if (!m && !id) { el.className = 'hidden'; el.innerHTML = ''; pill.className = 'hidden'; return; }
+  let cls, st, btns;
+  if (!m) {
+    cls = 'wait'; st = recState.err ? `⚠ ${recState.err}` : '⚠ 記録が止まっています（アプリが終了していた）';
+    btns = '<button type="button" onclick="recResume()">続ける</button>';
+  } else if (!recState.running) {
+    cls = 'wait'; st = `⏸ 記録を一時停止中・${gpxDistText(m.dist)}`;
+    btns = '<button type="button" onclick="recResume()">再開</button>';
+  } else {
+    const wait = Date.now() - (recState.good ? recState.good.t : m.at);
+    cls = recState.err || gpxNav.err || wait > GPX_STALE_MS ? 'wait' : 'rec';
+    st = recState.err || gpxNav.err ? `⚠ ${recState.err || gpxNav.err}` : wait > GPX_STALE_MS ? `⚠ 記録できる位置が ${Math.round(wait / 1000)}秒ありません`
+      : `<i></i>記録中 ${recLen(Date.now() - m.at)}・${gpxDistText(m.dist)}`;
+    btns = '<button type="button" onclick="recPause()">一時停止</button>';
+  }
+  el.className = cls;
+  el.innerHTML = `<div class="gpx-st"><span>${st}</span>${btns}<button type="button" onclick="recFinish()">終了</button></div>
+    <div class="gpx-note">${m ? recGapText(m) + '・' : ''}画面を消す・別のアプリを開くと、記録は止まります</div>`;
+  // 地図を閉じているとき（グラフの画面）にも、記録の状態を出す
+  pill.className = isMapOpen() ? 'hidden' : cls;
+  pill.innerHTML = m && recState.running && cls === 'rec' ? `<i></i>記録中 ${gpxDistText(m.dist)}` : m && !recState.running ? '⏸ 記録を一時停止中' : '⚠ 記録が止まっています';
+}
+
+/* ---- 書き出し・一覧 ---- */
+function recToGpx(m, pts) {
+  const x = s => escapeHtml(String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')), segs = new Map();
+  for (const p of pts) { if (!segs.has(p.seg)) segs.set(p.seg, []); segs.get(p.seg).push(p); }
+  const pt = p => `<trkpt lat="${p.lat.toFixed(7)}" lon="${p.lon.toFixed(7)}">${p.ele == null ? '' : `<ele>${p.ele.toFixed(1)}</ele>`}<time>${new Date(p.t).toISOString()}</time></trkpt>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="NAGI NAV" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${x(m.name)}</name><time>${new Date(m.at).toISOString()}</time></metadata>\n<trk><name>${x(m.name)}</name>\n${[...segs.values()].map(s => `<trkseg>\n${s.map(pt).join('\n')}\n</trkseg>`).join('\n')}\n</trk>\n</gpx>\n`;
+}
+async function recExport(id) {
+  const m = (recState.list || []).find(r => r.id === id);
+  if (!m) return;
+  try {
+    const text = recToGpx(m, await recReadPoints(id)), name = m.name.replace(/[\\/:*?"<>|\s]+/g, '_') + '.gpx';
+    const file = new File([text], name, { type: 'application/gpx+xml' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'), url = URL.createObjectURL(file);
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { alert('書き出せませんでした。もう一度押してください'); }
+}
+// 記録をルートの一覧へ写す（来た道を戻る案内に使える）
+async function recToRoute(id) {
+  const m = (recState.list || []).find(r => r.id === id);
+  if (!m) return;
+  try {
+    const pts = await recReadPoints(id);
+    await gpxImportFiles([new File([recToGpx(m, pts)], m.name + '.gpx')]);
+  } catch (e) { alert('ルートにできませんでした'); }
+}
+function recToggleShow(id) { if (recState.shown.has(id)) recState.shown.delete(id); else recState.shown.add(id); renderGpxPanel(); drawRecs(); }
+async function recDelete(id) {
+  const m = (recState.list || []).find(r => r.id === id);
+  if (!m || !confirm(`「${m.name}」をこの端末から削除しますか？（元に戻せません）`)) return;
+  try {
+    const db = await gpxDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(['recs', 'recpts'], 'readwrite');
+      tx.objectStore('recs').delete(id); tx.objectStore('recpts').delete(IDBKeyRange.bound([id, 0], [id, Infinity]));
+      tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error);
+    });
+  } catch (e) { alert('削除できませんでした'); return; }
+  recState.shown.delete(id);
+  await recLoadList(); renderGpxPanel(); drawRecs();
+}
+/* 実機の確認用。⚠ 位置は入れない */
+async function recCopyDiag(id) {
+  const m = (recState.list || []).find(r => r.id === id);
+  if (!m) return;
+  const hm = t => new Date(t).toLocaleTimeString('ja-JP', { hour12: false });
+  const text = [`記録の診断 ${(document.getElementById('app-version') || {}).textContent || ''}`, `${m.name}・${recLen(m.end - m.at)}・点 ${m.n}・受信 ${m.fixes}・受信の空きの最大（画面が見えている間） ${Math.round(m.maxGap / 1000)}秒`,
+    ...m.breaks.map(b => `途切れ ${hm(b.t0)}〜${hm(b.t1)} ${b.m}m ${REC_WHY[b.why] || b.why}`), ...m.log.map(l => `${hm(l[0])} ${l[1]}`), navigator.userAgent].join('\n');
+  try { await navigator.clipboard.writeText(text); alert('コピーしました'); } catch (e) { alert(text); }
+}
+function recPanelHtml() {
+  const act = recState.cur || recActiveId(), list = recState.list;
+  const row = m => `<div class="gpx-row${recState.shown.has(m.id) ? ' on' : ''}">
+      <button type="button" class="gpx-show" role="switch" aria-checked="${recState.shown.has(m.id)}" onclick="recToggleShow('${m.id}')"><span class="layer-ov-box">${recState.shown.has(m.id) ? '✓' : ''}</span><i style="background:#0277bd"></i>
+        <span class="gpx-name">${escapeHtml(m.name)}<small>${gpxDistText(m.dist)}・${recLen(m.end - m.at)}・${recGapText(m)}</small></span></button>
+      <div class="gpx-btns"><button type="button" class="go" onclick="recExport('${m.id}')">GPX を書き出す</button><button type="button" onclick="recToRoute('${m.id}')">ルートにする</button><button type="button" onclick="recCopyDiag('${m.id}')">診断</button><button type="button" onclick="recDelete('${m.id}')">削除</button></div></div>`;
+  return `<div class="layer-section-title">軌跡の記録（試験版）</div>
+    ${act ? '<div class="gpx-msg">記録の途中です。操作は地図の下の帯で</div>' : '<div class="gpx-btns"><button type="button" class="go" onclick="recStart()">記録を始める</button></div>'}
+    <div class="gpx-help"><b>画面を消す・別のアプリを開くと、記録は止まります。</b>記録中は画面を点けたままにするので電池を使います。止まった区間は「途切れ」として残り、線でつなぎません。
+      大事な記録は、専用の記録アプリや GPS 時計と併用してください。記録はこの端末の中だけにあり、アプリを消すと一緒に消えます（書き出して残してください）。</div>
+    ${(list || []).filter(m => m.status === 'done').map(row).join('')}`;
+}
+// 起動時：前の記録が途中なら札を出す（IndexedDB は開かない）
+renderRecBar();
 
 /* ============================================================
    3Dで見る（段1・ADR-0021）
