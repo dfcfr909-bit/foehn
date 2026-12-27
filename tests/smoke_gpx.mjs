@@ -81,6 +81,25 @@ for (const [st, name] of [[3000, '行き'], [7500, '帰り']]) {
   for (let i = 1; i <= 12; i++) G.track(t, { lat: G.at(l, l.lat, 1500), lon: 138.9 + Math.min(150, i * 14) / 89100, acc: 5, t: w.T + i * 12000 });
   ok(t.s < 2000, '★隣を並ぶ帰りの道へ寄っても、歩いて行けない先へは飛ばない', t.s); }
 
+{ // 山頂への寄り道（往復1km）を飛ばして先へ進む
+  const p = []; const add = (y, x) => p.push([36.8 + y / 111320, 138.9 + x / 89100]);
+  for (let y = 0; y <= 3000; y += 20) add(y, 0); for (let x = 20; x <= 1000; x += 20) add(3000, x); for (let x = 980; x >= 0; x -= 20) add(3000, x); for (let y = 3020; y <= 6000; y += 20) add(y, 0);
+  const l = G.buildLine(mk(p)), t = G.newTracker(l), a = walk(t, 0, 3000, 0, 3, l); let silent = 0;
+  for (let y = 0; y <= 400; y += 2) { G.track(t, { lat: 36.8 + (3000 + y) / 111320, lon: 138.9, acc: 5, t: a.T + 2000 + y * 1000 }); if (Math.abs(t.s - 5000 - y) > 150 && y > 100 && !t.stale) silent++; }
+  ok(Math.abs(t.s - 5400) < 60, '★★寄り道を飛ばしても、先の区間へ移る', t.s);
+  ok(silent === 0, '★★移るまでの間は、残りが古いことの印が立つ（黙って古い残りを出さない）', silent); }
+{ const t = G.newTracker(line), a = walk(t, 0, 1000, 0, 3); const far = d => ({ lat: G.at(line, line.lat, 1300), lon: G.at(line, line.lon, 1300) + d / 89100, acc: 5, t: a.T + 300000 });
+  G.track(t, far(120), 200); ok(Math.abs(t.s - 1300) < 120 && !t.stale, '★しきい値を広げたら、その内側では進み具合も追う', t.s);
+  G.track(t, { ...far(600), t: a.T + 600000 }, 200); ok(t.stale, '線から遠ければ、残りは古いと分かる', t.s); }
+{ // 小屋の下に 30m 間隔のつづら折り
+  const p = []; const add = (y, x) => p.push([36.8 + y / 111320, 138.9 + x / 89100]);
+  for (let k = 0; k < 4; k++) for (let i = 0; i <= 10; i++) add(k * 30, (k % 2 ? 10 - i : i) * 20);
+  const l = G.buildLine(mk(p, [{ name: '小屋', lat: 36.8 + 90 / 111320, lon: 138.9 + 100 / 89100 }]));
+  ok(l.stops.length === 1 && Math.abs(l.stops[0].s - 790) < 15, '★つづら折りの隣の段を小屋と取り違えない', l.stops); }
+{ const f = e => { const l = G.buildLine(mk(e.map((v, i) => [36.8 + i * 100 / 111320, 138.9, v]))); return l.up && Math.round(l.up.at(-1)); };
+  ok(f([1000, 1010, 0, 1020, 1030, 1040, 1050, 1060, 1070, 1080]) === 80, '★途中に混ざった標高 0 で登りを膨らませない', f([1000, 1010, 0, 1020, 1030, 1040, 1050, 1060, 1070, 1080]));
+  ok(f([0, 0, 10, 30, 60]) === 60, '海辺の 0m は本物として扱う', f([0, 0, 10, 30, 60])); }
+
 // 外れの判定
 const offRun = (seq, limit = 50) => { const o = G.newOff(); let fired = 0; seq.forEach(([d, acc], i) => { if (G.offStep(o, d, acc, 1e6 + i * 3000, limit)) fired++; }); return { fired, off: o.off }; };
 const rep = (n, v) => Array.from({ length: n }, () => v);
@@ -156,8 +175,9 @@ ok(tog.a && !tog.b && tog.first === tog.last, '一覧で ON/OFF・逆向き', to
 // 案内：実際の測位の流れで
 await page.evaluate(() => gpxStartNav(gpxState.routes[0].id));
 await page.waitForFunction(() => gpxNav.last);
-const nav = await page.evaluate(() => ({ bar: document.getElementById('gpx-bar').textContent, cls: document.getElementById('gpx-bar').className, mode: locateMode, awake: wantsWakeLock(), badge: document.getElementById('map-awake').className, panel: document.getElementById('gpx-panel').classList.contains('open') }));
+const nav = await page.evaluate(() => ({ bar: document.getElementById('gpx-bar').textContent, cls: document.getElementById('gpx-bar').className, mode: locateMode, awake: wantsWakeLock(), locks: window.__locks, badge: document.getElementById('map-awake').className, panel: document.getElementById('gpx-panel').classList.contains('open') }));
 ok(nav.cls === 'ok' && /残り10\.1km/.test(nav.bar) && /残りの登り/.test(nav.bar) && /次：/.test(nav.bar), '★案内の帯に 残り・残りの登り・次の地点', nav);
+ok(nav.locks === 1, '★★画面を消さない機能は1本だけ取る（余分に取ると終了後も手放せない）', nav.locks);
 ok(nav.mode === 'follow' && nav.awake && nav.badge !== 'hidden' && !nav.panel, '★案内中は追従し、画面を消さない（帯でも言う）', nav);
 await ctx.setGeolocation({ latitude: up[60][0], longitude: up[60][1], accuracy: 5 });
 await page.waitForFunction(() => gpxNav.tr.s > 1100, null, { timeout: 8000 }).catch(() => {});
@@ -182,13 +202,20 @@ ok(mid.offR.cls === 'off' && /外れています/.test(mid.offR.txt) && /最後�
 ok(/判定できません/.test(mid.rough) && !/ルート上（/.test(mid.rough), '★誤差がしきい値より大きいのに「ルート上」と言い切らない', mid.rough);
 ok(/精度が低い/.test(mid.bad) && /止まっています/.test(mid.stale), '★精度が悪い・測位が止まったと言う', mid);
 // 地図を閉じても案内は続き、画面の保持は手放す。隠すボタンでも帯は残る
-const cl = await page.evaluate(async () => { setMapDeclutter(true); const vis = getComputedStyle(document.getElementById('gpx-bar')).visibility; setMapDeclutter(false); closeMap(); const a = [gpxNav.on, wantsWakeLock()]; openMap(); await new Promise(r => setTimeout(r, 300)); return { vis, a, b: [wantsWakeLock(), locateMode] }; });
-ok(cl.vis === 'visible' && cl.a[0] && !cl.a[1] && cl.b[0] && cl.b[1] === 'follow', '地図を閉じても案内は続き、開くと追従が戻る', cl);
+const cl = await page.evaluate(async () => { setMapDeclutter(true); const vis = getComputedStyle(document.getElementById('gpx-bar')).visibility; setMapDeclutter(false); closeMap(); await new Promise(r => setTimeout(r, 50)); const a = [gpxNav.on, wantsWakeLock(), window.__locks]; openMap(); await new Promise(r => setTimeout(r, 300)); return { vis, a, b: [wantsWakeLock(), locateMode, window.__locks] }; });
+ok(cl.vis === 'visible' && cl.a[0] && !cl.a[1] && cl.a[2] === 0 && cl.b[2] === 1 && cl.b[0] && cl.b[1] === 'follow', '地図を閉じても案内は続き、開くと追従が戻る', cl);
 const land = await (async () => { await page.setViewportSize({ width: 844, height: 390 }); const o = [];
   for (const dc of [true, false]) o.push(await page.evaluate(async d => { setMapDeclutter(d); await new Promise(r => setTimeout(r, 300)); const b = document.getElementById('gpx-bar').getBoundingClientRect();
     return { dc: d, bottom: Math.round(innerHeight - b.bottom), hit: [...document.querySelectorAll('#map-tools > button')].filter(e => { const r = e.getBoundingClientRect(); return r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom; }).map(e => e.id) }; }, dc));
   await page.setViewportSize({ width: 390, height: 750 }); return o; })();
 ok(land.every(l => !l.hit.length) && land[0].bottom < 40, '★横向きで案内の帯がボタン列と重ならず、下に寄る', land);
+// 縦：ノッチのある iPhone の大きさで、注記とボタンが出ていちばん背が高いときも、右のボタン列と重ならない
+await page.setViewportSize({ width: 390, height: 844 });
+const port = await page.evaluate(async () => { const root = document.documentElement; root.style.setProperty('--sa-top', '47px'); root.style.setProperty('--sa-bottom', '34px');
+  gpxNav.tr.back = 100; gpxNav.last = { ...gpxNav.last, acc: 5, t: Date.now() }; gpxNav.off.off = false; gpxNav.tr.offDist = 3; gpxNav.tr.alts = [9000]; renderGpxBar(); await new Promise(r => setTimeout(r, 200));
+  const b = document.getElementById('gpx-bar').getBoundingClientRect(), t = [...document.querySelectorAll('#map-tools > button')].pop().getBoundingClientRect();
+  const o = { top: b.top, tools: t.bottom, right: b.right, left: t.left, btn: !!document.querySelector('#gpx-bar .gpx-btns'), txt: document.getElementById('gpx-bar').textContent }; root.style.removeProperty('--sa-top'); root.style.removeProperty('--sa-bottom'); return o; });
+ok(port.btn && (port.top >= port.tools || port.right <= port.left), '★縦向きで案内の帯が右のボタン列と重ならない', port);
 if (process.env.GPX_SHOT) { await page.evaluate(() => gpxFit(gpxNav.id)); await page.waitForTimeout(600); await page.screenshot({ path: process.env.GPX_SHOT + '-nav.png' }); await page.evaluate(() => openGpxPanel()); await page.waitForTimeout(400); await page.screenshot({ path: process.env.GPX_SHOT + '-panel.png' });
   await page.evaluate(() => closeGpxPanel()); await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(500); await page.screenshot({ path: process.env.GPX_SHOT + '-land.png' }); }
 // アプリが落ちた想定：新しいページで残っている・続きから
@@ -203,8 +230,9 @@ await page.click('#gpx-bar .gpx-btns button');
 const res = await page.evaluate(() => ({ on: gpxNav.on, s: gpxNav.tr && gpxNav.tr.s }));
 ok(res.on && Math.abs(res.s - 1212) < 80, '★続きからの進み具合を保つ', res);
 await page.evaluate(() => gpxAskStop());
-const end = await page.evaluate(() => ({ on: gpxNav.on, saved: localStorage.getItem('foehn_gpx_nav'), watch: gpxNav.watch, bar: document.getElementById('gpx-bar').className, awake: wantsWakeLock() }));
-ok(!end.on && !end.saved && end.watch == null && end.bar === 'hidden' && !end.awake, '★終わったら測位・画面の保持・位置の控えを手放す', end);
+await page.waitForTimeout(100);
+const end = await page.evaluate(() => ({ on: gpxNav.on, saved: localStorage.getItem('foehn_gpx_nav'), watch: gpxNav.watch, bar: document.getElementById('gpx-bar').className, awake: wantsWakeLock(), locks: window.__locks }));
+ok(!end.on && !end.saved && end.watch == null && end.bar === 'hidden' && !end.awake && end.locks === 0, '★終わったら測位・画面の保持・位置の控えを手放す', end);
 ok(sent.length === 0, '★外へ送らない（GET 以外の通信が無い）', sent);
 ok(errors.length === 0, 'ページ内で例外が出ない', errors);
 await browser.close();

@@ -2222,6 +2222,10 @@ html, body {
 #gpx-bar:not(.hidden) ~ #map-hint { display: none; }     /* 案内中は長押しの説明を出さない（地図を広く） */
 /* 「情報を隠す」では下の部品が場所だけ残るので、帯は重ねて下に寄せる。スマホの横向きは左下・幅を絞る（右のボタン列と重ねない） */
 #map-stage.declutter #gpx-bar { position: absolute; left: calc(8px + var(--sa-left)); right: var(--mb-pr); bottom: var(--mb-pad); }
+/* 縦向きは、帯が高くなると右の丸ボタン（44px＋余白）の列に届くので、その幅を空けておく */
+@media (orientation: portrait) {
+  #gpx-bar { margin-right: 52px; }
+}
 @media (orientation: landscape) and (max-height: 500px) {
   #gpx-bar { max-width: 460px; }
 }
@@ -14361,24 +14365,36 @@ function wakeLockScene() {
 }
 function wantsWakeLock() { return wakeLockScene() && !wakeLockOptOut; }
 
+let wakeLockBusy = false;
+/* ⚠⚠ **同時に2本取らない。** 案内の開始では続けて何度も呼ばれる。取得を待つ間に重ねて頼むと、変数に残らない分を
+   手放せず、終了しても画面が消えなくなる（GPX の案内を足したとき監査で見つかった）。
+   待つ間に状況が変わることもあるので、終わったら見直す */
 async function syncWakeLock() {
-  const want = wantsWakeLock();
-  if (want && !wakeLock) {
-    try {
-      if (!navigator.wakeLock) throw new Error('unsupported');
-      wakeLock = await navigator.wakeLock.request('screen');
-      wakeLockFailed = false;
-      // ⚠ 勝手に解放されたら取り直す（画面を隠した・電話が来た等）
-      wakeLock.addEventListener('release', () => { wakeLock = null; paintWakeBadge(); });
-    } catch (e) {
+  if (wakeLockBusy) return;
+  wakeLockBusy = true;
+  for (let i = 0; i < 5; i++) {
+    const want = wantsWakeLock();
+    if (want && !wakeLock) {
+      try {
+        if (!navigator.wakeLock) throw new Error('unsupported');
+        const lock = await navigator.wakeLock.request('screen');
+        wakeLock = lock;
+        wakeLockFailed = false;
+        // ⚠ 勝手に解放されたら取り直す（画面を隠した・電話が来た等）
+        lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; paintWakeBadge(); });
+      } catch (e) {
+        wakeLock = null;
+        wakeLockFailed = true;     // ⚠ 黙らない
+        break;
+      }
+    } else if (!want && wakeLock) {
+      const lock = wakeLock;
       wakeLock = null;
-      wakeLockFailed = true;     // ⚠ 黙らない
-    }
-  } else if (!want && wakeLock) {
-    try { await wakeLock.release(); } catch (e) { /* 解放できなくても実害は無い */ }
-    wakeLock = null;
+      try { await lock.release(); } catch (e) { /* 解放できなくても実害は無い */ }
+    } else break;
   }
-  if (!want) wakeLockFailed = false;
+  wakeLockBusy = false;
+  if (!wantsWakeLock()) wakeLockFailed = false;
   paintWakeBadge();
 }
 
@@ -18081,8 +18097,10 @@ const gpxCore = (() => {
     const line = { n, lat, lon, d, L: n ? d[n - 1] : 0, up: climbProfile(ele, d), stops: [] };
     // 地点を線に投影する。往復なら行きと帰りの両方に出る
     for (const w of r.wpts || []) {
+      const { list, near } = candidates(line, w.lat, w.lon, WPT_NEAR_M);
       let last = -Infinity;
-      for (const c of candidates(line, w.lat, w.lon, WPT_NEAR_M).list) {
+      for (const c of list) {
+        if (c.d > near.d + 20) continue;     // つづら折りの隣の段を、その地点と取り違えない
         if (c.s - last < 50) continue;       // 折り返しの前後で同じ所を2回数えない
         line.stops.push({ s: c.s, name: w.name }); last = c.s;
       }
@@ -18094,6 +18112,13 @@ const gpxCore = (() => {
      CLIMB_M 未満の上下を捨てて山と谷を拾い、谷→山の間だけ積む */
   function climbProfile(ele, d) {
     const n = ele.length;
+    ele = Float32Array.from(ele);
+    for (let i = 0, prev = NaN; i < n; i++) {                // 途中に混ざった 0 は欠けとみなす（隣が 50m より高いとき。海辺の 0m は残す）
+      if (ele[i] !== 0) { if (Number.isFinite(ele[i])) prev = ele[i]; continue; }
+      let j = i; while (j < n && !(ele[j] !== 0 && Number.isFinite(ele[j]))) j++;
+      if (prev > 50 || (j < n && ele[j] > 50)) for (let k = i; k < j; k++) ele[k] = NaN;
+      i = j - 1;
+    }
     let have = 0, nonZero = false;
     for (let i = 0; i < n; i++) if (Number.isFinite(ele[i])) { have++; if (ele[i] !== 0) nonZero = true; }
     if (n < 2 || have < n * 0.8 || !nonZero) return null;     // 全部 0 は「標高なし」で書き出すアプリがある
@@ -18170,7 +18195,7 @@ const gpxCore = (() => {
      候補ごとに減点を積み（歩いた距離で行けない飛び・後戻り・線からの遠さ）、合計のいちばん良いものを採る。
      hyps：{ s, c（減点）, cur（いまの表示からつながっているか） } */
   function newTracker(line, seed) {
-    const t = { line, hyps: [], anchor: null, s: null, back: 0, amb: false, alts: [], offDist: null, near: null };
+    const t = { line, hyps: [], anchor: null, s: null, stale: false, lost: null, back: 0, amb: false, alts: [], offDist: null, near: null };
     // 中断からの再開：最後の位置・道のり・時刻から続ける（経った時間のぶん、行ける範囲が広がる）
     if (seed && Number.isFinite(seed.s) && validLL(seed.lat, seed.lon)) {
       t.hyps = [{ s: Math.min(seed.s, line.L), c: 0, cur: true }]; t.s = t.hyps[0].s;
@@ -18178,10 +18203,11 @@ const gpxCore = (() => {
     }
     return t;
   }
-  function track(t, fix) {
+  /* limit（外れのしきい値）の内側は「ルート上」と言うので、そこまでは進み具合も追う */
+  function track(t, fix, limit = 60) {
     const acc = Number.isFinite(fix.acc) ? fix.acc : 0;
     if (acc > BAD_ACC_M) return false;
-    const { list, near } = candidates(t.line, fix.lat, fix.lon, 60 + Math.min(acc, 60));
+    const { list, near } = candidates(t.line, fix.lat, fix.lon, Math.max(60, limit) + Math.min(acc, 60));
     t.offDist = near.d; t.near = near;
     if (t.s != null) t.alts = list.filter(c => Math.abs(c.s - t.s) > 100).map(c => c.s);
     const sig = Math.max(15, acc), emit = c => Math.min(4, 0.5 * (c.d / sig) ** 2);
@@ -18208,7 +18234,16 @@ const gpxCore = (() => {
       }
       if (b) { b.c += emit(c); next.push(b); }
     }
-    if (!next.length) return true;                           // ルートの外。最後の状態のまま（時間とともに行ける範囲が広がる）
+    if (!next.length) {
+      /* 進み具合を更新できない。⚠ 黙って古い残りを出さないよう印を付ける（画面で言う）。
+         ・候補が無い＝ルートの外。最後の状態のまま（時間とともに行ける範囲が広がる）
+         ・候補はあるが、つながらない＝寄り道を飛ばした・近道した。その区間に沿って60m・30秒動いたら、そちらへ移る */
+      t.stale = true;
+      if (!list.length) { t.lost = null; return true; }
+      if (!t.lost) t.lost = { lat: fix.lat, lon: fix.lon, t: fix.t };
+      if (dist(t.lost.lat, t.lost.lon, fix.lat, fix.lon) < 60 || fix.t - t.lost.t < 30000) return true;
+      for (const c of list) next.push({ s: c.s, c: emit(c) + Math.abs(c.s - t.s) / (t.line.L || 1), cur: false });
+    }
     t.hyps = next;
     t.anchor = { lat: fix.lat, lon: fix.lon, t: fix.t };
     pick(t, list);
@@ -18227,13 +18262,13 @@ const gpxCore = (() => {
     const use = cur && cur.c < 1 ? cur : best;
     if (t.s != null) { const ds = use.s - t.s; t.back = Math.abs(ds) < 300 ? Math.max(0, t.back - ds) : 0; }
     if (t.back > 120) t.back = 120;                          // 向き直したらすぐ消えるように
-    t.s = use.s;
+    t.s = use.s; t.stale = false; t.lost = null;
     for (const h of t.hyps) h.cur = h === use;
     t.amb = t.hyps.some(h => Math.abs(h.s - use.s) > 300 && h.c < use.c + 1.5);
     t.alts = list.filter(c => Math.abs(c.s - t.s) > 100).map(c => c.s);
   }
   // 手での切り替え：同じ場所を通る別の区間へ
-  function force(t, s) { t.hyps = [{ s, c: 0, cur: true }]; t.s = s; t.back = 0; t.amb = false; t.alts = t.alts.filter(a => a !== s); }
+  function force(t, s) { t.hyps = [{ s, c: 0, cur: true }]; t.s = s; t.stale = false; t.lost = null; t.back = 0; t.amb = false; t.alts = t.alts.filter(a => a !== s); }
 
   // 残り・次の地点
   function progress(t) {
@@ -18283,14 +18318,19 @@ const GPX_SET_KEY = 'foehn_gpx_set', GPX_NAV_KEY = 'foehn_gpx_nav';
 const GPX_STALE_MS = 20000;               // これだけ測位が来なければ「止まっている」と言う
 const GPX_RESUME_MS = 12 * 3600 * 1000;   // これより古い中断は続きとして扱わない
 const gpxState = { routes: null, layers: new Map(), msg: '', loadErr: false };
-const gpxNav = { on: false, id: null, route: null, tr: null, off: null, last: null, watch: null, timer: null, err: '', drawnS: null, line: null, passed: null, lead: null, savedAt: 0, beepAt: 0, asked: false };
+const gpxNav = { on: false, id: null, route: null, tr: null, off: null, last: null, watch: null, timer: null, err: '', drawnS: null, line: null, passed: null, lead: null, savedAt: 0, beepAt: 0 };
 
 let gpxDbPromise = null;
 function gpxDb() {
   if (gpxDbPromise) return gpxDbPromise;
   gpxDbPromise = new Promise((resolve, reject) => {
     const req = indexedDB.open(GPX_DB_NAME, 1);
-    req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('routes')) req.result.createObjectStore('routes', { keyPath: 'id' }); };
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      db.createObjectStore('routes', { keyPath: 'id' });
+      db.createObjectStore('recs', { keyPath: 'id' });                  // 軌跡の記録（段2）の見出し
+      db.createObjectStore('recpts', { keyPath: ['rec', 'n'] });        // 同じく点。1点1件（受け取るたびに書く）
+    };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
@@ -18552,6 +18592,12 @@ function gpxSaveNav(force) {
   gpxNav.savedAt = now;
   try { localStorage.setItem(GPX_NAV_KEY, JSON.stringify({ id: gpxNav.id, t: a ? a.t : now, s: gpxNav.tr.s, lat: a ? a.lat : null, lon: a ? a.lon : null })); } catch (e) { /* 再開できないだけ */ }
 }
+// 測位が要る間だけ受ける。restart：画面に戻ったとき取り直す（隠れている間に届かなくなったまま戻らないことに備える）
+function gpxWatchSync(restart) {
+  const want = gpxNav.on;
+  if (gpxNav.watch != null && (!want || restart)) { navigator.geolocation.clearWatch(gpxNav.watch); gpxNav.watch = null; }
+  if (want && gpxNav.watch == null) gpxNav.watch = navigator.geolocation.watchPosition(gpxOnFix, gpxOnFixError, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+}
 function gpxStartNav(id, resume) {
   const r = gpxFind(id);
   if (!r || r.lat.length < 2) return;
@@ -18562,15 +18608,15 @@ function gpxStartNav(id, resume) {
   Object.assign(gpxNav, { on: true, id, route: r, tr: gpxCore.newTracker(gpxLineOf(r), saved && saved.id === id ? saved : null), off: gpxCore.newOff(), last: null, err: '', drawnS: null, savedAt: 0, beepAt: 0 });
   gpxSaveNav(true);
   closeGpxPanel();
-  gpxNav.watch = navigator.geolocation.watchPosition(gpxOnFix, gpxOnFixError, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  gpxWatchSync();
   gpxNav.timer = setInterval(renderGpxBar, 5000);        // 測位が止まったことに気づくため
   if (locateMode !== 'follow') setLocateMode('follow');
   drawGpxRoutes(); renderGpxBar(); syncWakeLock();
 }
 function gpxStopNav(keepScreen) {
-  if (gpxNav.watch != null) navigator.geolocation.clearWatch(gpxNav.watch);
   clearInterval(gpxNav.timer);
-  Object.assign(gpxNav, { on: false, id: null, route: null, tr: null, off: null, last: null, watch: null, timer: null, line: null, lead: null, drawnS: null });
+  Object.assign(gpxNav, { on: false, id: null, route: null, tr: null, off: null, last: null, timer: null, line: null, lead: null, drawnS: null });
+  gpxWatchSync();
   gpxForgetNav();
   if (keepScreen) return;
   if (!mapHeadingUp) wakeLockOptOut = false;             // 次の案内で「やめる」を引きずらない
@@ -18582,8 +18628,8 @@ function gpxOnFix(pos) {
   const c = pos.coords, now = Date.now();
   const fix = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, t: now };
   gpxNav.last = fix; gpxNav.err = '';
-  if (gpxCore.track(gpxNav.tr, fix)) {
-    const cfg = gpxSettings();
+  const cfg = gpxSettings();
+  if (gpxCore.track(gpxNav.tr, fix, cfg.limit)) {
     const fired = gpxCore.offStep(gpxNav.off, gpxNav.tr.offDist, fix.acc, now, cfg.limit);
     // 外れたとき1回、外れている間は3分ごと
     if (gpxNav.off.off && cfg.sound && (fired || now - gpxNav.beepAt > 180000)) { gpxNav.beepAt = now; gpxBeep([880, 660, 880, 660]); }
@@ -18616,7 +18662,7 @@ function renderGpxBar() {
   const el = document.getElementById('gpx-bar');
   if (!el) return;
   if (!gpxNav.on) {
-    const sv = gpxNav.asked ? null : gpxReadSaved(), r = sv && gpxFind(sv.id);
+    const sv = gpxReadSaved(), r = sv && gpxFind(sv.id);
     el.className = r ? 'ask' : 'hidden';
     el.innerHTML = r ? `<div class="gpx-st">「${escapeHtml(r.name)}」の案内が途中で止まっています</div>
       <div class="gpx-btns"><button type="button" onclick="gpxStartNav('${r.id}', true)">続きから</button><button type="button" onclick="gpxForgetNav();renderGpxBar()">やめる</button></div>` : '';
@@ -18633,12 +18679,13 @@ function renderGpxBar() {
   else if (gpxNav.off.off) { cls = 'off'; st = `⚠ ルートから <b>${gpxDistText(t.offDist)}</b> 外れています`; }
   else if (t.offDist > cfg.limit) { cls = 'wait'; st = `ルートから ${gpxDistText(t.offDist)}（確認中・誤差±${Math.round(f.acc)}m）`; }
   else if (f.acc > cfg.limit) { cls = 'wait'; st = `ルートから約 ${Math.round(t.offDist)}m（誤差±${Math.round(f.acc)}m が大きく、外れは判定できません）`; }
+  else if (t.stale) { cls = 'wait'; st = 'どの区間にいるか確かめています（残りは古い値）'; }
   else if (p && p.goal) st = '到着点の近くです';
   else st = `ルート上（離れ ${Math.round(t.offDist)}m・誤差±${Math.round(f.acc)}m）`;
   const cell = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
   const alt = gpxAltTarget();
   const note = [];
-  if (p && (cls === 'off' || t.offDist > cfg.limit)) note.push('残りは、最後にルート上にいた所からの値');
+  if (p && (t.stale || cls === 'off' || t.offDist > cfg.limit)) note.push('残りは、最後にルート上にいた所からの値');
   if (p && t.amb) note.push('行きか帰りか判定中（数十m 歩くと決まります）');
   else if (p && t.back > 60) note.push('ルートと逆向きに進んでいます');
   el.className = cls;
@@ -18646,7 +18693,7 @@ function renderGpxBar() {
     ${p ? `<div class="gpx-nums">${cell('残り', gpxDistText(p.left))}${cell('残りの登り', p.climb == null ? '—' : Math.round(p.climb) + 'm')}${p.next
       ? cell(`次：${escapeHtml(p.next.name)}`, gpxDistText(p.next.left)) : cell('次：到着点', gpxDistText(p.left))}</div>` : ''}
     ${note.length ? `<div class="gpx-note">${note.join('・')}</div>` : ''}
-    ${p && alt != null && (t.amb || t.back > 60) ? `<div class="gpx-btns"><button type="button" onclick="gpxSwitchLeg()">同じ場所を通る別の区間へ（残り ${gpxDistText(t.line.L - alt)}）</button></div>` : ''}`;
+    ${p && alt != null && (t.amb || t.stale || t.back > 60) ? `<div class="gpx-btns"><button type="button" onclick="gpxSwitchLeg()">同じ場所を通る別の区間へ（残り ${gpxDistText(t.line.L - alt)}）</button></div>` : ''}`;
 }
 
 /* ---- シート ---- */
@@ -18701,7 +18748,7 @@ async function gpxOnMapReady() {
   drawGpxRoutes(); renderGpxBar();
   if (gpxNav.on && locateMode !== 'follow') setLocateMode('follow');
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') renderGpxBar(); else gpxSaveNav(true); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { gpxWatchSync(true); renderGpxBar(); } else gpxSaveNav(true); });
 
 /* ============================================================
    3Dで見る（段1・ADR-0021）
