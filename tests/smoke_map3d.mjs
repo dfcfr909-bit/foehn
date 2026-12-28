@@ -606,6 +606,22 @@ await page.evaluate(() => closeMap3d());
   await ctxL.close();
 }
 
+/* ---- 拡大しても遠くまで描く（v4.210.0・ADR-0025）。MapLibre を上げて落ちたら MAP3D_FAR_PATCH を新しい版に合わせる ---- */
+{
+  mode5a = mode10b = 'ok';
+  const p2 = await ctx.newPage(); p2.on('pageerror', e => errors.push(e.message));
+  await p2.route('**/*', routeAll); await p2.goto('https://sotoki.test/');
+  const n0 = reqs.length;
+  await p2.evaluate(async () => { state.lat = 36.9; state.lon = 139.2; openMap(); await new Promise(r => setTimeout(r, 300)); leafletMap.setView([36.9, 139.2], 16, { animate: false }); await openMap3d(); map3dState.map.jumpTo({ pitch: 78, bearing: 0 }); });
+  // 南の端が 50km（0.45°）より北にある標高タイル
+  const far = () => reqs.slice(n0).some(u => { const m = u.match(/dem_png\/(\d+)\/\d+\/(\d+)\.png/); if (!m) return false;
+    return Math.atan(Math.sinh(Math.PI * (1 - 2 * (+m[2] + 1) / 2 ** +m[1]))) * 180 / Math.PI > 37.35; });
+  for (let i = 0; i < 40 && !far(); i++) await p2.waitForTimeout(250);
+  ok(await p2.evaluate(() => map3dState.far === true), '★★部品の差し替えが2か所とも当たっている');
+  ok(far(), '★★z15 まで拡大しても、50km より先の地形を取りに行く');
+  await p2.close();
+}
+
 ok(errors.length === 0, 'ページのエラーが無い', errors);
 await browser.close();
 
