@@ -52,6 +52,16 @@ ok(o.g === 1000 && o.n === 2 && o.shown.join() === '北の<b>山', '★★北を
 ok(/標高 1000m/.test(o.at) && await msg() === '', '★足元の標高を出す', o);
 await page.evaluate(() => panoEye(1)); await page.waitForFunction(() => !panoState.busy);
 ok(await page.evaluate(() => panoState.view.eye) === 1010, '★目の高さを上げると計算し直す');
+await page.evaluate(() => { panoEye(1); panoEye(1); }); await page.waitForFunction(() => !panoState.busy); ok(/＋100m.*戻す/.test(await page.textContent('#pano-eye')), '★★いまの目の高さと戻し方を出す', await page.textContent('#pano-eye'));
+await page.evaluate(() => panoEye(1));
+ok(await page.evaluate(() => { const b = panoState.busy; document.getElementById('pano-eye').click(); return b; }), '前提：計算中に押している'); await page.waitForFunction(() => !panoState.busy);
+ok(await page.evaluate(() => panoState.eye === 0 && panoState.view.eye === 1002) && /＋2m.*目の高さ/.test(await page.textContent('#pano-eye')), '★★1回押すと＋2m に戻る（計算中に押しても）');
+o = await page.evaluate(() => panoFame([{ name: '低い丘', lat: 35.7, lon: 139.8, ele: 21, d: 93000 }, { name: '有名', lat: 36.5, lon: 139.5, ele: 100, d: 90000 }, { name: '隣の峰', lat: 36.5005, lon: 139.495, ele: 60, d: 5000 }], { areas: [{ peaks: [{ name: '別名', lat: 36.5, lon: 139.5, elev: 105, hyakumeizan: true }] }] }).map(p => p.name + p.fame));
+ok(o.join() === '有名3,隣の峰0', '★★低い丘は出さず、有名な山は残して優先する', o);
+ok(await page.evaluate(() => getComputedStyle(document.body).backgroundColor === getComputedStyle(document.getElementById('pano-foot')).backgroundColor), '★画面の下に別の色の帯を出さない');
+// 名前の優先：近い方角では高い山が勝つ（低い隣の峰に押し出されない）
+o = await page.evaluate(async () => { const keep = panoState.peaks; panoState.peaks = [{ name: '低い隣', ele: 2011, d: 39000, az: 1, a: 2.6, over: .51, fame: 0 }, { name: '高い峰', ele: 2483, d: 41000, az: 0, a: 3.1, over: .24, fame: 0 }]; panoDrawNow(); const s = panoState.shown; panoState.peaks = keep; return s; });
+ok(o.join() === '高い峰', '★近い方角では高い山の名前を出す', o);
 // 指で回す
 const box2 = await page.locator('#pano-cv').boundingBox();
 await page.mouse.move(300, box2.y + 300); await page.mouse.down(); await page.mouse.move(200, box2.y + 300, { steps: 4 }); await page.mouse.up();
@@ -84,7 +94,7 @@ await page.setViewportSize({ width: 800, height: 390 }); await page.waitForTimeo
 ok(await page.evaluate(() => { const r = [...document.querySelectorAll('#pano-overlay button')].filter(b => b.offsetParent).map(b => b.getBoundingClientRect());
   return r.every((a, i) => a.top >= 0 && a.bottom <= innerHeight && r.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); }), '★横向きでもボタンが重ならず画面の中');
 await page.evaluate(() => closePano());
-ok(await page.evaluate(() => !document.getElementById('pano-overlay').classList.contains('open') && panoTiles.size === 0 && !panoState.view), '★閉じたら標高の配列を捨てる');
+ok(await page.evaluate(() => !document.getElementById('pano-overlay').classList.contains('open') && panoTiles.size === 0 && !panoState.view && !document.documentElement.classList.contains('pano-on')), '★閉じたら標高の配列を捨てる');
 mode = 'off'; await open(); ok(/取得できませんでした/.test(await msg()) && await page.evaluate(() => !panoState.view), '★★全部取れなければ、そう出す（平らな眺めを見せない）', await msg());
 await page.evaluate(() => closePano()); mode = 'foot'; await open(); ok(/足元の標高が分からない/.test(await msg()) && await page.evaluate(() => !panoState.view), '★★足元の標高が無ければ 0m で計算しない', await msg());
 await page.evaluate(() => closePano()); mode = 'part'; dem.length = 0; await open(); ok(/地形の一部（\d+枚）/.test(await msg()), '★★一部だけ取れなければ、抜けうることを出す', await msg());
