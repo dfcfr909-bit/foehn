@@ -730,6 +730,17 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `renderRecBar()` / `recPanelHtml()` | 帯と札／シートの中 |
 | `recToGpx()` / `recExport()` / `recToRoute()` / `recCopyDiag()` | 書き出し／ルートへ写す／診断（位置は入れない） |
 
+## 眺め
+
+3D の節の後・天気図の節の直前。仕様は `map.md`「眺め」・ADR-0025。検査は `tests/smoke_pano.mjs`。
+
+| 名前 | 役割 |
+|---|---|
+| `panoCore` | 計算の塊（`tilesFor`＝要るタイル・`ray`＝方位1本・`peaks`＝見える山）。DOM とほかのグローバルに触らない |
+| `openPano` / `closePano` / `panoCompute` / `panoLoadTiles` | 開閉・計算（12ms ごとに画面へ譲る）・タイル |
+| `panoDrawNow` / `panoPaint` | canvas・ボタンと文字 |
+| `panoToggleFollow` / `panoOnGeo` / `panoOnHeading` / `panoOnStop` | 追従。`map3dOnGeo` などから呼ばれる |
+
 ## 3Dで見る
 
 天気図の節の直前（smoke_wxmap が天気図〜AI全国概況の間を天気図の節として読むため）。仕様は `map.md`「3Dで見る」・ADR-0021。検査は `tests/smoke_map3d.mjs`。

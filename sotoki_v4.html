@@ -2298,6 +2298,20 @@ html, body {
   display: none; flex-direction: column;
 }
 #map3d-overlay.open { display: flex; }
+#btn-pano { position: absolute; left: 10px; bottom: 12px; z-index: 3; }
+#pano-overlay { position: fixed; inset: 0; z-index: 420; display: none; flex-direction: column; background: #eef4f8; color: var(--text); }
+#pano-overlay.open { display: flex; }
+#pano-cv { flex: 1; min-height: 0; width: 100%; touch-action: none; display: block; }
+#pano-top { position: absolute; left: calc(10px + var(--sa-left)); right: calc(10px + var(--sa-right, 0px)); top: calc(8px + var(--sa-top)); display: flex; align-items: center; gap: 8px; pointer-events: none; }
+#pano-dir { background: rgba(255,255,255,.92); color: #1d2a33; border-radius: 10px; padding: 6px 10px; font-size: 16px; white-space: nowrap; }
+#pano-at { flex: 1; min-width: 0; font-size: 11.5px; color: #1d2a33; }
+#pano-close, #pano-side button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border); background: rgba(255,255,255,.94); color: #1d2a33; font-size: 18px; font-weight: 700; pointer-events: auto; cursor: pointer; }
+#pano-msg { position: absolute; left: 10px; right: 64px; top: calc(62px + var(--sa-top)); background: rgba(255,255,255,.94); color: #1d2a33; border-radius: 10px; padding: 7px 10px; font-size: 12.5px; }
+#pano-msg:empty { display: none; }
+#pano-side { position: absolute; right: calc(10px + var(--sa-right, 0px)); bottom: calc(150px + var(--sa-bottom)); display: flex; flex-direction: column; gap: 6px; }
+#pano-float { position: absolute; right: calc(10px + var(--sa-right, 0px)); bottom: calc(84px + var(--sa-bottom)); display: flex; gap: 8px; }
+@media (max-height: 500px) { #pano-side { display: grid; grid-template-columns: 1fr 1fr; bottom: calc(100px + var(--sa-bottom)); } #pano-float { bottom: calc(48px + var(--sa-bottom)); } }
+#pano-foot { font-size: 10.5px; line-height: 1.4; padding: 5px 10px calc(6px + var(--sa-bottom)); background: var(--surface); color: var(--text2); }
 #map3d-header {
   display: flex; align-items: center; gap: 10px;
   padding: calc(12px + var(--sa-top)) 14px 12px;
@@ -2869,7 +2883,7 @@ html, body {
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.209.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.210.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -3197,6 +3211,7 @@ html, body {
     <div id="map3d-wrap">
       <div id="map3d-stage"></div>
       <div id="map3d-msg"></div>
+      <button id="btn-pano" class="map3d-float-btn" onclick="openPano()">⛰ 眺める</button>
       <div id="map3d-float">
         <button id="btn-map3d-heading" class="map3d-float-btn" onclick="map3dBackToHeading()" hidden>進行方向を上に</button>
         <button id="btn-map3d-follow" class="map3d-float-btn" onclick="toggleMap3dFollow()" aria-pressed="false">現在地を追従</button>
@@ -3210,6 +3225,19 @@ html, body {
       <button id="btn-map3d-reset" class="map3d-base" style="flex:0 0 auto;padding:0 10px" onclick="resetMap3dView()">北・70°</button>
     </div>
     <div id="map3d-foot">地理院タイル（標高タイル<span id="map3d-credit-sep">・</span><span id="map3d-credit-base">標準地図</span>）<span id="map3d-credit-osm" hidden>・地図 <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></span><span id="map3d-credit-peaks"></span>。2本指で傾ける・回す</div>
+  </div>
+
+  <!-- 眺め（いまいる所から見える山）。3D の画面から開く -->
+  <div id="pano-overlay">
+    <canvas id="pano-cv" aria-label="見える山の眺め"></canvas>
+    <div id="pano-top"><b id="pano-dir"></b><span id="pano-at"></span><button type="button" id="pano-close" onclick="closePano()" aria-label="閉じる">✕</button></div>
+    <div id="pano-msg" role="status"></div>
+    <div id="pano-side">
+      <button type="button" onclick="panoZoom(1 / 1.4)" aria-label="拡大">＋</button><button type="button" onclick="panoZoom(1.4)" aria-label="縮小">−</button>
+      <button type="button" onclick="panoEye(1)" aria-label="目の高さを上げる">▲</button><button type="button" onclick="panoEye(-1)" aria-label="目の高さを下げる">▼</button>
+    </div>
+    <div id="pano-float"><button type="button" id="pano-turn" class="map3d-float-btn" onclick="panoTurnBack()" hidden>向きに合わせる</button><button type="button" id="pano-follow" class="map3d-float-btn" onclick="panoToggleFollow()" aria-pressed="false">現在地を追従</button></div>
+    <div id="pano-foot">標高から計算した見え方です（建物・木・天気は入りません）。地理院タイル（標高タイル）を加工して作成・山名 © OpenStreetMap contributors（ODbL）</div>
   </div>
 
 </div><!-- #app -->
@@ -18722,7 +18750,6 @@ function gpxSwitchLeg() {
 }
 function gpxDistText(m) { return m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(m < 10000 ? 2 : 1)}km`; }
 
-/* 案内の帯。⚠ **分からないときに分かったふりをしない**：測位が古い・精度が低い・行きか帰りか決め切れない、をそのまま出す */
 /* 標高の断面（ここまで＝濃い・この先＝薄い）。高さは最低 100m の幅で描く（平らな道を山に見せない） */
 function gpxProfileHtml(line, s) {
   if (!line.ele || !(line.L > 0)) return '';
@@ -18738,6 +18765,7 @@ function gpxProfileHtml(line, s) {
     <svg viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><path class="ahead" d="${area([me, ...p.pts.filter(q => q[0] > x)])}"/><path class="done" d="${area([...p.pts.filter(q => q[0] < x), me])}"/></svg>
     <i style="left:${(x / 3).toFixed(1)}%;top:${(p.y(e) / 44 * 100).toFixed(1)}%"></i><small>${Math.round(p.hi)}m</small></div>`;
 }
+/* 案内の帯。⚠ **分からないときに分かったふりをしない**：測位が古い・精度が低い・行きか帰りか決め切れない、をそのまま出す */
 function renderGpxBar() {
   const el = document.getElementById('gpx-bar');
   if (!el) return;
@@ -18769,7 +18797,7 @@ function renderGpxBar() {
   if (p && t.amb) note.push('行きか帰りか判定中（数十m 歩くと決まります）');
   else if (p && t.back > 60) note.push('ルートと逆向きに進んでいます');
   el.className = cls;
-  gpxSetBar(el, `<div class="gpx-st"><span>${st}</span>${p && t.line.ele ? `<button type="button" id="gpx-fold" aria-expanded="${cfg.prof}" aria-label="標高の断面" onclick="gpxSaveSetting('prof', ${!cfg.prof})">${cfg.prof ? '▾' : '▴'}</button>` : ''}<button type="button" id="gpx-stop"onclick="gpxAskStop()">終了</button></div>
+  gpxSetBar(el, `<div class="gpx-st"><span>${st}</span>${p && t.line.ele ? `<button type="button" id="gpx-fold" aria-expanded="${cfg.prof}" aria-label="標高の断面" onclick="gpxSaveSetting('prof', ${!cfg.prof})">${cfg.prof ? '▾' : '▴'}</button>` : ''}<button type="button" id="gpx-stop" onclick="gpxAskStop()">終了</button></div>
     ${p ? `<div class="gpx-nums">${cell('残り', gpxDistText(p.left))}${cell('残りの登り', p.climb == null ? '—' : Math.round(p.climb) + 'm')}${p.next
       ? cell(`次：${escapeHtml(p.next.name)}`, gpxDistText(p.next.left)) : cell('次：到着点', gpxDistText(p.left))}</div>` : ''}
     ${p && cfg.prof && t.line.ele ? `<div class="gpx-more">${gpxProfileHtml(t.line, p.s)}<div class="gpx-note">ここまで ${gpxDistText(p.s)}・登り ${Math.round(p.up)}m・下り ${Math.round(p.down)}m・標高 約${Math.round(p.ele)}m</div></div>` : ''}
@@ -19611,6 +19639,30 @@ function map3dShowDemFail() {
 function map3dWebGL() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
 }
+/* 拡大しても遠くの山を描く（ADR-0025）。MapLibre は描く距離を拡大率に比例して短くし（z15 で約8km）、変える口が無い（6.23.0）。
+   読み込むときに2か所だけを差し替える：遠い端の距離と、遠い記号（山名）を捨てる境（0.6＝カメラから中心までの5倍より先を捨てる）。⚠ 同梱のファイルは npm と同じ中身のまま変えない。
+   形が違う・差し替えて読めないときは、そのまま読む（遠くの山が出ないだけ）。MapLibre を上げたら smoke_map3d が落ちて気づく */
+const MAP3D_FAR_M = 100000;
+const MAP3D_FAR_PATCH = [
+  ['return{nearZ:e.height/50,farZ:_}', `return{nearZ:e.height/50,farZ:e.pitch>45?Math.max(_,${MAP3D_FAR_M}*e.pixelsPerMeter):_}`],
+  ['this.perspectiveRatioCutoff=.6', 'this.perspectiveRatioCutoff=.5'],
+];
+async function map3dImport() {
+  let url = null;
+  try {
+    let src = await (await fetch(MAP3D_LIB)).text();
+    for (const [from, to] of MAP3D_FAR_PATCH) {
+      if (src.split(from).length !== 2) throw new Error('形が違う');
+      src = src.replace(from, to);
+    }
+    url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    const mod = await import(url), lib = mod.default && mod.default.Map ? mod.default : mod;
+    lib.setWorkerUrl(new URL(MAP3D_LIB.replace('gl.mjs', 'gl-worker.mjs'), location.href).href);     // blob からは隣の worker を見つけられない
+    map3dState.far = true;
+    return mod;
+  } catch (e) { map3dState.far = false; return import(MAP3D_LIB); }
+  finally { if (url) URL.revokeObjectURL(url); }
+}
 function map3dLoadLib() {
   if (map3dState.libP) return map3dState.libP;
   if (!document.getElementById('map3d-css')) {
@@ -19618,7 +19670,7 @@ function map3dLoadLib() {
     l.id = 'map3d-css'; l.rel = 'stylesheet'; l.href = MAP3D_CSS;
     document.head.appendChild(l);
   }
-  map3dState.libP = import(MAP3D_LIB).then(mod => {
+  map3dState.libP = map3dImport().then(mod => {
     const lib = mod.default && mod.default.Map ? mod.default : mod;
     if (!map3dState.protocols) {
       lib.addProtocol('gsidem', map3dDemTile);
@@ -19723,6 +19775,7 @@ async function openMap3d() {
   }
 }
 function closeMap3d() {
+  if (panoState.open) closePano();
   document.getElementById('map3d-overlay').classList.remove('open');
   // WebGL の文脈を返す（iOS は同時に持てる数が少ない。風の粒子の WebGL と取り合わない）
   if (map3dState.map) { try { map3dState.map.remove(); } catch (e) { /* 消えていれば良い */ } map3dState.map = null; }
@@ -19806,7 +19859,9 @@ async function map3dSyncPeaks() {
       'symbol-sort-key': ['get', 'rank'],
       'icon-image': 'peak-tri', 'icon-anchor': 'bottom',
       'text-field': ['format', ['get', 'name'], {}, '\n', {}, ['get', 'ele'], { 'font-scale': 0.85 }],
-      'text-font': ['sans-serif'], 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 0.1], 'text-padding': 6, 'text-max-width': 12,
+      'text-font': ['sans-serif'], 'text-anchor': 'top', 'text-offset': [0, 0.1], 'text-padding': 6, 'text-max-width': 12,
+      // 遠い記号は半分まで縮む。拡大すると見えるのは遠い山ばかりになるので、その分だけ大きくしておく
+      'text-size': map3dState.far ? ['interpolate', ['linear'], ['zoom'], 12.5, 13, 15, 20] : 13,
     },
     paint: { 'text-opacity': MAP3D_FADE, 'icon-opacity': MAP3D_FADE, 'text-color': '#4a2b12', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.8 } });
 }
@@ -19989,7 +20044,7 @@ function map3dFadeNow() {
 // カメラを現在地と向きへ寄せる。force は間引かない。入った後の最初の1回だけ縮尺を寄せる（すでに拡大していれば縮めない）
 function map3dSyncCamera(force) {
   const map = map3dState.map;
-  if (!map || !map3dState.follow || !myPos) return;
+  if (!map || !map3dState.follow || !myPos || isPanoOpen()) return;     // 眺めを出している間は、後ろの 3D を動かさない
   const now = performance.now();
   if (!force && map3dGestureActive(map)) map3dState.userAt = now;
   const wait = Math.max(MAP3D_CAM_MS - (now - map3dState.camAt), MAP3D_HOLD_MS - (now - map3dState.userAt));
@@ -20018,12 +20073,14 @@ function map3dSyncCamera(force) {
 }
 // 2D の追跡が止まったとき（stopTracking）に呼ぶ
 function map3dOnStopTracking() {
+  panoOnStop();
   if (map3dState.follow) map3dSetFollow(false);
   if (map3dState.me) { map3dState.me.remove(); map3dState.me = null; map3dState.meDot = null; map3dFade(); }
 }
 // 2D の測位・方位の更新から呼ぶ。3D を開いていなければ何もしない
-function map3dOnGeo() { if (!map3dState.map) return; map3dDrawMe(); map3dSyncCamera(false); }
+function map3dOnGeo() { panoOnGeo(); if (!map3dState.map) return; map3dDrawMe(); map3dSyncCamera(false); }
 function map3dOnHeading() {
+  panoOnHeading();
   if (!map3dState.map) return;
   map3dDrawMe();
   if (map3dState.manualBearing !== null) return;   // 手で決めた向きを保っている間は、向きの変化で寄せない
@@ -20038,6 +20095,268 @@ function setMap3dExag(v) {
   map3dPaintControls();
   if (map3dState.map) map3dState.map.setTerrain({ source: 'dem', exaggeration: e });
 }
+
+/* ============================================================
+   眺め（いまいる所から見える山・ADR-0025・v4.210.0）
+   標高タイル（地理院・DEM10B）から、目の高さで360°の稜線を計算して canvas に描く。山名は data/peaks.json。
+   ・地球の丸みと大気の屈折を入れる（3D の地図は平らなまま）。⚠ 建物・木・天気は入らない
+   ・遠いほど粗いタイルを使う（200km 先まで約80枚・通信は約8MB。sw.js の地図タイルの箱に残る＝古い地図タイルを押し出しうる）
+   ・追従：現在地が PANO_MOVE_M 動いたら計算し直し、方位センサーの向きに合わせて回す。指で回したら向きは離す
+   ・ABC 評価とは関係しない
+   ============================================================ */
+const panoCore = (() => {
+  const RE = 6371000, REFR = 0.13, RAD = Math.PI / 180, FAR = 200000, NEAR = 40, BANDS = 26;   // REFR：大気の屈折（標準の値）
+  const LEVELS = [[4000, 13], [10000, 12], [25000, 11], [60000, 10], [110000, 9], [Infinity, 8]];   // [ここまでの距離, タイルの縮尺]
+  const drop = d => d * d * (1 - REFR) / (2 * RE);
+  const angle = (h, eye, d) => Math.atan((h - eye - drop(d)) / d) / RAD;
+  const DS = []; for (let d = NEAR; d < FAR; d += Math.max(25, d * 0.006)) DS.push(d);
+  const M = DS.length, BAND = DS.map(d => Math.min(BANDS - 1, Math.floor(Math.log(d / NEAR) / Math.log(FAR / NEAR) * BANDS)));
+  const Z = DS.map(d => LEVELS.find(l => d <= l[0])[1]), CA = DS.map(d => Math.cos(d / RE)), SA = DS.map(d => Math.sin(d / RE)), DR = DS.map(drop);
+  function bearing(lat, lon, lat2, lon2) {
+    const p = lat * RAD, q = lat2 * RAD, l = (lon2 - lon) * RAD;
+    const h = Math.sin((q - p) / 2) ** 2 + Math.cos(p) * Math.cos(q) * Math.sin(l / 2) ** 2;
+    return { d: 2 * RE * Math.asin(Math.sqrt(h)), az: (Math.atan2(Math.sin(l) * Math.cos(q), Math.cos(p) * Math.sin(q) - Math.sin(p) * Math.cos(q) * Math.cos(l)) / RAD + 360) % 360 };
+  }
+  // 方位 az・k 番目の距離の、タイルの座標（小数つき）を cb(z, x, y, k) へ
+  function walk(lat, lon, az, cb, step = 1) {
+    const sp = Math.sin(lat * RAD), cp = Math.cos(lat * RAD), cb1 = Math.cos(az * RAD), sb = Math.sin(az * RAD);
+    for (let k = 0; k < M; k += step) {
+      const s = sp * CA[k] + cp * SA[k] * cb1, lo = lon + Math.atan2(sb * SA[k] * cp, CA[k] - sp * s) / RAD, n = 2 ** Z[k];
+      cb(Z[k], (lo + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n, k);
+    }
+  }
+  function tilesFor(lat, lon) {
+    const set = new Set();
+    for (let az = 0; az < 360; az += 0.5) walk(lat, lon, az, (z, x, y) => set.add(z + '/' + Math.floor(x) + '/' + Math.floor(y)));
+    return [...set];
+  }
+  /* tiles：Map 'z/x/y' → Float32Array（256×256）／null＝海。無い（取れなかった）・欠け（湖）は飛ばす */
+  function sampler(tiles) {
+    let lz = -1, lx = -1, ly = -1, t = null;
+    return (z, x, y) => {
+      const X = Math.floor(x), Y = Math.floor(y);
+      if (z !== lz || X !== lx || Y !== ly) { t = tiles.get(z + '/' + X + '/' + Y); lz = z; lx = X; ly = Y; }
+      return t === undefined ? NaN : t === null ? 0 : t[Math.floor((y - Y) * 256) * 256 + Math.floor((x - X) * 256)];
+    };
+  }
+  function newView(lat, lon, eye, n) {
+    const mk = T => Array.from({ length: BANDS }, () => new T(n));
+    const v = { lat, lon, eye, n, top: mk(Float32Array), ridge: mk(Uint8Array), run: new Float32Array(n * M).fill(-90) };
+    v.top.forEach(a => a.fill(-90));
+    return v;
+  }
+  // 方位1本ぶん。top：帯ごとの最大の仰角（度）・ridge：頂を過ぎて下がった＝稜線・run：その距離までの最大（傾きの値）
+  function ray(v, i, elevAt) {
+    let mx = -90, bt = -90, b = -1, rd = 0;
+    const end = () => { if (b >= 0 && bt > -90) { v.top[b][i] = Math.atan(bt) / RAD; v.ridge[b][i] = rd; } };
+    walk(v.lat, v.lon, i * 360 / v.n, (z, x, y, k) => {
+      if (BAND[k] !== b) { end(); b = BAND[k]; bt = -90; rd = 0; }
+      const h = elevAt(z, x, y);
+      if (h === h) { const a = (h - v.eye - DR[k]) / DS[k]; if (a > bt) { bt = a; rd = 0; } else rd = 1; if (a > mx) mx = a; }
+      v.run[i * M + k] = mx;
+    });
+    end();
+  }
+  // 見えている山頂＝手前の地形より上に出ているもの（タイルは山頂を少し低く写すので 0.01° だけ甘くする）
+  function peaks(v, items) {
+    const out = [];
+    for (const [lat, lon, ele, name] of items) {
+      if (ele == null || Math.abs(lat - v.lat) > 1.9 || Math.abs(lon - v.lon) > 2.7) continue;
+      const { d, az } = bearing(v.lat, v.lon, lat, lon);
+      if (d < 150 || d > FAR) continue;
+      const a = angle(ele, v.eye, d), before = d - Math.max(120, d * 0.012);
+      let k = 0, hi = M - 1;
+      while (k < hi) { const m = (k + hi + 1) >> 1; if (DS[m] <= before) k = m; else hi = m - 1; }
+      const i = Math.floor(az / 360 * v.n) % v.n;
+      const h = before < NEAR ? -90 : Math.atan(Math.min(v.run[i * M + k], v.run[((i + 1) % v.n) * M + k])) / RAD;
+      if (a > h - 0.01) out.push({ name, ele, d, az, a, over: Math.min(9, a - h) });
+    }
+    return out;
+  }
+  return { angle, bearing, tilesFor, sampler, newView, ray, peaks, BANDS, FAR };
+})();
+
+const PANO_N = 2400, PANO_MOVE_M = 150, PANO_EYES = [2, 10, 30, 100, 300], PANO_KEEP = 120;      // 1枚 256KB → 最大 30MB ほど
+const PANO_DIRS = ['北', '北北東', '北東', '東北東', '東', '東南東', '南東', '南南東', '南', '南南西', '南西', '西南西', '西', '西北西', '北西', '北北西'];
+const panoState = { open: false, view: null, peaks: [], az: 0, fov: 50, tilt: 0, eye: 0, follow: false, turn: false, busy: false, again: false, run: 0, raf: 0, ground: 0, asking: false, miss: 0 };
+const panoTiles = new Map();                 // 'z/x/y' → 標高 か null（海）。失敗は入れない（次に取り直す）
+function isPanoOpen() { return panoState.open; }
+function panoMsg(t) { document.getElementById('pano-msg').textContent = t || ''; }
+const panoHere = () => panoState.follow && myPos ? { lat: myPos.lat, lon: myPos.lon, name: '現在地' } : { lat: state.lat, lon: state.lon, name: state.name || '選んだ地点' };
+
+function openPano() {
+  if (!Number.isFinite(state.lat) || !Number.isFinite(state.lon)) return;
+  const map = map3dState.map;
+  Object.assign(panoState, { open: true, follow: map3dState.follow && !!myPos, turn: map3dState.follow && mapHeadingUp, az: map ? (map.getBearing() + 360) % 360 : 0, tilt: 0 });
+  document.getElementById('pano-overlay').classList.add('open');
+  if (!panoState.view) panoMsg('地形を読み込んでいます…');
+  panoPaint(); panoDraw(); panoCompute();
+}
+function closePano() {
+  panoState.open = false; panoState.run++; panoState.busy = panoState.again = false;
+  panoState.view = null; panoState.peaks = [];
+  panoTiles.clear();                          // 20MB ほど持つので返す（通信の控えは sw.js に残る）
+  document.getElementById('pano-overlay').classList.remove('open');
+  if (map3dState.follow) map3dSyncCamera(true);
+}
+async function panoLoadTiles(keys, run) {
+  let done = 0, miss = 0;
+  const want = keys.filter(k => !panoTiles.has(k)), q = want.slice();
+  const work = async () => {
+    for (let k; (k = q.shift());) {
+      const [z, x, y] = k.split('/').map(Number);
+      try { const e = await map3dDem10b(z, x, y); if (panoState.run !== run) return; panoTiles.set(k, e); } catch (e) { miss++; }
+      if (panoState.run !== run) return;
+      done++;
+      if (!panoState.view || want.length > 12) panoMsg(`地形を読み込んでいます… ${done}/${want.length}`);
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, work));
+  return miss;
+}
+/* 計算。画面を止めないよう、12ms ごとに譲る。計算中に動いたら、終わってからもう一度 */
+async function panoCompute() {
+  if (!panoState.open) return;
+  if (panoState.busy) { panoState.again = true; return; }
+  panoState.busy = true; panoState.again = false;
+  const run = ++panoState.run, at = panoHere(), ok = () => panoState.run === run && panoState.open;
+  try {
+    const keys = panoCore.tilesFor(at.lat, at.lon), miss = await panoLoadTiles(keys, run);
+    if (!ok()) return;
+    if (miss === keys.length) { panoMsg('地形を取得できませんでした（電波のある所で一度開くと、近くなら次からは圏外でも出ます）'); return; }
+    const elevAt = panoCore.sampler(panoTiles), n = 2 ** 13, s = Math.sin(at.lat * Math.PI / 180);
+    const g = elevAt(13, (at.lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n);
+    // ⚠ 足元の高さが分からないまま 0m で計算すると、眺めが丸ごと嘘になる（404 の海は 0 が返るのでここには来ない。湖の上は来る）
+    if (g !== g) { panoState.view = null; panoState.peaks = []; panoMsg('足元の標高が分からないため、眺めを計算できません（電波の弱い所か、湖の上）'); return; }
+    const ground = g, v = panoCore.newView(at.lat, at.lon, ground + PANO_EYES[panoState.eye], PANO_N);
+    for (let i = 0, t = performance.now(); i < PANO_N; i++) {
+      panoCore.ray(v, i, elevAt);
+      if (performance.now() - t > 12) { await new Promise(r => setTimeout(r, 0)); if (!ok()) return; t = performance.now(); }
+    }
+    let items = null;
+    try { items = (await loadOsmPeaks()).items; } catch (e) { /* 稜線だけでも出す */ }
+    if (!ok()) return;
+    v.mine = panoState.follow && !!myPos;
+    Object.assign(panoState, { view: v, ground, miss, name: at.name, peaks: items ? panoCore.peaks(v, items) : [] });
+    if (panoTiles.size > PANO_KEEP) { const keep = new Set(keys); for (const k of panoTiles.keys()) if (!keep.has(k)) panoTiles.delete(k); }
+    panoMsg(miss ? `地形の一部（${miss}枚）を取得できませんでした。見えるはずの山が抜けていることがあります` : !items ? '山名を取得できませんでした' : '');
+  } finally {
+    if (panoState.run === run) { panoState.busy = false; panoPaint(); panoDraw(); if (panoState.again) panoCompute(); }
+  }
+}
+
+/* ---- 描く ---- */
+function panoDraw() { if (panoState.open && !panoState.raf) panoState.raf = requestAnimationFrame(panoDrawNow); }
+function panoDrawNow() {
+  panoState.raf = 0;
+  const cv = document.getElementById('pano-cv'), v = panoState.view;
+  if (!panoState.open || !cv) return;
+  if (panoState.turn && headingKnown) {       // 向きへ滑らかに寄せる
+    const df = ((headingDeg - panoState.az + 540) % 360) - 180;
+    if (Math.abs(df) > 0.15) { panoState.az = (panoState.az + df * 0.18 + 360) % 360; panoDraw(); }
+  }
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const px = W / panoState.fov, y0 = H * 0.62 + panoState.tilt * px, X = a => W / 2 + (((a - panoState.az + 540) % 360) - 180) * px, Y = a => y0 - a * px;
+  const sky = g.createLinearGradient(0, 0, 0, H * 0.62); sky.addColorStop(0, '#a9c8e4'); sky.addColorStop(1, '#eef4f8');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  const dir = Math.round(panoState.az) % 360;
+  document.getElementById('pano-dir').textContent = `${dir}° ${PANO_DIRS[Math.round(panoState.az / 22.5) % 16]}`;
+  if (!v) return;
+  const st = 360 / v.n, i0 = Math.floor((panoState.az - panoState.fov / 2) / st) - 1, m = Math.ceil(panoState.fov / st) + 3;
+  const lerp = (a, b, t) => Math.round(a + (b - a) * t);
+  // 遠い帯から順に塗る（手前が奥を隠す）
+  for (let b = panoCore.BANDS - 1; b >= 0; b--) {
+    const t = b / (panoCore.BANDS - 1), top = v.top[b], rd = v.ridge[b], far = Math.pow(t, 1.6);
+    g.fillStyle = `rgb(${lerp(78, 178, far)},${lerp(98, 200, far)},${lerp(66, 218, far)})`;
+    g.beginPath(); g.moveTo(-5, H + 5);
+    for (let j = 0; j < m; j++) { const i = ((i0 + j) % v.n + v.n) % v.n; g.lineTo(W / 2 + ((i0 + j) * st - panoState.az) * px, Math.min(H + 5, Y(top[i]))); }
+    g.lineTo(W + 5, H + 5); g.closePath(); g.fill();
+    g.strokeStyle = `rgba(35,50,60,${(0.75 - 0.3 * t).toFixed(2)})`; g.lineWidth = 1; g.beginPath();
+    for (let j = 0, on = false, py = 0; j < m; j++) {
+      const i = ((i0 + j) % v.n + v.n) % v.n, y = Y(top[i]);
+      if (!rd[i] || top[i] < -45) { on = false; continue; }
+      const x = W / 2 + ((i0 + j) * st - panoState.az) * px;
+      if (on && Math.abs(y - py) < st * px * 6) g.lineTo(x, y); else g.moveTo(x, y);
+      on = true; py = y;
+    }
+    g.stroke();
+  }
+  // 方位の目盛り
+  g.font = '700 12px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff';
+  const every = panoState.fov > 70 ? 45 : 22.5;
+  for (let a = 0; a < 360; a += every) { const x = X(a); if (x > -30 && x < W + 30) { g.fillRect(x - 0.5, H - 26, 1, 6); g.fillText(PANO_DIRS[Math.round(a / 22.5)], x, H - 8); } }
+  // 山名。目立つものから、22px 以上離して置く
+  const cand = panoState.peaks.map(p => ({ p, x: X(p.az), s: p.over + p.ele / 2500 })).filter(o => o.x > -20 && o.x < W + 20).sort((a, b) => b.s - a.s), used = [];
+  const base = Math.max(150, Math.min(...cand.map(o => Y(o.p.a))) - 40);
+  panoState.shown = [];
+  for (const { p, x } of cand) {
+    if (used.some(u => Math.abs(u - x) < 23)) continue;
+    used.push(x); panoState.shown.push(p.name);
+    const y = Y(p.a), by = Math.min(base, y - 14);
+    g.strokeStyle = 'rgba(40,40,40,.65)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y - 1); g.lineTo(x, by); g.stroke();
+    // ⚠ data/peaks.json は富士山の最高点を「剣ヶ峰」で持つ。遠くから見る名前にする
+    const nm = p.ele === 3776 ? '富士山' : p.name;
+    g.save(); g.translate(x, by - 3); g.rotate(-Math.PI / 4); g.textAlign = 'left';
+    g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineJoin = 'round'; g.fillStyle = '#1d2a33';
+    g.font = '700 14px sans-serif'; const w = g.measureText(nm).width; g.strokeText(nm, 0, 0); g.fillText(nm, 0, 0);
+    g.font = '11px sans-serif'; const sub = `${p.ele}m ${(p.d / 1000).toFixed(p.d < 10000 ? 1 : 0)}km`; g.strokeText(sub, w + 5, 0); g.fillText(sub, w + 5, 0);
+    g.restore();
+  }
+}
+function panoPaint() {
+  const $ = id => document.getElementById(id), v = panoState.view;
+  $('pano-follow').textContent = panoState.follow ? '✕ 追従をやめる' : '現在地を追従';
+  $('pano-follow').classList.toggle('active', panoState.follow); $('pano-follow').setAttribute('aria-pressed', String(panoState.follow));
+  $('pano-turn').hidden = !(panoState.follow && !panoState.turn && headingKnown);
+  $('pano-at').textContent = v ? `${panoState.name}・標高 ${Math.round(panoState.ground)}m・目の高さ ＋${PANO_EYES[panoState.eye]}m` : '';
+}
+function panoZoom(k) { panoState.fov = Math.min(120, Math.max(8, panoState.fov * k)); panoDraw(); }
+function panoEye(d) { const e = Math.min(PANO_EYES.length - 1, Math.max(0, panoState.eye + d)); if (e === panoState.eye) return; panoState.eye = e; panoCompute(); }
+function panoTurnBack() { panoState.turn = true; panoState.tilt = 0; panoPaint(); panoDraw(); }
+async function panoToggleFollow() {
+  if (panoState.follow) { panoState.follow = panoState.turn = false; if (map3dState.follow) map3dSetFollow(false); panoPaint(); panoCompute(); return; }
+  if (panoState.asking) return;
+  if (locateMode !== 'follow') setLocateMode('follow');
+  if (!mapHeadingUp) {                        // 許可の出し方は toggleMap3dFollow と同じ
+    panoState.asking = true;
+    let granted = false;
+    try { granted = await enableHeading(); } finally { panoState.asking = false; }
+    if (!panoState.open || locateMode !== 'follow') return;
+    if (granted) setHeadingUp(true); else panoMsg('方位センサーを使えませんでした。指で回してください');
+  }
+  panoState.follow = panoState.turn = true;
+  if (map3dState.map && !map3dState.follow) map3dSetFollow(true);      // 閉じて 3D に戻っても追従が続くように揃える
+  if (!myPos) panoMsg('現在地を待っています…');
+  panoPaint(); panoDraw(); if (myPos) panoCompute();
+}
+// 2D の測位・方位の更新から（map3dOnGeo・map3dOnHeading・map3dOnStopTracking と同じ所で呼ばれる）
+function panoOnGeo() {
+  if (!panoState.open || !panoState.follow || !myPos) return;
+  const v = panoState.view;
+  // 選んだ地点の眺めから追従に入った最初の測位では、近くても現在地で計算し直す
+  if ((!v || !v.mine || panoCore.bearing(v.lat, v.lon, myPos.lat, myPos.lon).d > PANO_MOVE_M)) panoCompute();     // 計算中なら、終わってからもう一度
+}
+function panoOnHeading() { if (panoState.open && panoState.turn) { panoDraw(); } else if (panoState.open && panoState.follow) panoPaint(); }
+function panoOnStop() { if (panoState.follow) { panoState.follow = panoState.turn = false; panoPaint(); } }
+(() => { // 指：1本で回す・2本で拡大
+  const cv = document.getElementById('pano-cv'), pts = new Map();
+  if (!cv) return;
+  const span = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* 合成のイベント */ } });
+  cv.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p) return;
+    const k = panoState.fov / cv.clientWidth, s0 = pts.size === 2 ? span() : 0, dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (pts.size === 2) { const s = span(); if (s > 10 && s0 > 10) panoZoom(s0 / s); return; }
+    panoState.az = (panoState.az - dx * k + 360) % 360; panoState.tilt = Math.min(40, Math.max(-25, panoState.tilt + dy * k));
+    if (panoState.turn && Math.abs(dx) > 1) { panoState.turn = false; panoPaint(); }
+    panoDraw();
+  });
+  for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, e => pts.delete(e.pointerId));
+  window.addEventListener('resize', panoDraw);
+})();
 
 /* ============================================================
    天気図（気象庁の速報天気図・予想天気図）
