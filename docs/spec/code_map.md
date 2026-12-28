@@ -738,6 +738,7 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 |---|---|
 | `panoCore` | 計算の塊（`tilesFor`＝要るタイル・`ray`＝方位1本・`peaks`＝見える山）。DOM とほかのグローバルに触らない |
 | `openPano` / `closePano` / `panoCompute` / `panoLoadTiles` | 開閉・計算（12ms ごとに画面へ譲る）・タイル |
+| `panoFame` / `PANO_MIN_DEG` | `areas.json` の山に加点し、低い丘を落とす（名前を出す優先） |
 | `panoDrawNow` / `panoPaint` | canvas・ボタンと文字 |
 | `panoToggleFollow` / `panoOnGeo` / `panoOnHeading` / `panoOnStop` | 追従。`map3dOnGeo` などから呼ばれる |
 
