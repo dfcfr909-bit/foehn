@@ -229,6 +229,11 @@ const port = await page.evaluate(async () => { const root = document.documentEle
 ok(port.btn && (port.top >= port.tools || port.right <= port.left), '★縦向きで案内の帯が右のボタン列と重ならない', port);
 if (process.env.GPX_SHOT) { await page.evaluate(() => gpxFit(gpxNav.id)); await page.waitForTimeout(600); await page.screenshot({ path: process.env.GPX_SHOT + '-nav.png' }); await page.evaluate(() => openGpxPanel()); await page.waitForTimeout(400); await page.screenshot({ path: process.env.GPX_SHOT + '-panel.png' });
   await page.evaluate(() => closeGpxPanel()); await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(500); await page.screenshot({ path: process.env.GPX_SHOT + '-land.png' }); }
+// 同じ時刻に続けて読み込んでも、並びの元（at）が重ならない（重なると再起動で並びが入れ替わる）
+const ats = await page.evaluate(async () => { const now0 = Date.now, keep = gpxState.routes, w0 = gpxWrite, fix = now0(); Date.now = () => fix; gpxWrite = async () => {}; gpxState.routes = [];
+  const x = n => new File([`<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>${[0, 1, 2].map(i => `<trkpt lat="${36 + i / 100}" lon="139"/>`).join('')}</trkseg></trk></gpx>`], n + '.gpx');
+  try { await gpxImportFiles([x('a'), x('b'), x('c')]); return gpxState.routes.map(r => r.at - fix); } finally { Date.now = now0; gpxWrite = w0; gpxState.routes = keep; gpxState.msg = ''; } });
+ok(ats.length === 3 && ats[0] < ats[1] && ats[1] < ats[2], '★★同じ瞬間に読み込んでも並びが決まる', ats);
 // アプリが落ちた想定：新しいページで残っている・続きから
 await page.evaluate(() => gpxSaveNav(true));
 await page.close();

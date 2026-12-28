@@ -18465,7 +18465,7 @@ async function gpxImportFiles(files) {
       const doc = new DOMParser().parseFromString(gpxDecode(await f.arrayBuffer()), 'application/xml');
       if (doc.getElementsByTagName('parsererror').length) throw new Error('壊れているか、GPX ではないファイルです');
       const lines = gpxCore.parse(doc, f.name.replace(/\.[^.]*$/, ''));
-      const now = Date.now();
+      const now = Math.max(Date.now(), ...gpxState.routes.map(r => r.at + 1));     // at は並びの元。続けて読んでも重ねない（重なると再起動で並びが入れ替わる）
       const recs = lines.map((l, i) => ({ id: 'g' + now.toString(36) + Math.random().toString(36).slice(2, 7) + i, at: now + i, ...l,
         rev: false, show: true, color: GPX_COLORS[(gpxState.routes.length + i) % GPX_COLORS.length] }));
       await gpxWrite('routes', st => recs.forEach(r => st.put(r)));     // 残せてから一覧に足す
