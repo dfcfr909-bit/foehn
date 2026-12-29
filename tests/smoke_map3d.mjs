@@ -451,16 +451,16 @@ if (hasMap) {
   // 自分の位置は傾けても潰れない大きさ（v4.202.0。地面に貼っていて高さ 7px ほどになっていた）
   const fm = await page.evaluate(() => { const b = map3dState.me.getElement().querySelector('svg').getBoundingClientRect(); return { w: b.width, h: b.height, pitch: map3dState.map.getPitch() }; });
   await page.screenshot({ path: path.join(ROOT, 'tests/smoke_map3d_follow.png') });
-  ok(Math.abs(fm.pitch - 70) < 0.5 && fm.w >= 70 && fm.h >= 28 && fm.h < fm.w * 0.6, '★★自分の位置は地面に沿って寝るが、潰れない（高さ 28px 以上）', fm);
-  // 影は回さず、矢印だけ回す（進む向き − 地図の向き）。影と光は飾りなので動きを付けない
+  ok(Math.abs(fm.pitch - 70) < 0.5 && fm.w >= 50 && fm.w <= 62 && fm.h >= 28 && fm.h < fm.w * 0.8, '★★自分の位置は小さめ（幅 56px）・地面に沿って寝るが、潰れない（高さ 28px 以上）', fm);
+  // 矢印だけ回す（進む向き − 地図の向き）。動きは付けない
   const lift = await page.evaluate(() => { const el = map3dState.me.getElement(); map3dState.map.jumpTo({ bearing: 30 });
     const a = Math.round(+el.querySelector('svg').style.transform.match(/rotate\((-?[\d.]+)/)[1]); map3dState.map.jumpTo({ bearing: 90 });
-    return { a, h: Math.round(headingDeg), outer: el.style.transform, parts: el.querySelectorAll('.glow,.shadow').length, anim: el.getAnimations({ subtree: true }).length }; });
-  ok(lift.a === lift.h - 30 && /rotateZ\(0(deg)?\)|^(?!.*rotateZ)/.test(lift.outer) && lift.parts === 2 && lift.anim === 0, '★★矢印だけが回り、影と光は回らない・動かない', lift);
+    return { a, h: Math.round(headingDeg), outer: el.style.transform, anim: el.getAnimations({ subtree: true }).length }; });
+  ok(lift.a === lift.h - 30 && /rotateZ\(0(deg)?\)|^(?!.*rotateZ)/.test(lift.outer) && lift.anim === 0, '★★印そのものは回さず、中の矢印だけ回す・動きは付けない', lift);
   // 自分の位置の近くの山名は薄くし、離れたもの・追跡を止めた後・下地を替えた後も正しい
   const flat = await page.evaluate(() => { const m = map3dState.map, h = p => { m.jumpTo({ pitch: p }); return map3dState.me.getElement().querySelector('svg').getBoundingClientRect().height; };
     const r = [h(0), h(80)]; m.jumpTo({ pitch: MAP3D_PITCH }); return r; });
-  ok(flat[0] >= 76 && flat[1] >= 28, '★★真上からは丸・いちばん傾けても潰れない', flat);
+  ok(flat[0] >= 54 && flat[1] >= 28, '★★真上からは丸・いちばん傾けても潰れない', flat);
   const fade = await page.evaluate(async () => {
     const m = map3dState.map, wait = ms => new Promise(r => setTimeout(r, ms));
     for (let k = 0; k < 100 && !m.getSource('peaks'); k++) await wait(100);
