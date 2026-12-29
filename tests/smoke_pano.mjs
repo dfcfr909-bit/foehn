@@ -77,6 +77,28 @@ ok(await page.evaluate(() => getComputedStyle(document.body).backgroundColor ===
 // 名前の優先：近い方角では高い山が勝つ（低い隣の峰に押し出されない）
 o = await page.evaluate(async () => { const keep = panoState.peaks; panoState.peaks = [{ name: '低い隣', ele: 2011, d: 39000, az: 1, a: 2.6, over: .51, fame: 0 }, { name: '高い峰', ele: 2483, d: 41000, az: 0, a: 3.1, over: .24, fame: 0 }]; panoDrawNow(); const s = panoState.shown; panoState.peaks = keep; return s; });
 ok(o.join() === '高い峰', '★近い方角では高い山の名前を出す', o);
+o = await page.evaluate(() => { const near = { name: '隣の山', ele: 1850, d: 1500, az: 1, a: -3.7, over: 5, fame: 0 }, far = { name: '遠い名山', ele: 2600, d: 116000, az: 0, a: -0.3, over: .2, fame: 3 }, hill = { name: '隣の丘', ele: 250, d: 1500, az: 1, a: -1, over: 5, fame: 0 }; return [panoRank(near) > panoRank(far), panoRank(hill) < panoRank(far)]; });
+ok(o.join() === 'true,true', '★★見下ろす隣の山も、遠い名山に名前の場所を取られない（低い丘は別）', o);
+// 山名を押して、その山頂へ移る
+const idle = () => page.waitForFunction(() => !panoState.busy, null, { timeout: 40000 }), box1 = await page.locator('#pano-cv').boundingBox();
+const tapName = async i => { await page.evaluate(() => { panoState.az = 0; panoState.fov = 50; panoState.tilt = 0; panoDrawNow(); }); const [x, y] = await page.evaluate(i => { const h = panoState.hits[i]; return [(h.a[0] + h.b[0]) / 2, (h.a[1] + h.b[1]) / 2]; }, i); await page.mouse.click(box1.x + x, box1.y + y); };
+await tapName(0);
+o = await page.evaluate(() => { const b = document.getElementById('pano-go'), r = b.getBoundingClientRect(); return { t: b.textContent, h: b.hidden, az: panoState.az, lat: panoState.view.lat, hit: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b, html: b.children.length }; });
+ok(o.t === '⛰ 北の<b>山へ移る' && !o.h && o.hit && !o.html && o.lat === 36.9 && o.az === 0, '★★山名を押すと「へ移る」が出る（押しただけでは移らない）', o);
+await page.mouse.click(box1.x + 60, box1.y + 60); ok(await page.evaluate(() => !panoState.pick && document.getElementById('pano-go').hidden), '★何も無い所を押すと選ぶのをやめる');
+await tapName(0); await page.click('#pano-go'); await idle();
+o = await page.evaluate(() => ({ lat: panoState.view.lat, eye: panoState.view.eye, at: document.getElementById('pano-at').textContent, sel: state.lat, n: panoState.peaks.map(p => p.name), back: document.getElementById('pano-back').textContent, go: document.getElementById('pano-go').hidden, open: panoState.open }));
+ok(o.lat === 37 && o.eye === 2502 && /北の<b>山・標高 2500m/.test(o.at) && o.open && o.go, '★★画面を開いたまま、その山頂からの眺めになる', o);
+ok(o.sel === 36.9 && o.n.join() === '東の山' && o.back === '↩ テスト地点へ戻る', '★★選んだ地点は変えない・自分の山の名前は出さない・戻り先を出す', o);
+await page.click('#pano-back'); await idle(); ok(await page.evaluate(() => panoState.view.lat === 36.9 && document.getElementById('pano-back').hidden && panoState.az === 0), '★★元の場所と向きに戻る');
+mode = 'off'; await tapName(0); await page.evaluate(() => { panoTiles.clear(); panoGo(); }); await idle(); ok(await page.evaluate(() => panoState.view.lat === 36.9 && !panoState.spot && !panoState.trail.length) && /移れませんでした/.test(await msg()), '★★圏外で移れなければ、元の眺めのまま残ってそう出す', await msg());
+mode = 'ok'; await page.evaluate(() => { panoState.pick = panoState.peaks[0]; panoGo(); }); await idle(); mode = 'off'; await page.evaluate(() => { panoTiles.clear(); panoBack(); }); await idle();
+ok(await page.evaluate(() => panoState.view.lat === 37 && panoState.spot.lat === 37 && panoState.trail.length === 1 && !document.getElementById('pano-back').hidden), '★★圏外で戻れなければ、その山頂に残り、戻るボタンも残る', await msg());
+mode = 'ok'; await page.click('#pano-back'); await idle(); ok(await page.evaluate(() => panoState.view.lat === 36.9 && !panoState.trail.length), '★もう一度押せば戻れる');
+await page.evaluate(() => { panoState.pick = panoState.peaks[0]; panoGo(); panoBack(); }); await idle(); ok(await page.evaluate(() => panoState.view.lat === 36.9 && !panoState.jumping), '★計算中に戻っても、元の場所になる');
+// 近くの山どうしは札をずらして両方出し、線は山頂へ引く。遠い山は詰め込まない
+o = await page.evaluate(() => { const keep = panoState.peaks, mk = (d, az, name) => ({ name, ele: 1900, d, az, a: 0, over: 5, fame: 0, lat: az, lon: d }), run = d => { panoState.az = 0; panoState.peaks = [mk(d, 0, 'い'), mk(d + 100, 1, 'ろ')]; panoDrawNow(); return panoState.hits.map(h => [h.a[0], h.c[0]]); }; const r = { near: run(1500), far: run(60000), x1: 195 + 390 / panoState.fov }; panoState.peaks = keep; panoDrawNow(); return r; });
+ok(o.near.length === 2 && o.near[1][0] - o.near[0][0] >= 22.9 && Math.abs(o.near[1][1] - o.x1) < 0.1 && o.far.length === 1, '★★方角の近い隣の山どうしは、札をずらして両方出す', o);
 // 指で回す
 const box2 = await page.locator('#pano-cv').boundingBox();
 await page.mouse.move(300, box2.y + 300); await page.mouse.down(); await page.mouse.move(200, box2.y + 300, { steps: 4 }); await page.mouse.up();
@@ -111,6 +133,8 @@ ok(near(o.land[0], 123, 0.1) && o.land[1] && o.land[2] < 0, '★★横向きに�
 ok(near(o.north, 0, 0.1) && o.shown.join() === '北の<b>山' && o.clear === 0, '★★北を向けると北の山だけを、映像を隠さずに重ねる', o);
 ok(/少し下へ/.test(o.hint1) && o.hint2 === '', '★★方位を合わせられない間はそう出し、合ったら消す', o);
 ok(near(o.held, 90, 1), '★★カメラが上を向いて方位センサーが反転しても、向きは飛ばない', o);
+o = await page.evaluate(async () => { panoDrawNow(); const h = panoState.hits[0], r0 = panoCam.roll; panoCam.roll = 90; panoDrawNow(); const t = panoState.hits[0]; panoCam.roll = r0; panoDrawNow(); return { n: panoState.hits.length, a: h.a, b: h.b, ta: t.a, tb: t.b }; });
+ok(o.n === 1 && o.b[0] > o.a[0] && o.b[1] < o.a[1] && o.tb[0] > o.ta[0] && o.tb[1] > o.ta[1], '★傾けて持っても、押す所が札の傾きに合う', o);
 await page.mouse.move(200, 300); await page.mouse.down(); await page.mouse.move(150, 320, { steps: 3 }); await page.mouse.up();
 o = await page.evaluate(() => ({ az: panoCam.adjAz, alt: panoCam.adjAlt, t: document.getElementById('pano-turn').textContent, h: document.getElementById('pano-turn').hidden }));
 ok(o.az > 0 && o.alt > 0 && o.t === 'ずれを戻す' && !o.h, '★★指で線を動かして合わせられ、戻せる', o);
@@ -128,6 +152,9 @@ o = await page.evaluate(async () => { const md = navigator.mediaDevices, g0 = md
   await panoCamToggle(); out.push(panoCam.on, live()); await vis(true); out.push(live()); await vis(false); out.push(live()); await vis(true); vis(false); await vis(true); out.push(live()); await vis(false); out.push(live());
   panoCamStop(); out.push(live()); delete document.hidden; md.getUserMedia = g0; return out; });
 ok(o.join() === 'false,0,true,1,0,1,0,1,0', '★★画面を隠すと止まり、戻すと1つだけ動き、切ると残らない', o);
+o = await page.evaluate(async () => { const wait = async () => { while (panoState.busy) await new Promise(r => setTimeout(r, 20)); }; await panoCamToggle(); const tr = panoCam.stream.getTracks()[0], lat = panoState.view.lat; panoState.pick = panoState.peaks[0]; panoGo(); await wait();
+  const out = { st: tr.readyState, on: panoCam.on, f: panoState.follow, lat, there: panoState.view.lat }; panoBack(); await wait(); out.f2 = panoState.follow; out.back = panoState.view.lat; return out; });
+ok(o.st === 'ended' && !o.on && !o.f && o.there === 37 && o.f2 && o.back === o.lat, '★★カメラ・追従中に移るとどちらも止め、戻ると追従に戻る', o);
 await page.evaluate(() => { panoState.turn = true; panoPaint(); map3dOnStopTracking(); });
 ok(await page.evaluate(() => !panoState.follow), '★追跡が止まると追従も外れる');
 // 計算中に動いたら、終わってからもう一度・3D の追従と揃う・足元が取れないとき
@@ -140,9 +167,12 @@ o = await page.evaluate(async () => { const wait = async () => { await new Promi
 ok(o.on === true && o.off === false, '★★眺めの追従の入れ外しは 3D の追従と揃う', o);
 ok(o.lat === 36.92, '★★計算中に動いた分を捨てない', o);
 // 横向きで重ならない・閉じる・取れないとき
-await page.setViewportSize({ width: 800, height: 390 }); await page.waitForTimeout(150);
+await page.evaluate(() => { panoState.pick = { name: 'とても長い名前の山'.repeat(4), ele: 1, lat: 0, lon: 0 }; panoState.trail = [{ name: '長い名前の地点'.repeat(5) }]; panoState.follow = true; panoState.turn = false; panoPaint(); });
+for (const [w, hh] of [[390, 800], [800, 390], [568, 320]]) { await page.setViewportSize({ width: w, height: hh }); await page.waitForTimeout(150);
 ok(await page.evaluate(() => { const r = [...document.querySelectorAll('#pano-overlay button')].filter(b => b.offsetParent).map(b => b.getBoundingClientRect());
-  return r.every((a, i) => a.top >= 0 && a.bottom <= innerHeight && r.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); }), '★横向きでもボタンが重ならず画面の中');
+  const ft = document.getElementById('pano-foot').getBoundingClientRect().top;
+  return r.every(a => a.bottom <= ft + 1) && r.every((a, i) => a.top >= 0 && a.bottom <= innerHeight && r.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); }), '★★縦でも横向きでも、ボタンが全部出ていて重ならず画面の中', [w, hh]); }
+await page.evaluate(() => { panoForget(); panoState.follow = false; panoPaint(); });
 await page.evaluate(() => closePano());
 ok(await page.evaluate(() => !document.getElementById('pano-overlay').classList.contains('open') && panoTiles.size === 0 && !panoState.view && !document.documentElement.classList.contains('pano-on')), '★閉じたら標高の配列を捨てる');
 mode = 'off'; await open(); ok(/取得できませんでした/.test(await msg()) && await page.evaluate(() => !panoState.view), '★★全部取れなければ、そう出す（平らな眺めを見せない）', await msg());
