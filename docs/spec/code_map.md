@@ -636,6 +636,8 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `onGeoUpdate(pos)` / `gpsCourseUsable(c)` / `compassHeadingAllowed(now)` | GPS更新。動いている間（2.5 m/s 以上・向きが 0〜360）は GPS の進む向きでヘディングアップし、止まってから 8 秒は方位センサーを使わない（v4.189.0） | 約 6053 |
 | `releaseFollow()` | **意思を持って地点を選んだら追従をやめる**（follow→once） | 約 6026 |
 | `drawMe()` | 現在地マーカー（矢尻。半径 `ME_DOT_R`=14px） | 約 6063 |
+| `mapViewSave()` / `mapViewSaved()` / `mapViewForget()` | 地図を開いたまま終わったときの位置と縮尺の控え | `closeMap` の直前 |
+| `headingAccStep(acc, now)` / `headingAccClear()` | 方位の精度が悪いときの知らせ | `enableHeading` の直前 |
 | `enableHeading()` | iOS の `requestPermission()` を操作の中で呼ぶ | 約 6089 |
 | `setHeading(deg)` | iOS=`webkitCompassHeading` / 他=360−alpha。仮の表示は `showOrientDiag`（出どころ・GPS の向きと速さ・傾き `screenTiltDeg`） | 約 6108 |
 | `applyMapRotation(deg)` | **`#map` をCSSで回す**（Leafletに回転機能は無い） | 約 6115 |
@@ -722,12 +724,15 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `gpxStartNav(id, resume)` / `gpxStopNav()` / `gpxOnFix(pos)` | 案内の開始・終了・測位 |
 | `renderGpxBar()` / `gpxProfileHtml(line, s)` / `renderGpxPanel()` | 案内の帯／その中の標高の断面／シート |
 | `gpxAudioUnlock()` / `gpxBeep(freqs)` | 音。タップの中で作る（iOS） |
-| `wakeLockScene()` | 画面を消さずにおく場面か（追跡のヘディングアップ・GPX の案内中・軌跡の記録中） |
+| `wakeLockScene()` | 画面を消さずにおく場面か（地図を開いた追跡のヘディングアップ・GPX の案内中・軌跡の記録中。後の2つは地図を閉じていても） |
 | `gpxWatchSync(restart)` / `gpxOnPosition(pos)` | 測位の受け口（案内と記録で1本）。両方へ配る |
 | `recState` / `recStart()` / `recPause()` / `recResume()` / `recFinish()` | 軌跡の記録（試験版）の状態と操作 |
 | `recTick()` / `recLoadList()` / `recReadPoints(id)` / `recDelete(id)` / `recDiag(e)` | 数秒おきの書き直しと画面の保持の取り直し／読み出し／削除／診断の1行 |
 | `gpxLeaveOk()` / `gpxDbReset()` / `gpxSetBar(el, html)` | 別のページへ移る前の確認／切れた接続を捨てる／帯の書き換え（押している間は待つ） |
 | `recOnFix(fix)` / `recFlush()` | 点の取捨と途切れの判定／保存（書けなかった点は残して書き直す） |
+| `recHoldJump(fix)` / `recTake(fix)` / `recDropHold()` | 歩けない速さで飛んだ点を預けて見分ける／使うと決めた点を入れる／預けた分を捨てる |
+| `recPressStart()` / `recPressEnd()` / `recPressClick()` | 一時停止の長押し。⚠ 指を離したときの click を「再開」へ届かせない |
+| `recFillEle(id)` / `recFillAll()` / `recEleTile(x, y)` / `recEleText(m)` | 記録の標高を地理院の値に（GPS の値は残す）／済んでいない記録を順に／1枚／一覧の文 |
 | `recLines()` / `drawRecCur()` / `drawRecs()` | 線と途切れの点線 |
 | `renderRecBar()` / `recPanelHtml()` | 帯と札／シートの中 |
 | `recToGpx()` / `recExport()` / `recToRoute()` / `recCopyDiag()` | 書き出し／ルートへ写す／診断（位置は入れない） |

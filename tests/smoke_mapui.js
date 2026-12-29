@@ -971,8 +971,11 @@ const MAP_HINT_WAIT = 5200;   // sotoki_v4.html の MAP_HINT_MS(4500) より少�
     const a = []; leafletMap.eachLayer(l => { if (l._url && /jmatile|himawari/.test(l._url)) a.push(l._url); }); return a;
   };
   const waitStart = Date.now();
+  /* ⚠⚠ **「2枚」だけで抜けない。** 貼り替える前も2枚、雨雲だけ済んで衛星がまだのときも2枚なので、途中で抜けて
+     次の瞬間の3枚を見て落ちていた（稀に落ちる原因・CI で待ち 120ms で抜けて1件失敗・2026-12-29）。
+     新しい basetime に両方替わったうえで2枚、まで待つ */
   await page.waitForFunction(
-    `(${wxLayerUrls.toString()})().length === 2`, null, { timeout: dropMs + 12000 },
+    `/20260131121000/.test(overlayTileLayers.radar?._url) && /20260131124000/.test(overlayTileLayers.satellite?._url) && (${wxLayerUrls.toString()})().length === 2`, null, { timeout: dropMs + 12000 },
   ).catch(() => {});   // 落ちたときの中身は下の ok() に出させる
   const waited = Date.now() - waitStart;
   /* ⚠ 落ちたときに**残っているレイヤーのURLと staleWxLayers の中身**を出すこと。

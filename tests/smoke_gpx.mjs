@@ -204,9 +204,9 @@ ok(!mid.opt && !mid.optKept && mid.go, '★「やめる」はヘディングア�
 ok(mid.offR.cls === 'off' && /外れています/.test(mid.offR.txt) && /最後にルート上/.test(mid.offR.txt) && mid.offR.lead && mid.beeps === 1, '★外れたら色・文字・音で知らせ、残りの値の意味も言う', mid);
 ok(/判定できません/.test(mid.rough) && !/ルート上（/.test(mid.rough), '★誤差がしきい値より大きいのに「ルート上」と言い切らない', mid.rough);
 ok(/精度が低い/.test(mid.bad) && /止まっています/.test(mid.stale), '★精度が悪い・測位が止まったと言う', mid);
-// 地図を閉じても案内は続き、画面の保持は手放す。隠すボタンでも帯は残る
-const cl = await page.evaluate(async () => { setMapDeclutter(true); const vis = getComputedStyle(document.getElementById('gpx-bar')).visibility; setMapDeclutter(false); closeMap(); await new Promise(r => setTimeout(r, 50)); const a = [gpxNav.on, wantsWakeLock(), window.__locks]; openMap(); await new Promise(r => setTimeout(r, 300)); return { vis, a, b: [wantsWakeLock(), locateMode, window.__locks] }; });
-ok(cl.vis === 'visible' && cl.a[0] && !cl.a[1] && cl.a[2] === 0 && cl.b[2] === 1 && cl.b[0] && cl.b[1] === 'follow', '地図を閉じても案内は続き、開くと追従が戻る', cl);
+// 地図を閉じても案内と画面の保持は続き（#307・v4.226.0）、札で言う。隠すボタンでも帯は残る
+const cl = await page.evaluate(async () => { setMapDeclutter(true); const vis = getComputedStyle(document.getElementById('gpx-bar')).visibility; setMapDeclutter(false); closeMap(); await new Promise(r => setTimeout(r, 50)); const a = [gpxNav.on, wantsWakeLock(), window.__locks, document.getElementById('rec-pill').textContent, document.getElementById('rec-pill').className]; openMap(); await new Promise(r => setTimeout(r, 300)); return { vis, a, b: [wantsWakeLock(), locateMode, window.__locks] }; });
+ok(cl.vis === 'visible' && cl.a[0] && cl.a[1] && cl.a[2] === 1 && /ルート案内中（画面を消しません）/.test(cl.a[3]) && cl.a[4] === 'nav' && cl.b[2] === 1 && cl.b[0] && cl.b[1] === 'follow', '★地図を閉じても案内と画面の保持が続き、札で分かる・開くと追従が戻る', cl);
 const land = await (async () => { await page.setViewportSize({ width: 844, height: 390 }); const o = [];
   for (const dc of [true, false]) o.push(await page.evaluate(async d => { setMapDeclutter(d); await new Promise(r => setTimeout(r, 300)); const b = document.getElementById('gpx-bar').getBoundingClientRect();
     return { dc: d, bottom: Math.round(innerHeight - b.bottom), hit: [...document.querySelectorAll('#map-tools > button')].filter(e => { const r = e.getBoundingClientRect(); return r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom; }).map(e => e.id) }; }, dc));

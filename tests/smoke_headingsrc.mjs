@@ -122,6 +122,26 @@ ok(flow.negHeading === (300 + 270) % 360, '★不明な向き（-1）は採ら�
 ok(flow.diagShown && /出どころ GPS/.test(flow.diag) && /GPS 90°・20\.0m\/s/.test(flow.diag) && /傾き 80°/.test(flow.diag), '仮の表示に出どころ・GPS の向きと速さ・傾きが出る', flow.diag);
 ok(flow.reset.at === -Infinity && flow.reset.src === null, '追跡をやめたら GPS の向きを保つ状態を消す', flow.reset);
 
+/* ---------- 2b. 方位の精度が悪いときに知らせる（#307・v4.226.0） ---------- */
+const acc = await page.evaluate(() => {
+  setLocateMode('follow'); setHeadingUp(true); gpsHeadingAt = -Infinity;
+  const el = document.getElementById('map-heading-warn'), show = () => (el.className ? '' : el.textContent), o = {}, t = performance.now();
+  headingAccStep(40, t); headingAccStep(40, t + 2000); o.short = show();
+  headingAccStep(40, t + 3100); o.bad = show();
+  setMapDeclutter(true); o.vis = getComputedStyle(el).visibility; setMapDeclutter(false);
+  headingAccStep(25, t + 3200); o.edge = show(); headingAccStep(15, t + 3300); o.ok = show();
+  headingAccStep(-1, t + 4000); headingAccStep(-1, t + 7100); o.neg = show();
+  headingAccStep(undefined, t + 7200); o.none = show();
+  headingAccStep(40, t + 8000); headingAccStep(40, t + 11100); gpsHeadingAt = t + 11100; headingAccStep(40, t + 11200); o.gps = show(); gpsHeadingAt = -Infinity;
+  const ev = (h, a) => { const e = new Event('deviceorientation'); e.webkitCompassHeading = h; e.webkitCompassAccuracy = a; window.dispatchEvent(e); };
+  ev(100, 10); const h0 = headingDeg; ev(-1, -1); o.keep = headingDeg === h0;
+  headingAccStep(40, t + 20000); headingAccStep(40, t + 23100); setHeadingUp(false); o.off = show(); stopTracking();
+  return o;
+});
+ok(!acc.short && /±40°/.test(acc.bad) && /8の字/.test(acc.bad) && acc.vis === 'visible', '★方位の精度が悪い状態が3秒続いたら知らせる（一瞬では出さない）', acc);
+ok(acc.edge && !acc.ok && acc.neg && !/±/.test(acc.neg) && !acc.none && !acc.gps && !acc.off, '★良くなったら・GPS の向きのとき・ヘディングアップをやめたら消す', acc);
+ok(acc.keep, '★方位が不明（負）のときは、向きを変えない', acc);
+
 /* ---------- 3. 方位センサーが無い端末：遅くても GPS の向きで代用（今までどおり） ---------- */
 const noSensor = await page.evaluate(() => {
   const keep = headingHandler;

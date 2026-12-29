@@ -159,6 +159,81 @@ ok(fin.routes === 1, '記録をルートにできる', fin);
 ok(!fin.mark && !fin.awake && fin.locks === 0 && fin.bar === 'hidden' && fin.watch == null, '★終わったら測位と画面の保持を手放す', fin);
 const del = await page.evaluate(async () => { const id = recState.list[0].id; await recDelete(id); return [recState.list.length, (await recReadPoints(id)).length]; });
 ok(del[0] === 0 && del[1] === 0, '削除で点も消える', del);
+
+/* ---- #307 第1段（v4.226.0） ---- */
+await page.evaluate(() => { closeGpxPanel(); recStart(); });
+const jp = await page.evaluate(() => {
+  const m = recState.cur, o = {}, y = p => (p.lat - 36.8) * 111320;
+  for (let i = 0; i <= 10; i++) fix(5, i * 6);
+  const d0 = m.dist; fix(1, 400); fix(1, 402); fix(1, 404); fix(1, 62);
+  o.walk = [m.skips, m.dist - d0, Math.max(...recState.pts.map(y)), m.breaks.length];
+  for (let i = 1; i <= 5; i++) fix(5, 62 + i * 6);
+  const n1 = m.n, d1 = m.dist; for (let i = 1; i <= 30; i++) fix(5, 92 + i * 150);          // 車（30m/s・5秒おき）
+  o.car = [m.n - n1, m.dist - d1, m.skips, m.breaks.length, recState.hold.length];
+  fix(1, 4592 + 70, 0, 40); o.rough = recState.hold.length;
+  const n2 = m.n; for (let i = 1; i <= 100; i++) fix(1, 4592 + i * 5); o.lift = [m.n - n2, m.skips];    // リフト（5m/s）
+  fix(1, 5500); recPause(); o.pause = [recState.hold.length, m.skips]; recResume(); fix(5, 5095);
+  return o;
+});
+ok(jp.walk[0] === 3 && jp.walk[1] < 20 && jp.walk[2] < 80 && jp.walk[3] === 0, '★★誤差が小さいまま飛んだ点を、線にも距離にも入れない', jp);
+ok(jp.car[0] === 30 && Math.abs(jp.car[1] - 4500) < 400 && jp.car[2] === 3 && jp.car[3] === 0 && jp.car[4] === 0, '★★車の移動は消さない（すべての点が残る）', jp);
+ok(jp.rough === 0, '誤差の範囲の揺れは、飛びとみなさない', jp);
+ok(await page.evaluate(() => recEleText({ n: 0, ele: { n: 0, gsi: 0, left: 0 } })) === '点なし', '点が無い記録で、地理院の標高と言わない');
+ok(jp.lift[0] >= 45 && jp.lift[1] === 3 && jp.pause[0] === 0 && jp.pause[1] === 4, 'リフトは引っかからない・止めたら預けた点を捨てる', jp);
+const still = await page.evaluate(() => { const t = () => document.getElementById('rec-bar').textContent; for (let i = 0; i < 29 * 12; i++) fix(5, 5095 + i % 3); const a = t(); for (let i = 0; i < 24; i++) fix(5, 5095 + i % 3); const b = t(), run = recState.running;
+  closeMap(); const pill = document.getElementById('rec-pill').textContent; openMap(); for (let i = 1; i <= 15; i++) fix(5, 5095 + i * 6); return { a: /終了を忘れて/.test(a), b: /終了を忘れて/.test(b), run, pill, c: /終了を忘れて/.test(t()) }; });
+ok(!still.a && still.b && still.run && /動いていません/.test(still.pill) && !still.c, '★30分動かなければ聞く・自動では止めない・動いたら消す', still);
+await page.waitForTimeout(400);
+// 帯のボタン：大きさ・一時停止は長押し
+await page.evaluate(() => { recState.hintAt = 0; renderRecBar(); });
+const box = await page.locator('#rec-pause').boundingBox(), run = () => page.evaluate(() => recState.running);
+const hold = async ms => { await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up(); await page.waitForTimeout(100); };
+if (process.env.GPX_SHOT) await page.screenshot({ path: process.env.GPX_SHOT + '-bar.png' });
+ok(box.height >= 48 && (await page.locator('#rec-bar button:has-text("終了")').boundingBox()).height >= 48, '★帯のボタンは高さ 48px 以上', box);
+await hold(150);
+ok(await run() && /一時停止は長押し/.test(await page.locator('#rec-bar').textContent()), '★短く押しただけでは止めず、長押しだと言う');
+await page.evaluate(() => { window.__now += 5000; });
+await hold(1100);
+ok(!(await run()) && /再開/.test(await page.locator('#rec-bar').textContent()), '★★長押しで止まる・指を離したときに「再開」まで押さない');
+await page.waitForTimeout(500); await page.click('#rec-bar button:has-text("再開")'); ok(await run(), '再開は1回押すだけ');
+await page.focus('#rec-pause'); await page.keyboard.press('Enter'); ok(!(await run()), 'キーボードからも止められる');
+await settle();
+// 標高：5A → 欠けは 10B → 無ければ GPS。圏外なら残し、次に開いたとき続きから
+const el = await page.evaluate(async () => {
+  const id = recState.cur.id, O = [map3dDemElev, map3dTenAt]; let calls = 0;
+  const idle = async () => { while (recEle.busy) await new Promise(r => setTimeout(r, 20)); };
+  map3dDemElev = async () => { calls++; throw map3dNetError(); };
+  await recFinish(); await idle();
+  const off = { ele: recState.list[0].ele, txt: recEleText(recState.list[0]), calls };
+  const xml0 = recToGpx(recState.list[0], await recReadPoints(id));
+  const pts0 = await recReadPoints(id), key = p => { const t = lonLatToTilePixel(p.lat, p.lon, 15); return [t.tx + '/' + t.ty, t.py * 256 + t.px]; };
+  const hole = key(pts0[0]), none = key(pts0.at(-1));
+  map3dDemElev = async (z, x, y) => { const a = new Float32Array(65536).fill(1234.56); if (`${x}/${y}` === hole[0]) a[hole[1]] = NaN; if (`${x}/${y}` === none[0]) a[none[1]] = NaN; return a; };
+  map3dTenAt = async (z, x, y) => { const a = new Float32Array(65536).fill(1200); if (`${x}/${y}` === none[0]) a[none[1]] = NaN; return a; };
+  recFillAll(); await idle();
+  const pts = await recReadPoints(id), m = recState.list[0], xml = recToGpx(m, pts), saved = await recGet(id);
+  const line = gpxCore.parse(new DOMParser().parseFromString(xml, 'application/xml'), 'x')[0];
+  // 消した記録を書き戻さない
+  const db = await gpxDb(); await new Promise(r => { const tx = db.transaction('recpts', 'readwrite'), p = { ...pts[1] }; delete p.gsi; tx.objectStore('recpts').put(p); tx.oncomplete = r; });
+  let go; const gate = new Promise(r => { go = r; }), dem = map3dDemElev; map3dDemElev = async (...a) => { await gate; return dem(...a); };
+  const f = recFillEle(id); await new Promise(r => setTimeout(r, 100)); await recDelete(id); go(); await f; const left = [(await recReadPoints(id)).length, !!(await recGet(id))];
+  [map3dDemElev, map3dTenAt] = O;
+  return { off, gps0: !/GSI/.test(xml0) && /<src>GPS<\/src>/.test(xml0), first: pts[0].gsi, mid: pts[5].gsi, last: pts.at(-1).gsi, raw: pts.every((p, i) => p.ele === pts0[i].ele), ele: saved.ele, txt: recEleText(m), n: pts.length, lineEle: line.ele[5], src: [(xml.match(/<src>GSI DEM<\/src>/g) || []).length, (xml.match(/<src>GPS<\/src>/g) || []).length], order: /<ele>[^<]+<\/ele><time>[^<]+<\/time><src>/.test(xml), left };
+});
+ok(el.off.calls === 1 && el.off.ele.left === el.n && /圏内で/.test(el.off.txt) && el.gps0, '★圏外では標高を GPS のまま残し、続けて取りに行かない', el);
+ok(el.first === 1200 && el.mid === 1234.6 && el.last === null && el.raw, '★★標高は 5A→欠けは 10B→無ければ GPS。GPS の値は消さない', el);
+ok(el.src[0] === el.n - 1 && el.src[1] === 1 && el.order && Math.abs(el.lineEle - 1234.6) < 0.1 && el.ele.left === 0 && /地理院 \d+%/.test(el.txt), '★★どちらの標高か、一覧と GPX で分かる', el);
+ok(el.left[0] === 0 && !el.left[1], '★標高を取っている間に消した記録を、書き戻さない', el.left);
+// 地図の位置と縮尺：開いたまま終わったときだけ戻す
+const view = () => page.evaluate(() => { const c = leafletMap.getCenter(); return [c.lat, c.lng, leafletMap.getZoom()].map(v => +v.toFixed(3)); });
+await page.evaluate(() => { window.__now = performance.timeOrigin + performance.now(); setLocateMode('off'); leafletMap.setView([36.9, 139.1], 14, { animate: false }); mapViewSave(true); });
+await page.close(); page = await newPage();
+ok(String(await view()) === '36.9,139.1,14', '★地図を開いたままアプリが終わったら、位置と縮尺を戻す', await view());
+await page.evaluate(() => { const v = JSON.parse(localStorage.getItem('foehn_map_view') || '{}'); localStorage.setItem('__v', JSON.stringify({ ...v, lat: 36.9, lon: 139.1, z: 14, t: Date.now(), at: [1, 2] })); closeMap(); });
+ok(await page.evaluate(() => localStorage.getItem('foehn_map_view')) === null, '地図を閉じたら控えを消す');
+await page.evaluate(() => localStorage.setItem('foehn_map_view', localStorage.getItem('__v')));
+await page.close(); page = await newPage();
+ok(String(await view()) === '36.8,138.9,10', '★選択地点が変わっていたら、前の位置で開かない', await view());
 ok(sent.length === 0, '★外へ送らない', sent);
 ok(errors.length === 0, 'ページ内で例外が出ない', errors);
 await browser.close();
