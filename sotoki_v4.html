@@ -2321,7 +2321,7 @@ html.pano-on, html.pano-on body { background: #4e6242; }
 #pano-msg:empty { display: none; }
 #pano-side { position: absolute; right: calc(10px + var(--sa-right, 0px)); bottom: calc(150px + var(--sa-bottom)); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 #pano-float { position: absolute; right: calc(10px + var(--sa-right, 0px)); bottom: calc(84px + var(--sa-bottom)); display: flex; gap: 8px; }
-@media (max-height: 500px) { #pano-side { display: grid; grid-template-columns: 1fr 1fr; bottom: calc(100px + var(--sa-bottom)); } #pano-float { bottom: calc(48px + var(--sa-bottom)); } }
+@media (max-height: 500px) { #pano-side { display: grid; grid-template-columns: repeat(3, auto); justify-items: center; bottom: calc(100px + var(--sa-bottom)); } #pano-float { bottom: calc(48px + var(--sa-bottom)); } }
 #pano-jump { position: absolute; left: calc(10px + var(--sa-left)); bottom: calc(146px + var(--sa-bottom)); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: calc(100% - 90px); pointer-events: none; }
 #pano-jump button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: auto; }
 @media (max-height: 500px) { #pano-jump { bottom: calc(48px + var(--sa-bottom)); max-width: 45%; } }
@@ -20122,7 +20122,7 @@ function setMap3dExag(v) {
    ・ABC 評価とは関係しない
    ============================================================ */
 const panoCore = (() => {
-  const RE = 6371000, REFR = 0.13, RAD = Math.PI / 180, FAR = 200000, NEAR = 40, BANDS = 26;   // REFR：大気の屈折（標準の値）
+  const RE = 6371000, REFR = 0.13, RAD = Math.PI / 180, FAR = 200000, NEAR = 40, HID = 12000, BANDS = 26;   // REFR：大気の屈折（標準の値）
   const LEVELS = [[1500, 14], [5000, 13], [13000, 12], [30000, 11], [70000, 10], [130000, 9], [Infinity, 8]];   // [ここまでの距離, タイルの縮尺]
   const drop = d => d * d * (1 - REFR) / (2 * RE);
   const angle = (h, eye, d) => Math.atan((h - eye - drop(d)) / d) / RAD;
@@ -20168,7 +20168,7 @@ const panoCore = (() => {
       return h === h ? h : t[Math.floor((y - Y) * 256) * 256 + Math.floor((x - X) * 256)];
     };
   }
-  /* top：帯ごとの最大の仰角（度・塗り分け用）。ridge[i]：方位 i の尾根の一覧 [仰角, 距離の番号, 強さ 0〜1]。run：その距離までの最大（傾きの値） */
+  /* top：帯ごとの最大の仰角（度・塗り分け用）。ridge[i]：方位 i の尾根の一覧 [仰角, 距離の番号, 強さ 0〜1]。hid[i]：同じ形で、隠れた尾根（HID まで・透かす）。run：その距離までの最大（傾きの値） */
   function newView(lat, lon, eye, n) {
     const v = { lat, lon, eye, n, top: Array.from({ length: BANDS }, () => new Float32Array(n).fill(-90)), ridge: Array.from({ length: n }, () => []), hid: Array.from({ length: n }, () => []), run: new Float32Array(n * M).fill(-90) };
     return v;
@@ -20191,9 +20191,9 @@ const panoCore = (() => {
       if (h === h) {
         const a = (h - v.eye - DR[k]) / DS[k];
         if (a > bt) bt = a;
-        if (DS[k] <= HID) {                     // 0.15° より小さいうねりは捨てる
-          if (up) { if (a > c) { c = a; ck = k; cm = mx; } else if (c - a > 0.0026) { if (c < cm - 0.0002) v.hid[i].push([deg(c), ck, 1]); up = false; lo = a; } }
-          else if (a < lo) lo = a; else if (a - lo > 0.0026) { up = true; c = a; ck = k; cm = mx; }
+        if (DS[k] <= HID) {                     // 0.3° より小さいうねりは捨てる
+          if (up) { if (a > c) { c = a; ck = k; cm = mx; } else if (c - a > 0.0052) { if (c < cm - 0.0002) v.hid[i].push([deg(c), ck, 1]); up = false; lo = a; } }
+          else if (a < lo) lo = a; else if (a - lo > 0.0052) { up = true; c = a; ck = k; cm = mx; }
         }
         if (a > mx) { ridge(k); mx = a; pk = k; low = 0; } else if (mx - a > low) low = mx - a;
       }
@@ -20254,7 +20254,7 @@ function openPano() {
   if (!Number.isFinite(state.lat) || !Number.isFinite(state.lon)) return;
   panoForget();
   const map = map3dState.map;
-  Object.assign(panoState, { open: true, follow: map3dState.follow && !!myPos, turn: map3dState.follow && mapHeadingUp, az: map ? (map.getBearing() + 360) % 360 : 0, tilt: 0 });
+  Object.assign(panoState, { open: true, follow: map3dState.follow && !!myPos, turn: map3dState.follow && mapHeadingUp, xray: false, az: map ? (map.getBearing() + 360) % 360 : 0, tilt: 0 });
   document.getElementById('pano-overlay').classList.add('open'); document.documentElement.classList.add('pano-on');
   if (!panoState.view) panoMsg('地形を読み込んでいます…');
   panoPaint(); panoDraw(); panoCompute();
@@ -20262,7 +20262,7 @@ function openPano() {
 function closePano() {
   panoCamStop(); panoForget();
   panoState.open = false; panoState.run++; panoState.busy = panoState.again = false;
-  panoState.view = null; panoState.peaks = [];
+  panoState.view = null; panoState.peaks = []; panoState.hidden = [];
   panoTiles.clear();                          // 20MB ほど持つので返す（通信の控えは sw.js に残る）
   document.getElementById('pano-overlay').classList.remove('open'); document.documentElement.classList.remove('pano-on');
   if (map3dState.follow) map3dSyncCamera(true);
@@ -20296,7 +20296,7 @@ async function panoCompute() {
     // 足元も、いちばん近い地形と同じ細かさ（z14）で読む（違うと差がそのまま足元の壁になる）
     const g = elevAt(14, (at.lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n);
     // ⚠ 足元の高さが分からないまま 0m で計算すると、眺めが丸ごと嘘になる（404 の海は 0 が返るのでここには来ない。湖の上は来る）
-    if (g !== g) { if (panoStay(jump, at.name)) return; panoState.view = null; panoState.peaks = []; panoMsg('足元の標高が分からないため、眺めを計算できません（電波の弱い所か、湖の上）'); return; }
+    if (g !== g) { if (panoStay(jump, at.name)) return; panoState.view = null; panoState.peaks = []; panoState.hidden = []; panoMsg('足元の標高が分からないため、眺めを計算できません（電波の弱い所か、湖の上）'); return; }
     // 山頂へ移ったときは、山の標高に立つ（標高タイルは山頂をならすので、低いと足元の地形が壁になる）
     const ground = Math.max(g, at.ele || g), v = panoCore.newView(at.lat, at.lon, ground + PANO_EYES[panoState.eye], PANO_N);
     for (let i = 0, t = performance.now(); i < PANO_N; i++) {
@@ -20333,8 +20333,9 @@ function panoFame(list, areas) {
 }
 
 // 近い方角に並んだときに名前を出す順：有名・標高・見かけの高さ・近さ（12km まで。低い丘は控えめに）。手前の地形からほとんど出ていない山は下げる
+// 隠れた山（透かしているときだけ入る）は先に置く。見たくて押しているのに、遠い名山に場所を取られる（朝日岳 → 白毛門・v4.215.0）
 // ⚠ 見下ろす山を下げない。稜線の上では、隣の山ほど見下ろす角度が大きく、遠い高い山に名前の場所を取られる（v4.214.0）
-const panoRank = p => p.fame + p.ele / 1200 + Math.min(20, Math.max(0, p.a)) * 0.2 + Math.max(0, 1 - p.d / 12000) * 5 * Math.min(1, p.ele / 1500) - (p.over < 0.1 ? 0.5 : 0);
+const panoRank = p => p.fame + p.ele / 1200 + Math.min(20, Math.max(0, p.a)) * 0.2 + Math.max(0, 1 - p.d / 12000) * 5 * Math.min(1, p.ele / 1500) - (p.over < 0.1 ? 0.5 : 0) + (p.hid ? 5 : 0);
 
 /* ---- 描く ---- */
 function panoDraw() { if (panoState.open && !panoState.raf) panoState.raf = requestAnimationFrame(panoDrawNow); }

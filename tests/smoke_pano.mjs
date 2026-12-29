@@ -36,6 +36,14 @@ const wave = (z, x, y) => { const [la, lo] = llOf(z, x, y), q = P.bearing(LAT, L
 const v3 = P.newView(LAT, LON, 2, 360); for (let i = 0; i < 360; i++) P.ray(v3, i, wave); P.link(v3);
 const s3 = i => Array.from(v3.seg.slice(v3.at[i], v3.at[i + 1]));
 ok(v3.at[360] === v3.seg.length && Array.from({ length: 360 }, (_, i) => i).every(i => { const q = s3(i); return q.length === 5 && q[0] === i && Math.abs(q[1] - v3.ridge[i][0][0]) < 1e-3 && Math.abs(q[2] - v3.ridge[(i + 1) % 360][0][0]) < 1e-3; }), '★★方位で形が変わっても、北のつなぎ目まで隣の尾根とつながる', [v3.at[360], v3.seg.length, s3(359), v3.ridge[0]]);
+// 透かす（v4.215.0）：手前の壁に隠れた尾根（8km・300m）と山だけを、見える線・見える山と分けて返す。壁の無い南では同じ尾根が見えるので、隠れた側に入れない
+const veil = (z, x, y) => { const [la, lo] = llOf(z, x, y); return Math.max(wall(z, x, y), 300 - Math.abs(P.bearing(LAT, LON, la, lo).d - 8000) * 0.5); };
+const v4 = P.newView(LAT, LON, 2, 360); for (let i = 0; i < 360; i++) P.ray(v4, i, veil); P.link(v4);
+const n8 = Math.atan((300 - 2 - 4.4) / 8000) * 180 / Math.PI, hs = i => v4.h.at[i + 1] - v4.h.at[i];
+ok(v4.hid[0].length === 1 && Math.abs(v4.hid[0][0][0] - n8) < 0.1 && hs(0) === 5 && v4.ridge[0].length === 1, '★★壁の向こうの尾根を、隠れた線として拾う', [v4.hid[0], n8, hs(0), v4.ridge[0]]);
+ok(v4.hid[180].length === 0 && hs(180) === 0 && v4.ridge[180].length === 1, '★★見えている尾根を、隠れた線に入れない', [v4.hid[180], v4.ridge[180]]);
+const PK = [[36.972, 139.2, 300, '壁の裏'], [37.0, 139.2, 3000, '越える山'], [36.828, 139.2, 300, '南の山'], [37.1, 139.2, 1000, '12kmより先']], nm4 = h => P.peaks(v4, PK, h).map(p => p.name + p.hid).join();
+ok(nm4(true) === '壁の裏true' && nm4(false) === '越える山false,南の山false', '★★隠れた近くの山だけを返し、見える山・遠い山は混ぜない', [nm4(true), nm4(false)]);
 const vn = P.newView(LAT, LON, 2, 4); P.ray(vn, 0, () => NaN);
 ok(vn.top.every(a => a[0] === -90), '★欠けた標高は飛ばす（0m の海にしない）');
 ok(Number.isNaN(P.sampler(new Map())(13, 1.5, 1.5)) && P.sampler(new Map([['13/1/1', null]]))(13, 1.5, 1.5) === 0, '★★取れなかった所は欠け・404 は海（0m）');
@@ -52,7 +60,7 @@ await page.route('**/*', async r => { const u = r.request().url();
   if (u === 'https://sotoki.test/') return r.fulfill({ contentType: 'text/html', body: HTML });
   if (/uPlot\.iife/.test(u)) return file(r, NM + '/uplot/dist/uPlot.iife.min.js', 'application/javascript');
   if (/vendor\/leaflet\/leaflet\.js/.test(u)) return file(r, NM + '/leaflet/dist/leaflet.js', 'application/javascript');
-  if (u.endsWith('/data/peaks.json')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ items: [[37.0, 139.2, 2500, '北の<b>山'], [36.9, 139.5, 2500, '東の山']] }) });
+  if (u.endsWith('/data/peaks.json')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ items: [[37.0, 139.2, 2500, '北の<b>山'], [36.9, 139.5, 2500, '東の山'], [36.945, 139.2, 900, '隠れた山']] }) });
   if (/xyz\/dem_png\//.test(u)) { dem.push(u); return mode === 'off' || (mode === 'foot' && u.includes('/dem_png/14/')) || (mode === 'part' && dem.length % 5 === 0) ? r.fulfill({ status: 504, body: '' }) : r.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: png }); }
   if (u.includes('api.open-meteo')) return r.fulfill({ contentType: 'application/json', body: '{}' });
   return r.fulfill({ status: 404, body: '' }); });
@@ -99,6 +107,19 @@ await page.evaluate(() => { panoState.pick = panoState.peaks[0]; panoGo(); panoB
 // 近くの山どうしは札をずらして両方出し、線は山頂へ引く。遠い山は詰め込まない
 o = await page.evaluate(() => { const keep = panoState.peaks, mk = (d, az, name) => ({ name, ele: 1900, d, az, a: 0, over: 5, fame: 0, lat: az, lon: d }), run = d => { panoState.az = 0; panoState.peaks = [mk(d, 0, 'い'), mk(d + 100, 1, 'ろ')]; panoDrawNow(); return panoState.hits.map(h => [h.a[0], h.c[0]]); }; const r = { near: run(1500), far: run(60000), x1: 195 + 390 / panoState.fov }; panoState.peaks = keep; panoDrawNow(); return r; });
 ok(o.near.length === 2 && o.near[1][0] - o.near[0][0] >= 22.9 && Math.abs(o.near[1][1] - o.x1) < 0.1 && o.far.length === 1, '★★方角の近い隣の山どうしは、札をずらして両方出す', o);
+// 透かす（v4.215.0）
+await page.evaluate(() => { panoState.az = 0; panoState.fov = 50; panoState.tilt = 0; panoDrawNow(); });
+ok(await page.evaluate(() => panoState.hidden.length === 1 && !panoState.xray && !panoState.shown.includes('隠れた山')), '★★ふだんは隠れた山を出さない');
+await page.click('#pano-xray'); await page.evaluate(() => panoDrawNow());
+o = await page.evaluate(() => ({ s: panoState.shown, p: document.getElementById('pano-xray').getAttribute('aria-pressed'), t: document.getElementById('pano-tip').textContent, i: panoState.hits.findIndex(h => h.p.hid) }));
+ok(o.s.join() === '隠れた山,北の<b>山' && o.p === 'true' && /隠れて見えない/.test(o.t), '★★「透かす」で、隠れた山も見える山も出て、点線の意味を書く', o);
+await tapName(o.i); ok(await page.evaluate(() => panoState.pick && panoState.pick.name === '隠れた山' && !document.getElementById('pano-go').hidden), '★★透かした山も、押すと「へ移る」が出る');
+await page.click('#pano-xray'); await page.evaluate(() => panoDrawNow());
+ok(await page.evaluate(() => !panoState.pick && document.getElementById('pano-go').hidden && !panoState.shown.includes('隠れた山')), '★★もう一度押すと消え、選んでいた隠れた山も外れる');
+o = await page.evaluate(() => { const c = document.getElementById('pano-cv').getContext('2d'), v = panoState.view, h0 = v.h, n = v.n, seg = [], at = new Int32Array(n + 1); for (let i = 0; i < n; i++) { at[i] = seg.length; seg.push(i, -5, -5, 1, 9); } at[n] = seg.length; v.h = { seg: Float32Array.from(seg), at };
+  const diff = () => { panoState.xray = false; panoState.hidden = []; panoDrawNow(); const w = c.canvas.width, y = c.canvas.height, a = c.getImageData(0, 0, w, y).data; panoState.xray = true; panoDrawNow(); const b = c.getImageData(0, 0, w, y).data; const xs = new Set(); for (let k = 0; k < a.length; k += 4) if (a[k] !== b[k]) xs.add((k / 4) % w); return xs.size / w; };
+  const keep = panoState.hidden, r = diff(); panoState.hidden = keep; panoState.xray = false; v.h = h0; panoPaint(); panoDrawNow(); return r; });
+ok(o > 0.3 && o < 0.95, '★隠れた稜線は点線で描く', o);
 // 指で回す
 const box2 = await page.locator('#pano-cv').boundingBox();
 await page.mouse.move(300, box2.y + 300); await page.mouse.down(); await page.mouse.move(200, box2.y + 300, { steps: 4 }); await page.mouse.up();
@@ -138,6 +159,8 @@ ok(o.n === 1 && o.b[0] > o.a[0] && o.b[1] < o.a[1] && o.tb[0] > o.ta[0] && o.tb[
 await page.mouse.move(200, 300); await page.mouse.down(); await page.mouse.move(150, 320, { steps: 3 }); await page.mouse.up();
 o = await page.evaluate(() => ({ az: panoCam.adjAz, alt: panoCam.adjAlt, t: document.getElementById('pano-turn').textContent, h: document.getElementById('pano-turn').hidden }));
 ok(o.az > 0 && o.alt > 0 && o.t === 'ずれを戻す' && !o.h, '★★指で線を動かして合わせられ、戻せる', o);
+o = await page.evaluate(() => { const a = [panoCam.adjAz, panoCam.adjAlt, panoCam.az, panoCam.alt]; panoCam.adjAz = panoCam.adjAlt = panoCam.az = panoCam.alt = 0; panoXray(); panoDrawNow(); const on = panoState.shown.join(); panoXray(); panoDrawNow(); const off = panoState.shown.join(); [panoCam.adjAz, panoCam.adjAlt, panoCam.az, panoCam.alt] = a; panoPaint(); return { on, off }; });
+ok(o.on.includes('隠れた山') && !o.off.includes('隠れた山'), '★★カメラでも透かせる', o);
 await page.click('#pano-turn'); ok(await page.evaluate(() => panoCam.adjAz === 0 && panoCam.adjAlt === 0), '★ずれを戻す');
 o = await page.evaluate(() => { const tr = panoCam.stream.getTracks()[0]; panoCamToggle(); return { st: tr.readyState, on: panoCam.on, cls: document.getElementById('pano-overlay').classList.contains('cam') }; });
 ok(o.st === 'ended' && !o.on && !o.cls, '★★切るとカメラが止まる', o);
@@ -173,8 +196,9 @@ ok(await page.evaluate(() => { const r = [...document.querySelectorAll('#pano-ov
   const ft = document.getElementById('pano-foot').getBoundingClientRect().top;
   return r.every(a => a.bottom <= ft + 1) && r.every((a, i) => a.top >= 0 && a.bottom <= innerHeight && r.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); }), '★★縦でも横向きでも、ボタンが全部出ていて重ならず画面の中', [w, hh]); }
 await page.evaluate(() => { panoForget(); panoState.follow = false; panoPaint(); });
-await page.evaluate(() => closePano());
-ok(await page.evaluate(() => !document.getElementById('pano-overlay').classList.contains('open') && panoTiles.size === 0 && !panoState.view && !document.documentElement.classList.contains('pano-on')), '★閉じたら標高の配列を捨てる');
+await page.evaluate(() => { panoXray(); closePano(); });
+ok(await page.evaluate(() => !document.getElementById('pano-overlay').classList.contains('open') && panoTiles.size === 0 && !panoState.view && !panoState.hidden.length && !document.documentElement.classList.contains('pano-on')), '★閉じたら標高の配列を捨てる');
+mode = 'ok'; await open(); ok(await page.evaluate(() => !panoState.xray), '★開き直すと、透かさない状態から始まる'); await page.evaluate(() => closePano());
 mode = 'off'; await open(); ok(/取得できませんでした/.test(await msg()) && await page.evaluate(() => !panoState.view), '★★全部取れなければ、そう出す（平らな眺めを見せない）', await msg());
 await page.evaluate(() => closePano()); mode = 'foot'; await open(); ok(/足元の標高が分からない/.test(await msg()) && await page.evaluate(() => !panoState.view), '★★足元の標高が無ければ 0m で計算しない', await msg());
 await page.evaluate(() => closePano()); mode = 'part'; dem.length = 0; await open(); ok(/地形の一部（\d+枚）/.test(await msg()), '★★一部だけ取れなければ、抜けうることを出す', await msg());
