@@ -37,6 +37,7 @@ async function newPage() {
   await page.evaluate(() => {
     Object.defineProperty(navigator.serviceWorker, 'controller', { configurable: true, get: () => ({}) });
     navigator.geolocation.watchPosition = () => 7; navigator.geolocation.clearWatch = () => {};
+    window.__auto0 = tripAutoOn(); localStorage.setItem('foehn.tripAuto', '1');   // 既定は切。検査は入にして見る
     window.__realPace = areaPace; window.areaPace = async () => {};          // 待ちは 2 だけ本物で見る
     window.__sw = { calls: [], mode: 'ok', status: {}, size: 1000, del: 0 };
     window.swMessage = async msg => {
@@ -230,6 +231,9 @@ const lost = await page.evaluate(async () => {
   return { text, left: loadTrips()[0].left, n: __sw.calls.flatMap(c => c.urls).length, all: A.length };
 });
 ok(/途中/.test(lost.text) && /続き/.test(lost.text) && lost.left === 0 && lost.n === lost.all, '★★★箱だけ消えていたら「保存済み」と出さず、取り直せる', lost);
+
+const auto0 = await page.evaluate(() => { localStorage.removeItem('foehn.tripAuto'); const v = tripAutoOn(); localStorage.setItem('foehn.tripAuto', '1'); return { v, first: __auto0, on: tripAutoOn() }; });
+ok(auto0.first === false && auto0.v === false && auto0.on === true, '★★★自動保存は既定で切。入にすれば入', auto0);
 
 /* ============ 8. 途中で落ちた続き（開き直し）・画面 ============ */
 await page.evaluate(async () => { await reset(); __sw.mode = 'fail'; await tripWant('t:a', 'A', tripPlan([at(0)])); await idle(); });

@@ -3157,7 +3157,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
             ⚠ 圏外の下地は標準地図の z16 まで（それより寄ると下地が出ないことがある）。淡色地図・写真は保存しない。</div>
           <div class="layer-section-title">山行の地図（圏外用）</div>
           <div id="layer-trips"></div>
-          <div id="layer-trips-note">記録中・案内中に、いる所とこの先（案内中は残りのルート）の地図を自動で保存する。左右約1km。標準地図（z12〜16）・赤色立体図風・CS立体図風と地形。
+          <div id="layer-trips-note">ルートの「地図を保存」で、沿線の左右約1km を端末に保存する。「自動保存」を入にすると、記録中・案内中に、いる所とこの先（案内中は残りのルート）も自動で保存する。⚠ 保存が増えると、圏外での起動が遅くなるおそれがある（確認中）。標準地図（z12〜16）・赤色立体図風・CS立体図風と地形。
             上限 300MB で、超えると最後に使ったのが古い山行から消える。⚠ 圏外で出る下地は標準地図だけ（淡色地図・写真・OSM は見た範囲だけ）。</div>
           <div class="layer-section-title">起動の内訳（この端末）</div>
           <div id="layer-boot">
@@ -15435,7 +15435,8 @@ function storeTrips(list) {
   try { localStorage.setItem(TRIP_LS, JSON.stringify(list)); } catch (e) { /* 表示が古いだけ（台帳が正） */ }
   areaMissSet = null;
 }
-function tripAutoOn() { try { return localStorage.getItem(TRIP_AUTO_LS) !== '0'; } catch (e) { return true; } }
+// 既定は切（利用者の決定 2026-12-29）。iPhone の圏外の起動は約12秒が「控えを開く」時間で、控えが増えると延びるおそれがある（#312・ADR-0031）
+function tripAutoOn() { try { return localStorage.getItem(TRIP_AUTO_LS) === '1'; } catch (e) { return false; } }
 function tripSetAuto(on) {
   try { localStorage.setItem(TRIP_AUTO_LS, on ? '1' : '0'); } catch (e) { /* 覚えられない端末 */ }
   if (!on && tripState.live) { tripState.active.delete(tripState.live); tripState.live = null; }
