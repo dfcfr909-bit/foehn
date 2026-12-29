@@ -626,7 +626,9 @@ await page.evaluate(() => closeMap3d());
   ok(at('base') < at('ov-slope') && at('ov-slope') < at('ov-csLike') && at('ov-csLike') < at('o-path') && at('o-place') < at('peaks') && at('o-onsen') > 0, '★★下から 下地・傾斜・CS・道・地名・山名 の順に重なる（押した順によらない）', l);
   ok(!l.some(n => /^o-(bg|wood|water|town|building|grass)$/.test(n)), '★★道と地名を重ねても、塗りで写真を隠さない', l);
   ok(/重ねる 3/.test(await po.textContent('#btn-map3d-ov')) && /OpenFreeMap/.test(await foot()) && /傾斜量図/.test(await foot()) && /標高タイル）を加工して作成/.test(await foot()), '★★重ねた図の出典が出る', await foot());
-  await po.waitForTimeout(1200); ok(reqs.some(u => /slopemap/.test(u)) && await po.evaluate(() => csStats.worker + csStats.main > 0), '★★図のタイルを取り、CS立体図風は端末で計算する');
+  // CS立体図風は標高9枚を集めてから計算するので、遅い CI では決め打ちの秒数で間に合わない → 出るまで待つ
+  await po.waitForFunction(() => csStats.worker + csStats.main > 0, null, { timeout: 30000 }).catch(() => {});
+  ok(reqs.some(u => /slopemap/.test(u)) && await po.evaluate(() => csStats.worker + csStats.main > 0), '★★図のタイルを取り、CS立体図風は端末で計算する', await po.evaluate(() => csStats));
   await po.evaluate(() => { const r = document.querySelector('#map3d-panel [data-ov=csLike] + input'); r.value = 30; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); });
   ok(await po.evaluate(() => map3dState.map.getPaintProperty('ov-csLike', 'raster-opacity') === 0.3 && JSON.parse(localStorage.getItem('sotoki.map3d')).ov.csLike.op === 0.3), '★スライダーで濃さが変わり、覚える');
   // 下地を替えても残る（画像どうし・画像 ⇄ ベクトル）
