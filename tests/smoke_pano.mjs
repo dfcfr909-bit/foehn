@@ -96,6 +96,9 @@ mode = 'ok'; await page.evaluate(() => { panoState.pick = panoState.peaks[0]; pa
 ok(await page.evaluate(() => panoState.view.lat === 37 && panoState.spot.lat === 37 && panoState.trail.length === 1 && !document.getElementById('pano-back').hidden), '★★圏外で戻れなければ、その山頂に残り、戻るボタンも残る', await msg());
 mode = 'ok'; await page.click('#pano-back'); await idle(); ok(await page.evaluate(() => panoState.view.lat === 36.9 && !panoState.trail.length), '★もう一度押せば戻れる');
 await page.evaluate(() => { panoState.pick = panoState.peaks[0]; panoGo(); panoBack(); }); await idle(); ok(await page.evaluate(() => panoState.view.lat === 36.9 && !panoState.jumping), '★計算中に戻っても、元の場所になる');
+// 近くの山どうしは札をずらして両方出し、線は山頂へ引く。遠い山は詰め込まない
+o = await page.evaluate(() => { const keep = panoState.peaks, mk = (d, az, name) => ({ name, ele: 1900, d, az, a: 0, over: 5, fame: 0, lat: az, lon: d }), run = d => { panoState.az = 0; panoState.peaks = [mk(d, 0, 'い'), mk(d + 100, 1, 'ろ')]; panoDrawNow(); return panoState.hits.map(h => [h.a[0], h.c[0]]); }; const r = { near: run(1500), far: run(60000), x1: 195 + 390 / panoState.fov }; panoState.peaks = keep; panoDrawNow(); return r; });
+ok(o.near.length === 2 && o.near[1][0] - o.near[0][0] >= 22.9 && Math.abs(o.near[1][1] - o.x1) < 0.1 && o.far.length === 1, '★★方角の近い隣の山どうしは、札をずらして両方出す', o);
 // 指で回す
 const box2 = await page.locator('#pano-cv').boundingBox();
 await page.mouse.move(300, box2.y + 300); await page.mouse.down(); await page.mouse.move(200, box2.y + 300, { steps: 4 }); await page.mouse.up();

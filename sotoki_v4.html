@@ -20368,14 +20368,14 @@ function panoDrawNow() {
   g.font = '700 12px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff';
   const every = panoState.fov > 70 ? 45 : 22.5;
   for (let a = 0; a < 360; a += every) { const x = X(a); if (x > -30 && x < W + 30) { g.fillRect(x - 0.5, H - 26, 1, 6); g.fillText(PANO_DIRS[Math.round(a / 22.5)], x, H - 8); } }
-  // 山名。目立つものから、22px 以上離して置く
+  // 山名。目立つものから、23px 以上離して置く
   const cand = panoState.peaks.map(p => ({ p, x: X(p.az), s: panoRank(p) })).filter(o => o.x > -20 && o.x < W + 20).sort((a, b) => b.s - a.s), used = [];
   const base = Math.max(150, Math.min(...cand.map(o => Y(o.p.a))) - 40);
   panoState.shown = [];
   for (const { p, x } of cand) {
-    if (used.some(u => Math.abs(u - x) < 23)) continue;
-    used.push(x); panoState.shown.push(p.name);
-    panoLabel(g, x, Y(p.a), base, p);
+    const lx = panoSlot(used, x, p, 23); if (lx === null) continue;
+    used.push(lx); panoState.shown.push(p.name);
+    panoLabel(g, x, Y(p.a), base, p, lx);
   }
 }
 /* 尾根の線（眺めとカメラで共通）。強さで4段の濃さに分けて描く。proj(方位, 仰角) → [x, y] か null */
@@ -20397,19 +20397,24 @@ function panoRidges(g, v, i0, m, rgb, lw, proj, H) {
   });
 }
 const panoName = p => p.ele === 3776 ? '富士山' : p.name;
+// 札を置く横の位置。空いていなければ null。近くの山（12km まで）は、横に少しずらしてでも置く（v4.214.0）
+function panoSlot(used, x, p, gap) {
+  for (let s = 0; s <= (p.d < 12000 ? gap + 5 : 0); s++) for (const c of [x - s, x + s]) if (used.every(u => Math.abs(u - c) >= gap)) return c;
+  return null;
+}
 const panoSame = (p, q) => !!q && p.lat === q.lat && p.lon === q.lon;
 // 山名の札：山頂 (x, y) から上の base まで線を引き、斜めに名前・標高・距離
-function panoLabel(g, x, y, base, p) {
+function panoLabel(g, x, y, base, p, lx = x) {
   const by = Math.min(base, y - 14), cam = panoCam.on;
-  if (cam) { g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y - 1); g.lineTo(x, by); g.stroke(); }
-  g.strokeStyle = cam ? '#fff' : 'rgba(40,40,40,.65)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y - 1); g.lineTo(x, by); g.stroke();
+  if (cam) { g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y - 1); g.lineTo(lx, by); g.stroke(); }
+  g.strokeStyle = cam ? '#fff' : 'rgba(40,40,40,.65)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y - 1); g.lineTo(lx, by); g.stroke();
   // ⚠ data/peaks.json は富士山の最高点を「剣ヶ峰」で持つ。遠くから見る名前にする
   const nm = panoName(p), on = panoSame(p, panoState.pick), sub = `${p.ele}m ${(p.d / 1000).toFixed(p.d < 10000 ? 1 : 0)}km`;
-  g.save(); g.translate(x, by - 3); g.rotate(-Math.PI / 4); g.textAlign = 'left'; g.lineJoin = 'round';
+  g.save(); g.translate(lx, by - 3); g.rotate(-Math.PI / 4); g.textAlign = 'left'; g.lineJoin = 'round';
   g.font = '11px sans-serif'; const w2 = g.measureText(sub).width;
   g.font = '700 14px sans-serif'; const w = g.measureText(nm).width;
   const t = g.getTransform(), k = Math.min(3, window.devicePixelRatio || 1), at = (a, b) => [(t.a * a + t.c * b + t.e) / k, (t.b * a + t.d * b + t.f) / k];
-  panoState.hits.push({ p, a: at(0, -5), b: at(w + 5 + w2, -5), c: at((y - by + 3) * -Math.SQRT1_2, (y - by + 3) * Math.SQRT1_2) });      // 押した所の判定（画面の px）
+  panoState.hits.push({ p, a: at(0, -5), b: at(w + 5 + w2, -5), c: at((x - lx - y + by - 3) * Math.SQRT1_2, (x - lx + y - by + 3) * Math.SQRT1_2) });      // 押した所の判定（画面の px）
   if (cam || on) {                            // 映像の上でも読めるように、暗い札に白い字。選んだ山は青い札
     g.strokeStyle = on ? '#1a73e8' : 'rgba(20,24,28,.82)'; g.lineWidth = 22; g.lineCap = 'round'; g.beginPath(); g.moveTo(3, -5); g.lineTo(w + 5 + w2, -5); g.stroke();
   } else { g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(nm, 0, 0); }
@@ -20525,7 +20530,7 @@ function panoDrawCam(g, W, H, v) {
   panoRidges(g, v, i0, m, 'rgba(255,255,255,', 1.5, P, Infinity);
   const cand = panoState.peaks.map(p => ({ p, q: P(p.az, p.a), s: panoRank(p) })).filter(o => o.q && Math.abs(o.q[0]) < W / 2 + 20 && Math.abs(o.q[1]) < H / 2 + 40).sort((a, b) => b.s - a.s), used = [];
   const base = Math.max(150 - H / 2, Math.min(...cand.map(o => o.q[1])) - 40);
-  for (const { p, q } of cand) { if (used.some(u => Math.abs(u - q[0]) < 27)) continue; used.push(q[0]); panoState.shown.push(p.name); panoLabel(g, q[0], q[1], base, p); }
+  for (const { p, q } of cand) { const lx = panoSlot(used, q[0], p, 27); if (lx === null) continue; used.push(lx); panoState.shown.push(p.name); panoLabel(g, q[0], q[1], base, p, lx); }
   g.restore();
 }
 function panoPaint() {
