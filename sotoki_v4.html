@@ -2901,7 +2901,7 @@ html.pano-on, html.pano-on body { background: #4e6242; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.216.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.217.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -20215,7 +20215,7 @@ function setMap3dExag(v) {
    ・ABC 評価とは関係しない
    ============================================================ */
 const panoCore = (() => {
-  const RE = 6371000, REFR = 0.13, RAD = Math.PI / 180, FAR = 200000, NEAR = 40, HID = 12000, BANDS = 26;   // REFR：大気の屈折（標準の値）
+  const RE = 6371000, REFR = 0.13, RAD = Math.PI / 180, FAR = 200000, NEAR = 40, HID = 12000, HID_DROP = 350, HID_SIDE = 2500, BANDS = 26;   // REFR：大気の屈折（標準の値）
   const LEVELS = [[1500, 14], [5000, 13], [13000, 12], [30000, 11], [70000, 10], [130000, 9], [Infinity, 8]];   // [ここまでの距離, タイルの縮尺]
   const drop = d => d * d * (1 - REFR) / (2 * RE);
   const angle = (h, eye, d) => Math.atan((h - eye - drop(d)) / d) / RAD;
@@ -20315,6 +20315,33 @@ const panoCore = (() => {
     at[v.n] = out.length;
     return { seg: Float32Array.from(out), at };
   }
+  /* 隠れた尾根のうち、山頂（ps）につながる稜線だけを残す（v4.217.0）。全部描くと、名前の無い尾根や斜面のうねりで山の形が埋もれる。
+     山頂の方位で、距離と仰角の合う尾根を探し、左右へたどる。山頂から HID_DROP 下がるか HID_SIDE 離れたら止める */
+  function onlyPeaks(v, ps) {
+    const { seg, at } = v.h, keep = new Uint8Array(seg.length / 5), n = v.n, mod = i => (i + n) % n;
+    const eleOf = o => v.eye + DR[seg[o + 4]] + Math.tan(seg[o + 1] * RAD) * DS[seg[o + 4]];   // 尾根のその点の標高
+    for (const p of ps) {
+      const i0 = Math.floor(p.az / 360 * n) % n, side = Math.min(n >> 2, Math.ceil(Math.atan(HID_SIDE / p.d) / RAD / 360 * n));
+      let best = -1, cost = 1;
+      for (let w = -4; w <= 4; w++) for (let o = at[mod(i0 + w)]; o < at[mod(i0 + w) + 1]; o += 5) {
+        const c = Math.abs(DS[seg[o + 4]] - p.d) / Math.max(150, p.d * 0.04) * 0.5 + Math.abs(seg[o + 1] - p.a) / Math.max(0.3, Math.atan(60 / p.d) / RAD) * 0.5 + Math.abs(w) * 0.01;
+        if (c < cost) { cost = c; best = o; }
+      }
+      for (const dir of best < 0 ? [] : [1, -1]) {
+        for (let o = best, j = 0; o >= 0 && j < side && eleOf(o) >= p.ele - HID_DROP; j++) {
+          keep[o / 5] = 1;
+          const i = mod(seg[o] + dir), want = dir > 0 ? seg[o + 2] : seg[o + 1];
+          let next = -1;
+          for (let q = at[i]; q < at[i + 1]; q += 5) if (seg[q + (dir > 0 ? 1 : 2)] === want) { next = q; break; }
+          o = next;
+        }
+      }
+    }
+    const out = [], at2 = new Int32Array(n + 1);
+    for (let i = 0; i < n; i++) { at2[i] = out.length; for (let o = at[i]; o < at[i + 1]; o += 5) if (keep[o / 5]) out.push(...seg.subarray(o, o + 5)); }
+    at2[n] = out.length;
+    v.h = { seg: Float32Array.from(out), at: at2 };
+  }
   // 見えている山頂＝手前の地形より上に出ているもの（タイルは山頂を少し低く写すので 0.01° だけ甘くする）
   // hidden を付けると逆に、手前の地形に隠れた近くの山（HID まで）だけを返す
   function peaks(v, items, hidden) {
@@ -20332,7 +20359,7 @@ const panoCore = (() => {
     }
     return out;
   }
-  return { angle, bearing, tilesFor, sampler, newView, ray, link, peaks, BANDS, FAR, HID, DS };
+  return { angle, bearing, tilesFor, sampler, newView, ray, link, onlyPeaks, peaks, BANDS, FAR, HID, DS };
 })();
 
 const PANO_N = 4800, PANO_MOVE_M = 150, PANO_EYES = [2, 10, 30, 100, 300], PANO_KEEP = 160;      // 1枚 256KB → 最大 40MB ほど
@@ -20405,6 +20432,7 @@ async function panoCompute() {
     v.mine = panoState.follow && !!myPos;
     if (jump === panoState.jumping) panoState.jumping = null;
     Object.assign(panoState, { view: v, ground, miss, name: at.name, peaks: items ? panoFame(panoCore.peaks(v, items), areas) : [], hidden: items ? panoFame(panoCore.peaks(v, items, true), areas) : [] });
+    if (items) panoCore.onlyPeaks(v, panoState.hidden);   // 山名が取れなかったときは絞りようがないので、全部描く
     v.run = v.ridge = v.hid = null;                  // 計算にしか使わない大きな表（約18MB）を残さない
     if (panoTiles.size > PANO_KEEP) { const keep = new Set(keys); for (const k of panoTiles.keys()) if (!keep.has(k)) panoTiles.delete(k); }
     panoMsg(miss ? `地形の一部（${miss}枚）を取得できませんでした。見えるはずの山が抜けていることがあります` : !items ? '山名を取得できませんでした' : '');
