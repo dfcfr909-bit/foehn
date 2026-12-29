@@ -2926,7 +2926,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.218.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.219.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -20481,7 +20481,7 @@ function panoFame(list, areas) {
   const fam = ((areas && areas.areas) || []).flatMap(a => a.peaks || []);
   for (const p of list) {
     const f = fam.find(q => Math.abs(q.lat - p.lat) < 0.01 && Math.abs(q.lon - p.lon) < 0.01 && Math.abs(q.elev - p.ele) <= 15 && panoCore.bearing(p.lat, p.lon, q.lat, q.lon).d < 400);
-    p.fame = f ? (f.hyakumeizan ? 3 : 0.3) : 0;
+    p.fame = f ? (f.hyakumeizan ? 3 : 0.3) : 0; p.hyaku = !!(f && f.hyakumeizan);
   }
   return list.filter(p => p.fame || Math.atan(p.ele / p.d) * 180 / Math.PI >= PANO_MIN_DEG);
 }
@@ -20582,6 +20582,14 @@ function panoSlot(used, x, p, gap) {
   return null;
 }
 const panoSame = (p, q) => !!q && p.lat === q.lat && p.lon === q.lon;
+// 百名山の印（v4.219.0）：橙の丸に白い山。札と一緒に傾くので、山の形だけ起こして描く
+function panoBadge(g, x, y) {
+  g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.globalAlpha = 1;
+  g.beginPath(); g.arc(0, 0, 8.5, 0, 7); g.fillStyle = '#e2703a'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke();
+  g.beginPath(); g.moveTo(-5.5, 4); g.lineTo(-1.6, -4); g.lineTo(1.6, -4); g.lineTo(5.5, 4); g.closePath(); g.fillStyle = '#fff'; g.fill();
+  g.beginPath(); g.moveTo(-3, -0.8); g.lineTo(-1, 0.6); g.lineTo(0, -0.8); g.lineTo(1, 0.6); g.lineTo(3, -0.8); g.strokeStyle = '#e2703a'; g.lineWidth = 1.2; g.stroke();
+  g.restore();
+}
 // 山名の札：山頂 (x, y) から上の base まで線を引き、斜めに名前・標高・距離
 function panoLabel(g, x, y, base, p, lx = x) {
   const by = Math.min(base, y - 14), cam = panoCam.on;
@@ -20592,7 +20600,7 @@ function panoLabel(g, x, y, base, p, lx = x) {
   g.restore();
   const nm = panoName(p), on = panoSame(p, panoState.pick), sub = `${p.ele}m ${(p.d / 1000).toFixed(p.d < 10000 ? 1 : 0)}km`;
   g.save(); g.translate(lx, by - 3); g.rotate(-Math.PI / 4); g.textAlign = 'left'; g.lineJoin = 'round'; if (p.hid && !panoSame(p, panoState.pick)) g.globalAlpha = 0.6;
-  g.font = '11px sans-serif'; const w2 = g.measureText(sub).width;
+  g.font = '11px sans-serif'; const wt = g.measureText(sub).width, w2 = wt + (p.hyaku ? 20 : 0);
   g.font = '700 14px sans-serif'; const w = g.measureText(nm).width;
   const t = g.getTransform(), k = Math.min(3, window.devicePixelRatio || 1), at = (a, b) => [(t.a * a + t.c * b + t.e) / k, (t.b * a + t.d * b + t.f) / k];
   panoState.hits.push({ p, a: at(0, -5), b: at(w + 5 + w2, -5), c: at((x - lx - y + by - 3) * Math.SQRT1_2, (x - lx + y - by + 3) * Math.SQRT1_2) });      // 押した所の判定（画面の px）
@@ -20601,6 +20609,7 @@ function panoLabel(g, x, y, base, p, lx = x) {
   } else { g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(nm, 0, 0); }
   g.fillStyle = cam || on ? '#fff' : '#1d2a33'; g.fillText(nm, 0, 0);
   g.font = '11px sans-serif'; if (!cam && !on) g.strokeText(sub, w + 5, 0); g.fillText(sub, w + 5, 0);
+  if (p.hyaku) panoBadge(g, w + 5 + wt + 12, -5);
   g.restore();
 }
 
@@ -20724,7 +20733,7 @@ function panoPaint() {
   $('pano-eye').setAttribute('aria-label', up ? `目の高さ ${eye}。押すと＋${PANO_EYES[0]}m に戻す` : `目の高さ ${eye}`);
   const cam = panoCam.on, x = panoState.xray;
   $('pano-xray').classList.toggle('up', x); $('pano-xray').setAttribute('aria-pressed', String(x));
-  $('pano-tip').textContent = x ? '点線と薄い名前は、手前の地形に隠れて見えない山です（12km まで）。' : '山名を押すと、その山頂へ移れます。';
+  $('pano-tip').textContent = x ? '点線と薄い名前は、手前の地形に隠れて見えない山です（12km まで）。' : '山名を押すと、その山頂へ移れます。橙の印は日本百名山。';
   $('pano-overlay').classList.toggle('cam', cam); $('pano-cam').classList.toggle('up', cam); $('pano-cam').setAttribute('aria-pressed', String(cam)); $('pano-cam-note').hidden = !cam;
   $('pano-turn').textContent = cam ? 'ずれを戻す' : '向きに合わせる';
   $('pano-turn').hidden = cam ? !(panoCam.adjAz || panoCam.adjAlt) : !(panoState.follow && !panoState.turn && headingKnown);
