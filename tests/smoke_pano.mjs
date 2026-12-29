@@ -44,6 +44,19 @@ ok(v4.hid[0].length === 1 && Math.abs(v4.hid[0][0][0] - n8) < 0.1 && hs(0) === 5
 ok(v4.hid[180].length === 0 && hs(180) === 0 && v4.ridge[180].length === 1, '★★見えている尾根を、隠れた線に入れない', [v4.hid[180], v4.ridge[180]]);
 const PK = [[36.972, 139.2, 300, '壁の裏'], [37.0, 139.2, 3000, '越える山'], [36.828, 139.2, 300, '南の山'], [37.1, 139.2, 1000, '12kmより先']], nm4 = h => P.peaks(v4, PK, h).map(p => p.name + p.hid).join();
 ok(nm4(true) === '壁の裏true' && nm4(false) === '越える山false,南の山false', '★★隠れた近くの山だけを返し、見える山・遠い山は混ぜない', [nm4(true), nm4(false)]);
+// 山頂につながる稜線だけを残す（v4.217.0）：壁の裏に、名前の付いた山の尾根（8km）と、名前の無い尾根（10.5km）を置く
+const two = (z, x, y) => { const [la, lo] = llOf(z, x, y); return Math.max(veil(z, x, y), 250 - Math.abs(P.bearing(LAT, LON, la, lo).d - 10500) * 0.5); };
+const v5 = P.newView(LAT, LON, 2, 360); for (let i = 0; i < 360; i++) P.ray(v5, i, two); P.link(v5);
+const k5 = i => Array.from({ length: (v5.h.at[i + 1] - v5.h.at[i]) / 5 }, (_, j) => Math.round(P.DS[v5.h.seg[v5.h.at[i] + j * 5 + 4]] / 500) * 500), b5 = [k5(0), k5(19)];
+P.onlyPeaks(v5, P.peaks(v5, PK, true));
+ok(b5[0].join() === '8000,10500' && k5(0).join() === '8000' && k5(355).join() === '8000' && k5(5).join() === '8000', '★★隠れた線は、名前の付いた山の稜線だけを左右に残す（名前の無い尾根は消す）', [b5, k5(355), k5(0), k5(5)]);
+ok(b5[1].length > 0 && k5(19).length === 0, '★★山頂から離れた所（2.5km より先）までは描かない', [b5[1], k5(19)]);
+// 山頂（8km・真北・600m）から左右へ 10° あたり 300m ずつ下がる尾根：横 2.5km（約17°）より先に、350m 下がった所（約12°）で止まる
+const slope = (z, x, y) => { const [la, lo] = llOf(z, x, y), q = P.bearing(LAT, LON, la, lo), a = Math.min(q.az, 360 - q.az); return Math.max(la > 36.94 && la < 36.95 && Math.abs(lo - LON) < 0.022 ? 1200 : 0, 600 - a * 30 - Math.abs(q.d - 8000) * 0.5); };
+const v6 = P.newView(LAT, LON, 2, 360); for (let i = 0; i < 360; i++) P.ray(v6, i, slope); P.link(v6);
+const n6 = i => (v6.h.at[i + 1] - v6.h.at[i]) / 5, b6 = n6(14); P.onlyPeaks(v6, P.peaks(v6, [[36.972, 139.2, 600, '壁の裏の高い山']], true));
+ok(b6 > 0 && n6(9) === 1 && n6(351) === 1 && n6(14) === 0 && n6(346) === 0, '★★山頂から標高で 350m 下がった所で止める', [b6, n6(9), n6(351), n6(14), n6(346)]);
+P.onlyPeaks(v5, []); ok(v5.h.seg.length === 0 && v5.h.at[360] === 0, '★隠れた山が無ければ、点線も無い');
 const vn = P.newView(LAT, LON, 2, 4); P.ray(vn, 0, () => NaN);
 ok(vn.top.every(a => a[0] === -90), '★欠けた標高は飛ばす（0m の海にしない）');
 ok(Number.isNaN(P.sampler(new Map())(13, 1.5, 1.5)) && P.sampler(new Map([['13/1/1', null]]))(13, 1.5, 1.5) === 0, '★★取れなかった所は欠け・404 は海（0m）');
