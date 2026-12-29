@@ -738,6 +738,7 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 
 | 名前 | 役割 |
 |---|---|
+| `MAP3D_OV` / `map3dOvTile` / `map3dSyncOverlays` / `map3dPaintPanel` / `map3dOvCredit` | 3D に重ねる図の一覧・1枚の取得か計算・層の出し入れ・一覧の画面・出典 |
 | `panoCore` | 計算の塊（`tilesFor`＝要るタイル・`sampler`＝標高を双線形で読む・`ray`＝方位1本と尾根・`link`＝尾根をつなぐ・`onlyPeaks`＝隠れた尾根を山頂につながる稜線だけに絞る・`trail`＝道を見える所だけの線にする・`peaks`＝見える山・30km までの隠れた山）。DOM とほかのグローバルに触らない |
 | `openPano` / `closePano` / `panoCompute` / `panoLoadTiles` | 開閉・計算（12ms ごとに画面へ譲る）・タイル |
 | `panoCam` / `panoCamToggle` / `panoCamStart` / `panoCamStop` | カメラの映像に重ねる。入切・許可・止める |
@@ -760,7 +761,7 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 
 | 名前 | 役割 |
 |---|---|
-| `MAP3D_LIB` / `MAP3D_CSS` / `MAP3D_BASES` / `map3dState` | 部品の場所（押したときだけ import）／下地は地理院の3つと OSM（ベクトル）／開いている地図・部品・下地・強調 |
+| `MAP3D_LIB` / `MAP3D_CSS` / `MAP3D_BASES` / `map3dState` | 部品の場所（押したときだけ import）／下地は地理院の3つ・衛星画像（Esri）・OSM（ベクトル）／開いている地図・部品・下地・強調 |
 | `openMap3d()` / `closeMap3d()` / `isMap3dOpen()` | 開く（WebGL・部品の読み込み・Leaflet の中心とズーム −1）／閉じる（`map.remove()`） |
 | `setMap3dBase(id)` / `setMap3dExag(v)` / `resetMap3dView()` | 下地の切り替え（`setTiles`）／高さの強調（`sotoki.map3d` に覚える）／北を上・傾き 70° に戻す |
 | `map3dLoadLib()` | `import()` と css の `<link>`。初回に `addProtocol('gsidem'／'gsimap')` |

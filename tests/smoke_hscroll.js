@@ -38,6 +38,10 @@ function fakeWeather() {
     return route.abort();
   });
   await page.addInitScript(() => localStorage.setItem('sotoki_last', JSON.stringify({ lat: 36.57, lon: 137.65, name: '立山・黒部' })));
+  /* ⚠ 開いてから比べるまでに毎時0分をまたぐと、「現在」が1時間ずれて落ちる（2026-12-29 14:00 の CI で実際に起きた）。
+     境目の直前なら、越えてから開く */
+  const toHour = 3600e3 - Date.now() % 3600e3;
+  if (toHour < 30e3) await new Promise(r => setTimeout(r, toHour + 500));
   await page.goto('https://sotoki.test/');
   await page.waitForTimeout(1000);
 

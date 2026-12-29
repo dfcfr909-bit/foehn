@@ -87,7 +87,7 @@ const MVT = Buffer.concat([mvtLayer('poi', [
   { x: 2600, y: 2000, p: { class: 'railway', subclass: 'station', name: 'テスト駅', rank: 1 } },
   { x: 1500, y: 1500, p: { class: 'shop', subclass: 'optician', name: 'テスト眼鏡', rank: 1 } },
   { x: 3000, y: 3000, p: { class: 'cafe', 'name:ja': 'テスト喫茶', name: 'Test Hospital Cafe', rank: 1 } }])]);
-let modeOfm = 'ok';
+let modeOfm = 'ok', modeSlope = 'ok';
 const routeAll = async route => {
   const url = route.request().url();
   reqs.push(url);
@@ -124,7 +124,9 @@ const routeAll = async route => {
     if (mode === 'parentOnly' && +m[2] !== parentZ) return route.fulfill({ status: 404, body: '' });
     return route.fulfill({ contentType: 'image/png', body: await demPng(m[1] === 'dem5a_png' && !demFlat ? 1500 : 1000), headers: { 'Access-Control-Allow-Origin': '*' } });
   }
-  if (/xyz\/(std|pale|seamlessphoto)\//.test(url)) return route.fulfill({ contentType: 'image/png', body: basePng, headers: { 'Access-Control-Allow-Origin': '*' } });
+  if (/csmap\//.test(url)) return route.fulfill({ status: 403, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' });
+  if (/slopemap\//.test(url) && modeSlope === 'off') return route.fulfill({ status: 504, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' });
+  if (/xyz\/(std|pale|seamlessphoto|slopemap|relief)\/|World_Imagery/.test(url)) return route.fulfill({ contentType: 'image/png', body: basePng, headers: { 'Access-Control-Allow-Origin': '*' } });
   return route.fulfill({ status: 404, body: '' });
 };
 await page.route('**/*', routeAll);
@@ -166,7 +168,7 @@ ok(pure.lake[0] === 0 && pure.lake[1] === 514, '★★湖（欠けの塊）は�
 ok(pure.sea[0] === 2 && pure.sea[1] === 146, '★海の欠けは浜の高さ（接している陸の最低）・陸は変えない', pure.sea);
 ok(pure.island[0] === 256 * 256 && pure.island[1], '★陸に接しない欠けは埋めずに残す（親で埋める）', pure.island);
 ok(pure.untouched[0] === 0 && pure.untouched[1] === 900 && pure.untouched[2] === 321, '欠けの無いタイルは変わらない', pure.untouched);
-ok(JSON.stringify(pure.bases) === JSON.stringify(['std', 'pale', 'photo', 'osm']), '★★3D の下地は地理院の3つと OSM のベクトル地図（Esri は出さない）', pure.bases);
+ok(JSON.stringify(pure.bases) === JSON.stringify(['std', 'pale', 'photo', 'esri', 'osm']), '★★3D の下地は地理院の3つ・衛星画像・OSM のベクトル地図', pure.bases);
 
 /* ============ 2. 源の選び方（protocol の中身を直に呼ぶ） ============ */
 async function demAt(z, x, y) {
@@ -587,9 +589,9 @@ await page.evaluate(() => closeMap3d());
   await pp.addStyleTag({ content: ':root { --sa-top: 59px !important; --sa-bottom: 34px !important; }' });
   await pp.evaluate(() => { openMap(); openMap3d(); });
   await pp.waitForFunction(() => !!map3dState.map, null, { timeout: 15000 }).catch(() => {});
-  await pp.evaluate(() => setMap3dBase('osm')); await pp.waitForTimeout(1500);   // 出典がいちばん長い
+  await pp.evaluate(() => { ['roads', 'ciMapTochigi', 'csmapTochigi', 'csLike', 'relief', 'slope'].forEach(toggleMap3dOv); setMap3dBase('osm'); }); await pp.waitForTimeout(1500);   // 出典がいちばん長い
   const M = await pp.evaluate(() => {
-    const sels = ['#btn-map3d-close', '.map3d-base[data-base=std]', '.map3d-base[data-base=osm]', '#btn-pano', '#btn-map3d-follow', '#map3d-exag', '#btn-map3d-peaks', '#btn-map3d-reset', '.maplibregl-ctrl-zoom-in', '.maplibregl-ctrl-compass', '#map3d-credit-osm a'];
+    const sels = ['#btn-map3d-close', '.map3d-base[data-base=std]', '.map3d-base[data-base=osm]', '.map3d-base[data-base=esri]', '#btn-map3d-ov', '#btn-pano', '#btn-map3d-follow', '#map3d-exag', '#btn-map3d-peaks', '#btn-map3d-reset', '.maplibregl-ctrl-zoom-in', '.maplibregl-ctrl-compass', '#map3d-credit-osm a'];
     const hit = sels.filter(q => { const e = document.querySelector(q), b = e.getBoundingClientRect(), t = document.elementFromPoint(b.left + Math.min(b.width / 2, 12), b.top + b.height / 2); return !(t && (t === e || e.contains(t)) && b.top >= 59 && b.bottom <= innerHeight - 30); });
     const c = document.querySelector('#map3d-stage canvas').getBoundingClientRect(), mid = document.elementFromPoint(innerWidth / 2, innerHeight * 0.35), foot = document.getElementById('map3d-foot').getBoundingClientRect(), row = document.getElementById('map3d-exag-row').getBoundingClientRect(), pano = document.getElementById('btn-pano').getBoundingClientRect();
     return { hit, c: [c.top, c.bottom, c.left, c.right], vh: innerHeight, mid: mid && mid.tagName, foot: [foot.top, foot.bottom], row: [row.top, row.bottom], pano: pano.bottom };
@@ -605,6 +607,54 @@ await page.evaluate(() => closeMap3d());
   const D = await pc.evaluate(() => { const bg = () => getComputedStyle(document.documentElement).backgroundColor, a = bg(); openMap(); openMap3d(); const w = document.getElementById('map3d-wrap').getBoundingClientRect(); return { same: a === bg(), h2: document.querySelector('#map3d-header h2').offsetHeight, top: w.top, bottom: w.bottom }; });
   ok(D.same && D.h2 > 0 && D.top > 60 && D.bottom < 740, '★★PC の 3D は変えない', D);
   await pc.close();
+}
+
+/* ============ 4.95 重ねる図と衛星画像（v4.222.0・ADR-0027） ============ */
+{
+  const po = await browser.newPage({ viewport: { width: 390, height: 800 } }); po.on('pageerror', e => errors.push('重ねる: ' + e.message)); await po.route('**/*', routeAll);
+  await po.addInitScript(() => { if (!localStorage.getItem('sotoki_last')) localStorage.setItem('sotoki_last', JSON.stringify({ lat: 36.9, lon: 139.7, name: 'テスト' })); });
+  const open = async () => { await po.goto('https://sotoki.test/'); await po.waitForTimeout(800); await po.evaluate(() => { openMap(); openMap3d(); }); await po.waitForFunction(() => map3dState.map && map3dState.map.getLayer('peaks'), null, { timeout: 15000 }); };
+  const ids = () => po.evaluate(() => map3dState.map.getStyle().layers.map(l => l.id)), foot = () => po.evaluate(() => document.getElementById('map3d-foot').innerText);
+  reqs.length = 0; await open(); await po.waitForTimeout(800);
+  ok(!reqs.some(u => /slopemap|relief|csmap|openfreemap|arcgisonline/.test(u)), '★★重ねるまで、重ねる図と外の配信元は取りに行かない');
+  await po.click('#btn-map3d-ov');
+  const P = await po.evaluate(() => [...document.querySelectorAll('#map3d-panel button')].map(b => ({ id: b.dataset.ov, h: b.getBoundingClientRect().height, on: b.getAttribute('aria-pressed') })));
+  ok(P.map(b => b.id).join() === 'roads,ciMapTochigi,csmapTochigi,csLike,relief,slope' && P.every(b => b.h >= 43.99 && b.on === 'false'), '★★「重ねる」で一覧が出て、最初は全部切れている', P);
+  for (const id of ['csLike', 'slope', 'roads']) await po.click(`#map3d-panel [data-ov=${id}]`);
+  await po.waitForFunction(() => map3dState.map.getLayer('o-onsen'), null, { timeout: 8000 }).catch(() => {});
+  let l = await ids(), at = n => l.indexOf(n);
+  ok(at('base') < at('ov-slope') && at('ov-slope') < at('ov-csLike') && at('ov-csLike') < at('o-path') && at('o-place') < at('peaks') && at('o-onsen') > 0, '★★下から 下地・傾斜・CS・道・地名・山名 の順に重なる（押した順によらない）', l);
+  ok(!l.some(n => /^o-(bg|wood|water|town|building|grass)$/.test(n)), '★★道と地名を重ねても、塗りで写真を隠さない', l);
+  ok(/重ねる 3/.test(await po.textContent('#btn-map3d-ov')) && /OpenFreeMap/.test(await foot()) && /傾斜量図/.test(await foot()) && /標高タイル）を加工して作成/.test(await foot()), '★★重ねた図の出典が出る', await foot());
+  await po.waitForTimeout(1200); ok(reqs.some(u => /slopemap/.test(u)) && await po.evaluate(() => csStats.worker + csStats.main > 0), '★★図のタイルを取り、CS立体図風は端末で計算する');
+  await po.evaluate(() => { const r = document.querySelector('#map3d-panel [data-ov=csLike] + input'); r.value = 30; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); });
+  ok(await po.evaluate(() => map3dState.map.getPaintProperty('ov-csLike', 'raster-opacity') === 0.3 && JSON.parse(localStorage.getItem('sotoki.map3d')).ov.csLike.op === 0.3), '★スライダーで濃さが変わり、覚える');
+  // 下地を替えても残る（画像どうし・画像 ⇄ ベクトル）
+  await po.evaluate(() => setMap3dBase('esri')); await po.waitForTimeout(700); l = await ids();
+  ok(reqs.some(u => /World_Imagery\/MapServer\/tile\/\d+\/\d+\/\d+$/.test(u)) && at('ov-csLike') > 0 && at('o-path') > 0 && /衛星画像 Esri, Maxar/.test(await foot()) && !/標高タイル・/.test(await foot()), '★★衛星画像に替えても重ねた図は残り、出典が Esri になる', await foot());
+  await po.evaluate(() => setMap3dBase('osm')); await po.waitForFunction(() => map3dState.map.getLayer('ov-csLike') && map3dState.map.getLayer('o-bg') && map3dState.map.getLayer('peaks'), null, { timeout: 8000 }).catch(() => {}); l = await ids();
+  ok(at('o-water') < at('ov-slope') && at('ov-csLike') < at('o-river') && l.filter(n => n === 'o-path').length === 1, '★★下地が OSM のときは、塗りの上・道の下に入り、道は二重にならない', l);
+  await po.evaluate(() => setMap3dBase('photo')); await po.waitForFunction(() => map3dState.map.getLayer('base') && map3dState.map.getLayer('ov-csLike') && map3dState.map.getLayer('o-path'), null, { timeout: 8000 }).catch(() => {}); l = await ids();
+  ok(at('base') === 0 && at('ov-csLike') > 0 && at('o-path') > at('ov-csLike') && !l.includes('o-bg'), '★★OSM から写真に戻しても、重ねた図と道が残る', l);
+  await po.click('#map3d-panel [data-ov=roads]'); l = await ids();
+  ok(!l.some(n => n.startsWith('o-')) && await po.evaluate(() => !map3dState.map.getSource('osm') && document.getElementById('map3d-credit-osm').hidden), '★★道と地名を切ると、線・文字・出典が消える', l);
+  // 配信の無い所は透明（知らせない）・通信の失敗は知らせる
+  const T = await po.evaluate(async () => { const t = await map3dOvTile({ url: 'mapov://csmapTochigi/12/3640/1596' }); return [t.data.width, document.getElementById('map3d-msg').textContent, await map3dOvTile({ url: 'mapov://std/12/1/1' }).then(() => '通った', () => '断った')]; });
+  ok(T[0] === 1 && T[1] === '' && T[2] === '断った', '★★配信の無い所（403）は透明で、失敗と言わない', T);
+  modeSlope = 'off'; ok(/重ねた図の一部/.test(await po.evaluate(async () => { await map3dOvTile({ url: 'mapov://slope/12/3/3' }).catch(() => {}); return document.getElementById('map3d-msg').textContent; })), '★★通信に失敗したら知らせる'); modeSlope = 'ok';
+  const C = await po.evaluate(async () => { const f0 = window.fetch, out = []; map3dState.ov.ciMapTochigi = { on: true, op: 1 };
+    for (const [st, x] of [[504, 14552], [404, 14560]]) { ciBlobCache.clear(); map3dState.ovFail = false; map3dMsg(''); window.fetch = u => Promise.resolve(new Response('', { status: st })); out.push([await map3dOvTile({ url: `mapov://ciMapTochigi/14/${x}/6384` }).then(() => '透明', () => '失敗'), !!document.getElementById('map3d-msg').textContent]); }
+    window.fetch = f0; map3dState.ov.ciMapTochigi.on = false; return out; });
+  ok(JSON.stringify(C) === '[["失敗",true],["透明",false]]', '★★CIマップも、通信の失敗と配信なしを分ける', C);
+  const N = await po.evaluate(() => { map3dState.osmFail = true; map3dState.ovFail = false; map3dMsg('標準地図に替えました'); map3dOvFailed(); const a = document.getElementById('map3d-msg').textContent; map3dState.osmFail = false; map3dOvFailed(); const b = map3dState.ovFail; setMap3dBase('pale'); return [a, b, map3dState.ovFail]; });
+  ok(N[0] === '標準地図に替えました' && N[1] && !N[2], '★★標準地図に替えた理由を上書きしない。下地を替えたら、次の失敗をまた知らせる', N);
+  const Q = await po.evaluate(async () => { const w = []; const tap = () => { for (const id of ['relief', 'relief', 'slope', 'slope']) try { toggleMap3dOv(id); } catch (e) { w.push(e.message); } };
+    setMap3dBase('osm'); tap(); await Promise.resolve(); tap(); await new Promise(r => requestAnimationFrame(r)); tap(); setMap3dBase('photo'); tap(); toggleMap3dOv('relief'); toggleMap3dOv('relief'); return w; });
+  await po.waitForFunction(() => map3dState.map.getLayer('base') && map3dState.map.getLayer('ov-slope') && map3dState.map.getLayer('peaks'), null, { timeout: 8000 }).catch(() => {}); l = await ids();
+  ok(Q.length === 0 && at('ov-slope') > at('base') && !l.includes('ov-relief') && l.filter(n => n === 'ov-csLike').length === 1, '★★下地を作り直している間に押しても、落ちずに最後の選択どおりになる', [Q, l]);
+  await open(); l = await ids(); ok(at('ov-csLike') > 0 && at('ov-slope') > 0 && !l.includes('o-path') && await po.evaluate(() => document.getElementById('map3d-panel').hidden), '★★次に開いたときも、重ねた図を覚えている', l);
+  ok(JSON.stringify(await po.evaluate(() => map3dOvClean({ csLike: { on: 1, op: 9 }, x: { on: true }, slope: null }))) === '{"csLike":{"on":true,"op":0.6},"slope":{"on":false,"op":0.5}}', '★壊れた控えは既定に直す');
+  await po.close();
 }
 
 /* ============ 5. スマホの横向き（v4.196.0） ============
