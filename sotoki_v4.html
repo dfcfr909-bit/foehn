@@ -1144,7 +1144,11 @@ html, body {
   margin-top: 4px; padding: 2px 7px; border-radius: 6px; width: max-content;
   font-size: 10px; line-height: 1.4; color: #333; background: rgba(255,255,255,0.88);
 }
-#map-orient-diag.hidden { display: none; }
+#map-orient-diag.hidden, #map-heading-warn.hidden { display: none; }
+#map-heading-warn {
+  padding: 4px 9px; border-radius: 8px; font-size: 12px; font-weight: 700; line-height: 1.35;
+  color: #5c1a1a; background: rgba(255,214,214,0.95); box-shadow: 0 1px 5px rgba(0,0,0,0.25);
+}
 /* 目盛り棒。両端に脚を出す「コの字」（地図の慣例）。⚠ 上辺は引かない */
 #map-scale-bar {
   display: block;
@@ -2228,10 +2232,16 @@ html, body {
 #rec-bar.wait { border-left-color: #f9a825; }
 #rec-bar.hidden, #rec-pill.hidden { display: none; }
 #rec-bar:not(.hidden) ~ #map-hint { display: none; }
-#rec-bar .gpx-st button { min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: var(--font-ui); font-size: 12.5px; font-weight: 700; cursor: pointer; }
+#rec-bar .gpx-st button { min-height: 48px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: var(--font-ui); font-size: 13.5px; font-weight: 700; cursor: pointer; }
+/* 一時停止は長押し（REC_HOLD_MS と同じ 0.8 秒で塗りが端まで進む）。長押しで文字の選択やメニューを出さない */
+#rec-bar #rec-pause { position: relative; overflow: hidden; line-height: 1.2; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+#rec-pause small { display: block; font-size: 10px; font-weight: 400; }
+#rec-pause::after { content: ''; position: absolute; inset: 0; background: currentColor; opacity: .25; transform: scaleX(0); transform-origin: left; }
+#rec-pause.press::after { transform: scaleX(1); transition: transform .8s linear; }
 #rec-bar i, #rec-pill i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #c62828; margin-right: 5px; }
 #rec-pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(128px + var(--sa-bottom)); z-index: 90; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 2px solid #c62828; background: var(--surface); color: var(--text); font-family: var(--font-ui); font-size: 13px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,0.35); cursor: pointer; white-space: nowrap; }
 #rec-pill.wait { border-color: #f9a825; }
+#rec-pill.nav { border-color: #2e7d32; }
 /* 「情報を隠す」では下の部品が場所だけ残るので、帯は重ねて下に寄せる。スマホの横向きは左下・幅を絞る（右のボタン列と重ねない） */
 #map-stage.declutter #gpx-bar:not(.hidden) ~ #rec-bar { bottom: calc(var(--mb-pad) + var(--gpx-bar-h, 0px) + 6px); }
 #map-stage.declutter #rec-bar { position: absolute; margin: 0; left: calc(8px + var(--sa-left)); right: var(--mb-pr); bottom: var(--mb-pad); }
@@ -2265,6 +2275,7 @@ html, body {
   min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border);
   background: var(--surface); color: var(--text); font-family: var(--font-ui); font-size: 12.5px; font-weight: 700; cursor: pointer;
 }
+#gpx-bar .gpx-btns button, #gpx-stop, #gpx-fold { min-height: 48px; font-size: 13.5px; }     /* 帯は手袋・歩きながら押す */
 .gpx-btns button.go, .gpx-btns button.sel { background: var(--text); color: var(--surface); border-color: var(--text); }
 #gpx-panel {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 1200; max-height: 78%;
@@ -2948,7 +2959,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.225.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.226.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -3015,6 +3026,8 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
         </div>
         <!-- 仮（v4.183.1）：横向きのヘディングアップで、回転角の取り口ごとの値を出す。実機で原因を確かめたら外す -->
         <div id="map-orient-diag" class="hidden"></div>
+        <!-- 方位センサーの精度が悪いとき（ヘディングアップ中だけ）。「情報を隠す」でも残す -->
+        <div id="map-heading-warn" class="hidden" role="status"></div>
       </div>
 
       <!-- 下に浮かぶもの：案内文／地点名＋出典／お気に入り円柱 -->
@@ -13809,7 +13822,10 @@ function openMap() {
         // 標準の +/- は出さない。全画面にした左上は「閉じる」の場所で、
         // 拡大縮小はピンチとダブルタップ＋上下ドラッグで足りる（v4.60.0）
         zoomControl: false,
-      }).setView([state.lat, state.lon], 10);
+      });
+      const view = mapViewSaved();
+      leafletMap.setView(view ? [view.lat, view.lon] : [state.lat, state.lon], view ? view.z : 10);
+      leafletMap.on('moveend', () => mapViewSave());
       // 重ね順：ベース(200) < オーバーレイ(340〜349・overlayPane で overlays の順) < 赤色立体図風(360/361) < マーカー(600)
       leafletMap.createPane('rrimShade').style.zIndex = 360;
       const slopePane = leafletMap.createPane('rrimSlope');
@@ -13876,9 +13892,32 @@ function openMap() {
   }
 }
 
+/* 地図を開いたままアプリが終わったときのための、位置と縮尺の控え（#307・v4.226.0）。
+   閉じたら消すので、残っている＝開いたまま終わった。起動後の最初の1回だけ使う。
+   ⚠ 選択地点が変わっていたら使わない（選んだ所ではない地図が開く）。記録・案内が途中のときは、地点に関わらず戻す */
+const MAP_VIEW_KEY = 'foehn_map_view', MAP_VIEW_MS = 12 * 3600 * 1000;
+let mapViewAt = 0;
+function mapViewSave(force) {
+  if (!leafletMap || !isMapOpen() || (!force && Date.now() - mapViewAt < 3000)) return;     // 追従中は毎秒動く
+  mapViewAt = Date.now();
+  const c = leafletMap.getCenter();
+  try { localStorage.setItem(MAP_VIEW_KEY, JSON.stringify({ lat: c.lat, lon: c.lng, z: leafletMap.getZoom(), t: mapViewAt, at: [state.lat, state.lon] })); } catch (e) { /* 戻せないだけ */ }
+}
+function mapViewForget() { try { localStorage.removeItem(MAP_VIEW_KEY); } catch (e) { /* 無ければよい */ } }
+function mapViewSaved() {
+  try {
+    const v = JSON.parse(localStorage.getItem(MAP_VIEW_KEY));
+    if (!v || ![v.lat, v.lon, v.z].every(Number.isFinite) || !(Math.abs(Date.now() - v.t) < MAP_VIEW_MS)) return null;
+    const same = Array.isArray(v.at) && v.at[0] === state.lat && v.at[1] === state.lon;
+    return same || recActiveId() || gpxReadSaved() ? v : null;
+  } catch (e) { return null; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') mapViewSave(true); });
+
 function closeMap() {
   if (osmPeakPopup && leafletMap) leafletMap.closePopup(osmPeakPopup);   // 山名の札は開き直したときに残さない
   document.getElementById('map-overlay').classList.remove('open');
+  mapViewForget();
   closeLayerPanel();
   closeGpxPanel();
   restoreFavRotary();
@@ -14571,9 +14610,9 @@ let wakeLock = null;
 let wakeLockOptOut = false;      // 帯の「やめる」を押した
 let wakeLockFailed = false;      // この端末では取れなかった
 
-// 画面を消さずにおきたい場面か（地図を開いて、ヘディングアップで追跡中か GPX の案内中。または軌跡の記録中）
+// 画面を消さずにおきたい場面か（地図を開いてヘディングアップで追跡中。GPX の案内中・軌跡の記録中は、地図を閉じていても）
 function wakeLockScene() {
-  return isMapOpen() && ((mapHeadingUp && locateMode === 'follow') || gpxKeepsAwake()) || recState.running;     // 記録中は、地図を閉じていても
+  return (isMapOpen() && mapHeadingUp && locateMode === 'follow') || gpxKeepsAwake();
 }
 function wantsWakeLock() { return wakeLockScene() && !wakeLockOptOut; }
 
@@ -14610,7 +14649,7 @@ async function syncWakeLock() {
   wakeLockBusy = false;
   if (!wantsWakeLock()) wakeLockFailed = false;
   paintWakeBadge();
-  if (recState.running) renderRecBar();
+  if (gpxKeepsAwake()) renderRecBar();
 }
 
 function toggleWakeLock() {
@@ -15615,6 +15654,27 @@ function drawMe() {
   }
 }
 
+/* 方位の精度（iOS の webkitCompassAccuracy・度。負は「分からない」）が悪い状態が続いたら知らせる（#307・v4.226.0）。
+   ⚠ 一瞬の乱れでは出さない（3秒）。出た後は 20° まで良くなってから消す（境目で点滅させない）。
+   GPS の進む向きを使っている間は関係が無いので出さない。精度を返さない端末（Android）でも出さない */
+const HEADING_BAD_DEG = 30, HEADING_OK_DEG = 20, HEADING_BAD_MS = 3000;
+let headingBadSince = null;
+function headingAccStep(acc, now) {
+  if (!Number.isFinite(acc) || !mapHeadingUp || !compassHeadingAllowed(now)) { headingAccClear(); return; }
+  const on = headingBadSince != null, bad = acc < 0 || acc >= (on ? HEADING_OK_DEG : HEADING_BAD_DEG);
+  if (!bad) { headingAccClear(); return; }
+  if (!on) headingBadSince = now;
+  if (now - headingBadSince < HEADING_BAD_MS) return;
+  const el = document.getElementById('map-heading-warn');
+  const t = `⚠ 方位の精度が低い${acc < 0 ? '' : `（±${Math.round(acc / 5) * 5}°）`}。スマホを8の字に動かしてください`;
+  if (el && (el.textContent !== t || el.className)) { el.textContent = t; el.className = ''; }
+}
+function headingAccClear() {
+  headingBadSince = null;
+  const el = document.getElementById('map-heading-warn');
+  if (el && !el.className) el.className = 'hidden';
+}
+
 /* 方位センサー。iOSは利用者の操作の中で許可を求める必要がある */
 async function enableHeading() {
   if (typeof DeviceOrientationEvent === 'undefined') return false;
@@ -15629,6 +15689,8 @@ async function enableHeading() {
     if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
     else if (typeof e.alpha === 'number') h = 360 - e.alpha;
     if (h == null || isNaN(h)) return;
+    if (typeof e.webkitCompassHeading === 'number') headingAccStep(e.webkitCompassAccuracy, performance.now());
+    if (h < 0) return;                       // iOS の負の値は「分からない」
     lastCompass = { h, beta: e.beta, gamma: e.gamma };
     // 動いている間（と止まってからしばらく）は GPS の進む向きを使う（v4.189.0）
     if (!compassHeadingAllowed(performance.now())) { showOrientDiag(h); return; }
@@ -15755,6 +15817,7 @@ function setHeadingUp(on) {
   } else {
     leafletMap.dragging.enable();
     applyMapRotation(0);
+    headingAccClear();
     const dg = document.getElementById('map-orient-diag');
     if (dg) dg.classList.add('hidden');
     if (headingHandler) {
@@ -18848,7 +18911,10 @@ function gpxStartNav(id, resume) {
   gpxSaveNav(true);
   closeGpxPanel();
   gpxWatchSync();
-  gpxNav.timer = setInterval(renderGpxBar, 5000);        // 測位が止まったことに気づくため
+  gpxNav.timer = setInterval(() => {                     // 測位が止まったことに気づくため。画面の保持が外れていたら取り直す
+    renderGpxBar();
+    if (!wakeLock && document.visibilityState === 'visible') syncWakeLock();
+  }, 5000);
   if (locateMode !== 'follow') setLocateMode('follow');
   drawGpxRoutes(); renderGpxBar(); syncWakeLock();
 }
@@ -18981,6 +19047,7 @@ async function openGpxPanel() {
   await gpxLoadRoutes();
   await recLoadList();
   renderGpxPanel(); drawGpxRoutes();
+  recFillAll();
 }
 function closeGpxPanel() {
   const el = document.getElementById('gpx-panel');
@@ -19036,8 +19103,12 @@ const REC_KEY = 'foehn_gpx_rec';          // 記録中・一時停止中の id�
 const REC_ACC_M = 50;                     // これより誤差の大きい点は残さない
 const REC_MOVE_M = 5, REC_KEEP_MS = 30000;
 const REC_GAP_MS = 60000, REC_GAP_M = 30; // これ以上空いて、これ以上動いていたら「途切れ」
+const REC_JUMP_M = 50, REC_JUMP_V = 15;   // これ（と誤差の2倍）を超えて、この速さ（m/s）より速く動いた点は、すぐには信じない
+const REC_JUMP_KEEP_MS = 10000;           // 飛んだ先がこれだけ続いたら、本当の移動（車・リフト）とみる
+const REC_HOLD_MS = 800;                  // 一時停止の長押し
+const REC_STILL_MS = 30 * 60000;          // これだけ動かなければ「終了を忘れていませんか」
 const REC_WHY = { hidden: '画面が消えていた・別のアプリ', nofix: '位置が取れなかった', stopped: 'アプリが終了していた', pause: '一時停止' };
-const recState = { cur: null, running: false, pts: [], pending: [], writing: false, dirty: false, err: '', listErr: false, since: 0, leftAt: 0, writeMs: 10000, win: [], from: null, good: null, anchor: null, hidden: false, list: null, layer: null, shown: new Set(), timer: null, lastRecv: 0, busy: false };
+const recState = { cur: null, running: false, pts: [], pending: [], writing: false, dirty: false, err: '', listErr: false, since: 0, leftAt: 0, writeMs: 10000, win: [], from: null, good: null, anchor: null, hidden: false, list: null, layer: null, shown: new Set(), timer: null, lastRecv: 0, busy: false, hold: [], moveAt: 0, moveRef: null, hintAt: 0 };
 
 function recActiveId() { try { return localStorage.getItem(REC_KEY); } catch (e) { return null; } }
 function recMark(id) { try { if (id) localStorage.setItem(REC_KEY, id); else localStorage.removeItem(REC_KEY); } catch (e) { /* 一覧からは続けられる */ } }
@@ -19117,7 +19188,7 @@ function recStart() {
   if (!navigator.geolocation) { alert('この端末では位置情報を使えません'); return; }
   const now = Date.now();
   recState.cur = { id: 'r' + now.toString(36), name: recName(now), at: now, end: now, status: 'rec', n: 0, seg: 0, dist: 0, breaks: [], log: [], fixes: 0, maxGap: 0 };
-  Object.assign(recState, { pts: [], pending: [], good: null, anchor: null, win: [], leftAt: 0, from: null, hidden: false, err: '', list: null });
+  Object.assign(recState, { pts: [], pending: [], good: null, anchor: null, win: [], hold: [], leftAt: 0, from: null, hidden: false, err: '', list: null });
   recMark(recState.cur.id);
   wakeLockOptOut = false;                 // 案内などで押した「やめる」を持ち越さない（記録中に押した分は守る）
   recRun('開始');
@@ -19126,14 +19197,14 @@ function recStart() {
   if (isMapOpen() && locateMode === 'off') setLocateMode('follow');
 }
 function recRun(e) {
-  recState.running = true; recState.cur.status = 'rec'; recState.lastRecv = recState.since = Date.now();
+  recState.running = true; recState.cur.status = 'rec'; recState.lastRecv = recState.since = recState.moveAt = Date.now(); recState.moveRef = null;
   recDiag(e); recFlush();
   clearInterval(recState.timer); recState.timer = setInterval(recTick, 5000);
   gpxWatchSync(); syncWakeLock(); renderRecBar(); renderGpxPanel();
 }
 function recPause() {
   if (!recState.running) return;
-  recDiag('一時停止');
+  recDiag('一時停止'); recDropHold();
   recState.running = false; recState.cur.status = 'pause'; recState.cur.end = recState.leftAt = Date.now();
   recState.good = recState.good && { ...recState.good, why: 'pause', at: Date.now() };
   recFlush(); gpxWatchSync(); syncWakeLock(); renderRecBar(); renderGpxPanel();
@@ -19151,7 +19222,7 @@ async function recResume(id = recActiveId()) {
       const last = pts[pts.length - 1];
       m.n = last ? last.n + 1 : 0;
       Object.assign(recState, { cur: m, pts, pending: [], hidden: false, from: null, err: '', list: null,
-        good: last ? { lat: last.lat, lon: last.lon, t: last.t, why: m.status === 'pause' ? 'pause' : 'stopped', at: last.t } : null, anchor: null, win: [], leftAt: last ? last.t : 0 });
+        good: last ? { lat: last.lat, lon: last.lon, t: last.t, why: m.status === 'pause' ? 'pause' : 'stopped', at: last.t } : null, anchor: null, win: [], hold: [], leftAt: last ? last.t : 0 });
       recMark(id);
       recRun('再開');
       drawRecs(); recLoadList().then(renderGpxPanel);
@@ -19177,7 +19248,7 @@ async function recFinish(id = recState.cur ? recState.cur.id : recActiveId()) {
       if (recState.err) { recState.cur.status = 'pause'; throw new Error(recState.err); }
       recState.shown.add(id);
       clearInterval(recState.timer);
-      Object.assign(recState, { cur: null, running: false, dirty: false, pts: [], pending: [], good: null, anchor: null, from: null });
+      Object.assign(recState, { cur: null, running: false, dirty: false, pts: [], pending: [], good: null, anchor: null, from: null, hold: [] });
       if (!gpxNav.on && !mapHeadingUp) wakeLockOptOut = false;
     }
     if (recActiveId() === id) recMark(null);
@@ -19186,6 +19257,7 @@ async function recFinish(id = recState.cur ? recState.cur.id : recActiveId()) {
   gpxWatchSync(); syncWakeLock(); renderRecBar();
   await recLoadList();
   renderRecBar(); renderGpxPanel(); drawRecs();
+  recFillAll();
 }
 
 /* ---- 点 ---- */
@@ -19199,6 +19271,38 @@ function recOnFix(fix) {
   /* ⚠ 戻った直後は、隠れる（一時停止する）前に測った古い位置が先に届くことがある。使うと「途切れなし」になり、次の点まで直線の距離が足される。
      時刻がおかしい端末で記録が止まらないよう、捨てるのは戻ってから30秒の間だけ */
   if (fix.ts > 0 && fix.ts <= recState.leftAt + 1000 && now - recState.since < 30000) { renderRecBar(); return; }
+  if (recHoldJump(fix)) { renderRecBar(); return; }
+  recTake(fix);
+}
+/* 誤差が小さいまま、歩けない速さで飛んだ点を除く（#307・v4.226.0）。true＝いまは使わない。
+   飛んだ点は手元に預け、次の点で決める：直前の良い点（good）に近い側へ戻れば捨てる／飛んだ先に近い側が10秒続けば、
+   本当の移動（車・リフト）なので、受けた時刻のまま recTake へ順に渡す（距離の足し方・途切れの決まりは変えない）。
+   走っている間は、直近の速さの1.5倍までを普通とみるので預けない。途切れの直後（30秒）は recTake の決まりに任せる
+   ⚠ 10秒より長く続く飛び（谷の反射など）は、移動と見分けられないので残る */
+function recHoldJump(fix) {
+  const g = recState.good, f = recState.from, h = recState.hold, D = (a, b) => gpxCore.dist(a.lat, a.lon, b.lat, b.lon);
+  if (!g || g.why || recState.hidden || fix.t - g.t > REC_GAP_MS || (f && fix.t - f.t < 30000)) { recDropHold(); return false; }
+  const d = D(g, fix);
+  if (h.length) {
+    if (D(h[h.length - 1], fix) < d) {
+      h.push(fix);
+      if (fix.t - h[0].t >= REC_JUMP_KEEP_MS) { recState.hold = []; h.forEach(recTake); }
+      return true;
+    }
+    recDropHold();
+  }
+  const w = recState.win, a = w[0], b = w[w.length - 1], v = w.length > 1 && b.t > a.t ? D(a, b) / (b.t - a.t) * 1000 : 0;
+  if (d <= Math.max(REC_JUMP_M, fix.acc * 2, Math.max(REC_JUMP_V, v * 1.5) * (fix.t - g.t) / 1000)) return false;
+  recState.hold = [fix];
+  return true;
+}
+function recDropHold() {
+  if (recState.hold.length && recState.cur) recState.cur.skips = (recState.cur.skips || 0) + recState.hold.length;
+  recState.hold = [];
+}
+// 使うと決めた1点を記録に入れる
+function recTake(fix) {
+  const m = recState.cur, now = fix.t;
   const g = recState.good;
   const d = g ? gpxCore.dist(g.lat, g.lon, fix.lat, fix.lon) : 0;
   let cut = false;
@@ -19216,6 +19320,8 @@ function recOnFix(fix) {
     }
   }
   recState.good = { lat: fix.lat, lon: fix.lon, t: now }; recState.hidden = false;
+  const ref = recState.moveRef;
+  if (!ref || gpxCore.dist(ref.lat, ref.lon, fix.lat, fix.lon) > Math.max(50, fix.acc * 2)) { recState.moveRef = fix; recState.moveAt = now; }
   const last = recState.pts[recState.pts.length - 1];
   /* ⚠⚠ **距離は「直近の位置の平均」が、誤差の2倍（最低10m）動いたときだけ足す。** 点と点の間をそのまま足すと、
      休憩中の揺れで伸び続ける（模擬の計算で、30分の休憩が 1〜8km になった）。途切れた区間は足さない */
@@ -19235,7 +19341,7 @@ function recOnFix(fix) {
 }
 document.addEventListener('visibilitychange', () => {
   if (!recState.running) return;
-  if (document.visibilityState === 'hidden') { recState.hidden = true; recState.leftAt = Date.now(); recDiag('画面が隠れた'); recFlush(); }
+  if (document.visibilityState === 'hidden') { recDropHold(); recState.hidden = true; recState.leftAt = Date.now(); recDiag('画面が隠れた'); recFlush(); }
   else { recState.since = Date.now(); recDiag('画面に戻った'); renderRecBar(); }
 });
 
@@ -19284,8 +19390,14 @@ function renderRecBar() {
   const el = document.getElementById('rec-bar'), pill = document.getElementById('rec-pill');
   if (!el || !pill) return;
   const m = recState.cur, id = recActiveId();
-  if (!m && !id) { el.className = 'hidden'; el.innerHTML = ''; pill.className = 'hidden'; return; }
-  let cls, st, btns;
+  if (!m && !id) {
+    el.className = 'hidden'; el.innerHTML = '';
+    // 案内だけのとき：地図を閉じていても画面を点けておく（電池を使う）ので、そう言う
+    pill.className = gpxNav.on && !isMapOpen() ? 'nav' : 'hidden';
+    pill.innerHTML = gpxNav.on ? `ルート案内中（画面${wakeLock ? 'を消しません' : 'は自動で消えます'}）` : '';
+    return;
+  }
+  let cls, st, btns, still = 0;
   if (!m) {
     cls = 'wait'; st = '⚠ 記録が止まっています（アプリが終了していた）';
     btns = '<button type="button" onclick="recResume()">続ける</button>';
@@ -19297,23 +19409,122 @@ function renderRecBar() {
     cls = recState.err || gpxNav.err || wait > GPX_STALE_MS ? 'wait' : 'rec';
     st = recState.err || gpxNav.err ? `⚠ ${recState.err || gpxNav.err}` : wait > GPX_STALE_MS ? `⚠ 記録できる位置が ${Math.round(wait / 1000)}秒ありません`
       : `<i></i>記録中 ${recLen(Date.now() - m.at)}・${gpxDistText(m.dist)}`;
-    btns = '<button type="button" onclick="recPause()">一時停止</button>';
+    btns = '<button type="button" id="rec-pause" onpointerdown="recPressStart(this)" onclick="recPressClick(event)" oncontextmenu="return false">一時停止<small>長押し</small></button>';
+    if (cls === 'rec' && Date.now() - recState.moveAt >= REC_STILL_MS) { still = Math.floor((Date.now() - recState.moveAt) / 60000); cls = 'wait'; }
   }
   const sleepy = recState.running && !wakeLock;             // 画面を消さない機能が取れていない（「やめる」を含む）
   if (sleepy) cls = 'wait';
   el.className = cls;
   gpxSetBar(el, `<div class="gpx-st"><span>${st}</span>${btns}<button type="button" onclick="recFinish()">終了</button></div>
-    <div class="gpx-note">${m ? recGapText(m) + '・' : ''}${sleepy ? '<b>⚠ いまの設定では画面が自動で消えます。</b>' : ''}画面を消す・別のアプリを開くと、記録は止まります</div>`);
+    <div class="gpx-note">${Date.now() - recState.hintAt < 3000 ? '<b>一時停止は長押しです。</b>' : ''}${still ? `<b>${still}分ほど動いていません。終了を忘れていませんか。</b>` : ''}${m ? recGapText(m) + '・' : ''}${sleepy ? '<b>⚠ いまの設定では画面が自動で消えます。</b>' : ''}画面を消す・別のアプリを開くと、記録は止まります</div>`);
   // 地図を閉じているとき（グラフの画面）にも、記録の状態を出す
   pill.className = isMapOpen() ? 'hidden' : cls;
-  pill.innerHTML = m && recState.running && cls === 'rec' ? `<i></i>記録中 ${gpxDistText(m.dist)}` : m && !recState.running ? '⏸ 記録を一時停止中' : !m ? '⚠ 記録が止まっています' : recState.err || !sleepy ? '⚠ 記録できていません' : '⚠ 記録中（画面が自動で消えます）';
+  pill.innerHTML = m && recState.running && cls === 'rec' ? `<i></i>記録中 ${gpxDistText(m.dist)}` : m && !recState.running ? '⏸ 記録を一時停止中' : !m ? '⚠ 記録が止まっています' : still && !sleepy ? `⚠ 記録中（${still}分動いていません）` : recState.err || !sleepy ? '⚠ 記録できていません' : '⚠ 記録中（画面が自動で消えます）';
+}
+
+/* 一時停止の長押し（#307・v4.226.0）。ポケットや手袋の誤タップで止めないため。
+   ⚠ 成立すると帯が作り直され、同じ場所に「再開」が出る。指を離したときの click がそこへ届くと、すぐ再開してしまうので捨てる */
+const recPress = { timer: null, swallow: false };
+function recPressStart(btn) {
+  clearTimeout(recPress.timer); recPress.swallow = false;
+  btn.classList.add('press');
+  recPress.timer = setTimeout(() => {
+    recPress.swallow = true;
+    const el = document.getElementById('rec-bar');
+    if (el._press) el._press.t = 0;                         // 押している間は書き換えを待つ決まり（gpxSetBar）を解く
+    recPause();
+  }, REC_HOLD_MS);
+}
+function recPressEnd() {
+  clearTimeout(recPress.timer);
+  const b = document.getElementById('rec-pause');
+  if (b) b.classList.remove('press');
+  if (recPress.swallow) setTimeout(() => { recPress.swallow = false; }, 400);
+}
+function recPressClick(ev) {
+  if (ev.detail === 0) { recPause(); return; }              // キーボード・読み上げからの操作は長押しできない
+  recState.hintAt = Date.now(); renderRecBar();
+  setTimeout(renderRecBar, 3100);
+}
+window.addEventListener('pointerup', recPressEnd);
+window.addEventListener('pointercancel', recPressEnd);
+window.addEventListener('click', e => { if (recPress.swallow && e.target.closest && e.target.closest('#rec-bar')) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+/* ---- 標高を地理院の値に置き換える（#307・v4.226.0） ----
+   GPS の高さは数十m ずれることがある。終了後と、記録の一覧があるシートを開いたときに、点ごとに標高タイルを読む。
+   ・点に gsi（m。null＝地理院に値が無い）を書き足す。⚠ GPS の ele は消さない（やり直せるように）
+   ・源の選び方は 3D と同じ（map3dDemElev）。5A の中の欠けは 10B の同じ画素。3D のような均しはしない
+   ・通信できず残った点は、次にシートを開いたとき続きから（gsi が undefined の点）
+   ⚠ 書き出しの中では通信を待たない（iOS の共有シートは、タップの直後でないと開けない） */
+const recEle = { busy: false };
+function recEleTile(x, y) {
+  const get = async () => {
+    const a = await map3dDemElev(15, x, y);
+    return { a, b: !a || a.some(v => v !== v) ? await map3dTenAt(15, x, y) : null };
+  };
+  return Promise.race([get(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 20000))]);     // タイル1枚ごとの上限
+}
+async function recFillEle(id) {
+  const tiles = new Map(), pts = await recReadPoints(id);
+  for (const p of pts) {
+    if (p.gsi !== undefined) continue;
+    const t = lonLatToTilePixel(p.lat, p.lon, 15), key = `${t.tx}/${t.ty}`;
+    if (!tiles.has(key)) tiles.set(key, []);
+    tiles.get(key).push({ p, i: t.py * 256 + t.px });
+  }
+  const done = [];
+  try {
+    for (const [key, list] of tiles) {
+      if (done.length) await new Promise(r => setTimeout(r, 250));      // 続けて取らない（配信元の負荷）
+      if (recState.running) break;                                      // 記録を始めたら譲る
+      const { a, b } = await recEleTile(...key.split('/').map(Number));
+      for (const { p, i } of list) {
+        const v = a && a[i] === a[i] ? a[i] : b && b[i] === b[i] ? b[i] : null;
+        p.gsi = v == null ? null : Math.round(v * 10) / 10; done.push(p);
+      }
+    }
+  } catch (e) { /* 圏外など。取れた分だけ残す */ }
+  const ele = { n: pts.length, gsi: pts.filter(p => p.gsi != null).length, left: pts.filter(p => p.gsi === undefined).length };
+  const db = await gpxDb();
+  await new Promise((resolve, reject) => {                               // 見出しの確認と点の書き込みを同じトランザクションで（消した記録を戻さない）
+    const tx = db.transaction(['recs', 'recpts'], 'readwrite'), st = tx.objectStore('recs');
+    st.get(id).onsuccess = ev => {
+      const m = ev.target.result;
+      if (!m || m.status !== 'done') return;
+      m.ele = ele; st.put(m); done.forEach(p => tx.objectStore('recpts').put(p));
+    };
+    tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error);
+  });
+  const m = (recState.list || []).find(r => r.id === id);
+  if (m) m.ele = ele;
+  return ele.left === 0;
+}
+// 標高の済んでいない記録を順に。通信できなければそこでやめる
+async function recFillAll() {
+  if (recEle.busy || recState.running) return;
+  recEle.busy = true;
+  try {
+    for (const m of (recState.list || []).filter(r => r.status === 'done' && (!r.ele || r.ele.left))) {
+      const ok = await recFillEle(m.id);
+      renderGpxPanel();
+      if (!ok) break;
+    }
+  } catch (e) { /* 次に開いたときにやり直す */ }
+  recEle.busy = false;
+}
+function recEleText(m) {
+  const e = m.ele; if (!m.n) return '点なし';
+  if (!e || (e.left && !e.gsi)) return '標高：GPS（圏内で地理院の値に直します）';
+  if (e.gsi === e.n) return '標高：地理院';
+  return e.gsi ? `標高：地理院 ${Math.min(99, Math.round(e.gsi / e.n * 100))}%・残りは GPS` : '標高：GPS（地理院の値なし）';
 }
 
 /* ---- 書き出し・一覧 ---- */
 function recToGpx(m, pts) {
   const x = s => escapeHtml(String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')), segs = new Map();
   for (const p of pts) { if (!segs.has(p.seg)) segs.set(p.seg, []); segs.get(p.seg).push(p); }
-  const pt = p => `<trkpt lat="${p.lat.toFixed(7)}" lon="${p.lon.toFixed(7)}">${p.ele == null ? '' : `<ele>${p.ele.toFixed(1)}</ele>`}<time>${new Date(p.t).toISOString()}</time></trkpt>`;
+  const el = p => (p.gsi == null ? p.ele : p.gsi);          // 地理院の標高を優先。どちらの値かは src に（並びは GPX の決まりで time の後）
+  const pt = p => `<trkpt lat="${p.lat.toFixed(7)}" lon="${p.lon.toFixed(7)}">${el(p) == null ? '' : `<ele>${el(p).toFixed(1)}</ele>`}<time>${new Date(p.t).toISOString()}</time>${el(p) == null ? '' : `<src>${p.gsi == null ? 'GPS' : 'GSI DEM'}</src>`}</trkpt>`;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="NAGI NAV" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${x(m.name)}</name><time>${new Date(m.at).toISOString()}</time></metadata>\n<trk><name>${x(m.name)}</name>\n${[...segs.values()].map(s => `<trkseg>\n${s.map(pt).join('\n')}\n</trkseg>`).join('\n')}\n</trk>\n</gpx>\n`;
 }
 async function recExport(id) {
@@ -19359,7 +19570,7 @@ async function recCopyDiag(id) {
   const m = (recState.list || []).find(r => r.id === id);
   if (!m) return;
   const hm = t => new Date(t).toLocaleTimeString('ja-JP', { hour12: false });
-  const text = [`記録の診断 ${(document.getElementById('app-version') || {}).textContent || ''}`, `${m.name}・${recLen(m.end - m.at)}・点 ${m.n}・受信 ${m.fixes}・受信の空きの最大（画面が見えている間） ${Math.round(m.maxGap / 1000)}秒`,
+  const text = [`記録の診断 ${(document.getElementById('app-version') || {}).textContent || ''}`, `${m.name}・${recLen(m.end - m.at)}・点 ${m.n}・受信 ${m.fixes}・飛びで除いた点 ${m.skips || 0}・受信の空きの最大（画面が見えている間） ${Math.round(m.maxGap / 1000)}秒`,
     ...m.breaks.map(b => `途切れ ${hm(b.t0)}〜${hm(b.t1)} ${b.m}m ${REC_WHY[b.why] || b.why}`), ...m.log.map(l => `${hm(l[0])} ${l[1]}`), navigator.userAgent].join('\n');
   try { await navigator.clipboard.writeText(text); alert('コピーしました'); } catch (e) { alert(text); }
 }
@@ -19367,7 +19578,7 @@ function recPanelHtml() {
   const act = recState.cur || recActiveId(), list = recState.list;
   const row = m => `<div class="gpx-row${recState.shown.has(m.id) ? ' on' : ''}">
       <button type="button" class="gpx-show" role="switch" aria-checked="${recState.shown.has(m.id)}" onclick="recToggleShow('${m.id}')"><span class="layer-ov-box">${recState.shown.has(m.id) ? '✓' : ''}</span><i style="background:${GPX_REC_COLOR}"></i>
-        <span class="gpx-name">${escapeHtml(m.name)}<small>${gpxDistText(m.dist)}・${recLen(m.end - m.at)}・${recGapText(m)}</small></span></button>
+        <span class="gpx-name">${escapeHtml(m.name)}<small>${gpxDistText(m.dist)}・${recLen(m.end - m.at)}・${recGapText(m)}・${recEleText(m)}</small></span></button>
       <div class="gpx-btns"><button type="button" class="go" onclick="recExport('${m.id}')">GPX を書き出す</button><button type="button" onclick="recToRoute('${m.id}')">ルートにする</button><button type="button" onclick="recCopyDiag('${m.id}')">診断</button><button type="button" onclick="recDelete('${m.id}')">削除</button></div></div>`;
   return `<div class="layer-section-title">軌跡の記録（試験版）</div>
     ${act ? '<div class="gpx-msg">記録の途中です。操作は地図の下の帯で</div>' : '<div class="gpx-btns"><button type="button" class="go" onclick="recStart()">記録を始める</button></div>'}
