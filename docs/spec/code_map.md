@@ -738,6 +738,7 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 
 | 名前 | 役割 |
 |---|---|
+| `map3dPatchGaps` / `map3dTen` / `map3dTenAt` | 3D の地形：5A の中の欠けを 10B で補う・10B の覚え・その1枚に合わせた切り出し |
 | `map3dRouteGeojson` / `map3dSyncRoutes` / `map3dPaintRoutes` | 3D のルート（GPX）と軌跡。中身を作る・入口・層を足して順を直す |
 | `MAP3D_OV` / `map3dOvTile` / `map3dSyncOverlays` / `map3dPaintPanel` / `map3dOvCredit` | 3D に重ねる図の一覧・1枚の取得か計算・層の出し入れ・一覧の画面・出典 |
 | `panoCore` | 計算の塊（`tilesFor`＝要るタイル・`sampler`＝標高を双線形で読む・`ray`＝方位1本と尾根・`link`＝尾根をつなぐ・`onlyPeaks`＝隠れた尾根を山頂につながる稜線だけに絞る・`trail`＝道を見える所だけの線にする・`peaks`＝見える山・30km までの隠れた山）。DOM とほかのグローバルに触らない |
