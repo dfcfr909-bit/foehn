@@ -743,6 +743,7 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `panoRidges` | 尾根の線を描く（眺めとカメラで共通） |
 | `panoFame` / `PANO_MIN_DEG` | `areas.json` の山に加点し、低い丘を落とす（名前を出す優先） |
 | `panoDrawNow` / `panoPaint` | canvas・ボタンと文字 |
+| `panoTap` / `panoGo` / `panoBack` / `panoStay` / `panoRestart` / `panoForget` | 山名を押して選ぶ・その山頂へ移る・戻る・移れないとき残る・計算し直す・忘れる（場所は `panoState.spot`、戻り先は `trail`） |
 | `panoToggleFollow` / `panoOnGeo` / `panoOnHeading` / `panoOnStop` | 追従。`map3dOnGeo` などから呼ばれる |
 
 ## 3Dで見る
