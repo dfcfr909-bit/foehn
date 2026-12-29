@@ -2314,7 +2314,7 @@ html, body {
 #pano-side button { line-height: 1; padding: 0; }
 #pano-side small { display: block; margin-top: 3px; font-size: 10px; font-weight: 700; }
 #pano-side #pano-eye { width: 58px; border-radius: 12px; font-size: 13px; }
-#pano-side #pano-eye.up, #pano-side #pano-cam.up { background: var(--text); color: #fff; border-color: #fff; }
+#pano-side #pano-eye.up, #pano-side #pano-cam.up, #pano-side #pano-xray.up { background: var(--text); color: #fff; border-color: #fff; }
 /* iPhone で画面の高さが端末より短く扱われることがあり、裏の背景が下に出る（実機 v4.210.0）→ 開いている間は地面の色にしてつなげる */
 html.pano-on, html.pano-on body { background: #4e6242; }
 #pano-msg { position: absolute; left: 10px; right: 64px; top: calc(62px + var(--sa-top)); background: rgba(255,255,255,.94); color: #1d2a33; border-radius: 10px; padding: 7px 10px; font-size: 12.5px; }
@@ -2897,7 +2897,7 @@ html.pano-on, html.pano-on body { background: #4e6242; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.214.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.215.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -3247,13 +3247,14 @@ html.pano-on, html.pano-on body { background: #4e6242; }
     <div id="pano-top"><b id="pano-dir"></b><span id="pano-at"></span><button type="button" id="pano-close" onclick="closePano()" aria-label="閉じる">✕</button></div>
     <div id="pano-msg" role="status"></div>
     <div id="pano-side">
+      <button type="button" id="pano-xray" onclick="panoXray()" aria-pressed="false" aria-label="手前の地形に隠れた近くの山を透かして見せる">◌<small>透かす</small></button>
       <button type="button" id="pano-cam" onclick="panoCamToggle()" aria-pressed="false">📷<small>カメラ</small></button>
       <button type="button" onclick="panoZoom(1 / 1.4)" aria-label="拡大">＋<small>拡大</small></button><button type="button" onclick="panoZoom(1.4)" aria-label="縮小">−<small>縮小</small></button>
       <button type="button" onclick="panoEye(1)" aria-label="目の高さを上げる">▲<small>高く</small></button><button type="button" id="pano-eye" onclick="panoEye(-9)"></button><button type="button" onclick="panoEye(-1)" aria-label="目の高さを下げる">▼<small>低く</small></button>
     </div>
     <div id="pano-float"><button type="button" id="pano-turn" class="map3d-float-btn" onclick="panoTurnBack()" hidden>向きに合わせる</button><button type="button" id="pano-follow" class="map3d-float-btn" onclick="panoToggleFollow()" aria-pressed="false">現在地を追従</button></div>
     <div id="pano-jump"><button type="button" id="pano-go" class="map3d-float-btn active" onclick="panoGo()" hidden></button><button type="button" id="pano-back" class="map3d-float-btn" onclick="panoBack()" hidden></button></div>
-    <div id="pano-foot"><span>山名を押すと、その山頂へ移れます。</span><span id="pano-cam-note" hidden>山の線がずれているときは、指で動かして合わせます。映像は保存も送信もしません。</span>標高から計算した見え方です（建物・木・天気は入りません）。地理院タイル（標高タイル）を加工して作成・山名 © OpenStreetMap contributors（ODbL）</div>
+    <div id="pano-foot"><span id="pano-tip"></span><span id="pano-cam-note" hidden>山の線がずれているときは、指で動かして合わせます。映像は保存も送信もしません。</span>標高から計算した見え方です（建物・木・天気は入りません）。地理院タイル（標高タイル）を加工して作成・山名 © OpenStreetMap contributors（ODbL）</div>
   </div>
 
 </div><!-- #app -->
@@ -20169,13 +20170,14 @@ const panoCore = (() => {
   }
   /* top：帯ごとの最大の仰角（度・塗り分け用）。ridge[i]：方位 i の尾根の一覧 [仰角, 距離の番号, 強さ 0〜1]。run：その距離までの最大（傾きの値） */
   function newView(lat, lon, eye, n) {
-    const v = { lat, lon, eye, n, top: Array.from({ length: BANDS }, () => new Float32Array(n).fill(-90)), ridge: Array.from({ length: n }, () => []), run: new Float32Array(n * M).fill(-90) };
+    const v = { lat, lon, eye, n, top: Array.from({ length: BANDS }, () => new Float32Array(n).fill(-90)), ridge: Array.from({ length: n }, () => []), hid: Array.from({ length: n }, () => []), run: new Float32Array(n * M).fill(-90) };
     return v;
   }
   /* 方位1本ぶん。尾根＝見えていた地面が、そこから先で隠れる所。
      強さは、隠れていた奥行き（次に見える所までの距離の比）と深さ（仰角の差）で決める。ごく小さなうねりは捨てる */
   function ray(v, i, elevAt) {
     let mx = -90, bt = -90, b = -1, pk = -1, low = 0;
+    let c = -90, ck = -1, cm = -90, lo = 0, up = true;                // 隠れた尾根：手前からたどった仰角の山と谷
     const deg = t => Math.atan(t) / RAD;
     const end = () => { if (b >= 0 && bt > -90) v.top[b][i] = deg(bt); };
     const ridge = next => {
@@ -20189,6 +20191,10 @@ const panoCore = (() => {
       if (h === h) {
         const a = (h - v.eye - DR[k]) / DS[k];
         if (a > bt) bt = a;
+        if (DS[k] <= HID) {                     // 0.15° より小さいうねりは捨てる
+          if (up) { if (a > c) { c = a; ck = k; cm = mx; } else if (c - a > 0.0026) { if (c < cm - 0.0002) v.hid[i].push([deg(c), ck, 1]); up = false; lo = a; } }
+          else if (a < lo) lo = a; else if (a - lo > 0.0026) { up = true; c = a; ck = k; cm = mx; }
+        }
         if (a > mx) { ridge(k); mx = a; pk = k; low = 0; } else if (mx - a > low) low = mx - a;
       }
       v.run[i * M + k] = mx;
@@ -20197,11 +20203,12 @@ const panoCore = (() => {
   }
   /* 隣の方位の尾根とつないで線にする。同じ尾根とみなすのは、距離が近く（比で 8%）仰角の飛びが小さいとき。
      戻り値は [方位の番号, 仰角, 次の方位の仰角, 強さ, 距離の番号] を平らに並べたもの（方位の順） */
-  function link(v) {
+  function link(v) { Object.assign(v, linkOf(v, v.ridge)); v.h = linkOf(v, v.hid); }
+  function linkOf(v, R) {
     const out = [], at = new Int32Array(v.n + 1), step = 360 / v.n;
     for (let i = 0; i < v.n; i++) {
       at[i] = out.length;
-      const A = v.ridge[i], B = v.ridge[(i + 1) % v.n], used = new Set();
+      const A = R[i], B = R[(i + 1) % v.n], used = new Set();
       for (const [a, k, s] of A) {
         let best = -1, cost = 1;
         for (let j = 0; j < B.length; j++) {
@@ -20213,30 +20220,31 @@ const panoCore = (() => {
       }
     }
     at[v.n] = out.length;
-    v.seg = Float32Array.from(out); v.at = at;
+    return { seg: Float32Array.from(out), at };
   }
   // 見えている山頂＝手前の地形より上に出ているもの（タイルは山頂を少し低く写すので 0.01° だけ甘くする）
-  function peaks(v, items) {
+  // hidden を付けると逆に、手前の地形に隠れた近くの山（HID まで）だけを返す
+  function peaks(v, items, hidden) {
     const out = [];
     for (const [lat, lon, ele, name] of items) {
       if (ele == null || Math.abs(lat - v.lat) > 1.9 || Math.abs(lon - v.lon) > 2.7) continue;
       const { d, az } = bearing(v.lat, v.lon, lat, lon);
-      if (d < 150 || d > FAR) continue;
+      if (d < 150 || d > (hidden ? HID : FAR)) continue;
       const a = angle(ele, v.eye, d), before = d - Math.max(120, d * 0.012);
       let k = 0, hi = M - 1;
       while (k < hi) { const m = (k + hi + 1) >> 1; if (DS[m] <= before) k = m; else hi = m - 1; }
       const i = Math.floor(az / 360 * v.n) % v.n;
       const h = before < NEAR ? -90 : Math.atan(Math.min(v.run[i * M + k], v.run[((i + 1) % v.n) * M + k])) / RAD;
-      if (a > h - 0.01) out.push({ name, lat, lon, ele, d, az, a, over: Math.min(9, a - h) });
+      if ((a > h - 0.01) === !hidden) out.push({ hid: !!hidden, name, lat, lon, ele, d, az, a, over: Math.min(9, a - h) });
     }
     return out;
   }
-  return { angle, bearing, tilesFor, sampler, newView, ray, link, peaks, BANDS, FAR, DS };
+  return { angle, bearing, tilesFor, sampler, newView, ray, link, peaks, BANDS, FAR, HID, DS };
 })();
 
 const PANO_N = 4800, PANO_MOVE_M = 150, PANO_EYES = [2, 10, 30, 100, 300], PANO_KEEP = 160;      // 1枚 256KB → 最大 40MB ほど
 const PANO_DIRS = ['北', '北北東', '北東', '東北東', '東', '東南東', '南東', '南南東', '南', '南南西', '南西', '西南西', '西', '西北西', '北西', '北北西'];
-const panoState = { open: false, view: null, peaks: [], az: 0, fov: 50, tilt: 0, eye: 0, follow: false, turn: false, busy: false, again: false, run: 0, raf: 0, ground: 0, asking: false, miss: 0, spot: null, trail: [], pick: null, jumping: null, hits: [] };
+const panoState = { open: false, view: null, peaks: [], az: 0, fov: 50, tilt: 0, eye: 0, follow: false, turn: false, busy: false, again: false, run: 0, raf: 0, ground: 0, asking: false, miss: 0, spot: null, trail: [], pick: null, jumping: null, hits: [], xray: false, hidden: [] };
 const panoTiles = new Map();                 // 'z/x/y' → 標高 か null（海）。失敗は入れない（次に取り直す）
 function isPanoOpen() { return panoState.open; }
 function panoMsg(t) { document.getElementById('pano-msg').textContent = t || ''; }
@@ -20303,8 +20311,8 @@ async function panoCompute() {
     if (!ok()) return;
     v.mine = panoState.follow && !!myPos;
     if (jump === panoState.jumping) panoState.jumping = null;
-    Object.assign(panoState, { view: v, ground, miss, name: at.name, peaks: items ? panoFame(panoCore.peaks(v, items), areas) : [] });
-    v.run = v.ridge = null;                  // 計算にしか使わない大きな表（約18MB）を残さない
+    Object.assign(panoState, { view: v, ground, miss, name: at.name, peaks: items ? panoFame(panoCore.peaks(v, items), areas) : [], hidden: items ? panoFame(panoCore.peaks(v, items, true), areas) : [] });
+    v.run = v.ridge = v.hid = null;                  // 計算にしか使わない大きな表（約18MB）を残さない
     if (panoTiles.size > PANO_KEEP) { const keep = new Set(keys); for (const k of panoTiles.keys()) if (!keep.has(k)) panoTiles.delete(k); }
     panoMsg(miss ? `地形の一部（${miss}枚）を取得できませんでした。見えるはずの山が抜けていることがあります` : !items ? '山名を取得できませんでした' : '');
   } finally {
@@ -20363,13 +20371,15 @@ function panoDrawNow() {
     for (let j = 0; j < m; j++) { const i = ((i0 + j) % v.n + v.n) % v.n; g.lineTo(W / 2 + ((i0 + j) * st - panoState.az) * px, Math.min(H + 5, Y(top[i]))); }
     g.lineTo(W + 5, H + 5); g.closePath(); g.fill();
   }
-  panoRidges(g, v, i0, m, 'rgba(25,38,48,', 1.1, (a, e) => [W / 2 + (a - panoState.az) * px, Y(e)], H);
+  const at = (a, e) => [W / 2 + (a - panoState.az) * px, Y(e)];
+  panoRidges(g, v, i0, m, 'rgba(25,38,48,', 1.1, at, H);
+  if (panoState.xray) panoHidden(g, v, i0, m, 'rgba(255,255,255,.75)', at, px);
   // 方位の目盛り
   g.font = '700 12px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff';
   const every = panoState.fov > 70 ? 45 : 22.5;
   for (let a = 0; a < 360; a += every) { const x = X(a); if (x > -30 && x < W + 30) { g.fillRect(x - 0.5, H - 26, 1, 6); g.fillText(PANO_DIRS[Math.round(a / 22.5)], x, H - 8); } }
   // 山名。目立つものから、23px 以上離して置く
-  const cand = panoState.peaks.map(p => ({ p, x: X(p.az), s: panoRank(p) })).filter(o => o.x > -20 && o.x < W + 20).sort((a, b) => b.s - a.s), used = [];
+  const cand = panoNames().map(p => ({ p, x: X(p.az), s: panoRank(p) })).filter(o => o.x > -20 && o.x < W + 20).sort((a, b) => b.s - a.s), used = [];
   const base = Math.max(150, Math.min(...cand.map(o => Y(o.p.a))) - 40);
   panoState.shown = [];
   for (const { p, x } of cand) {
@@ -20396,6 +20406,20 @@ function panoRidges(g, v, i0, m, rgb, lw, proj, H) {
     g.strokeStyle = rgb + [0.28, 0.5, 0.75, 1][k] + ')'; g.lineWidth = lw * (0.7 + k * 0.1); g.stroke(c);
   });
 }
+// 隠れた尾根の線（透かす）。見える線と取り違えないように点線。px：1° あたりの画面の px（点線の刻みを拡大に合わせる）
+function panoHidden(g, v, i0, m, color, proj, px) {
+  const st = 360 / v.n, dash = Math.max(1, Math.round(4 / (st * px))), c = new Path2D();
+  for (let j = 0; j < m; j++) {
+    const i = ((i0 + j) % v.n + v.n) % v.n; if (Math.floor(i / dash) % 2) continue;
+    for (let o = v.h.at[i]; o < v.h.at[i + 1]; o += 5) {
+      const p = proj((i0 + j) * st, v.h.seg[o + 1]), q = p && proj((i0 + j + 1) * st, v.h.seg[o + 2]);
+      if (q) { c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); }
+    }
+  }
+  g.lineCap = 'round'; g.strokeStyle = color; g.lineWidth = 1.2; g.stroke(c);
+}
+const panoNames = () => panoState.xray ? panoState.peaks.concat(panoState.hidden) : panoState.peaks;
+function panoXray() { panoState.xray = !panoState.xray; if (!panoState.xray && panoState.pick && panoState.pick.hid) panoState.pick = null; panoPaint(); panoDraw(); }
 const panoName = p => p.ele === 3776 ? '富士山' : p.name;
 // 札を置く横の位置。空いていなければ null。近くの山（12km まで）は、横に少しずらしてでも置く（v4.214.0）
 function panoSlot(used, x, p, gap) {
@@ -20406,11 +20430,13 @@ const panoSame = (p, q) => !!q && p.lat === q.lat && p.lon === q.lon;
 // 山名の札：山頂 (x, y) から上の base まで線を引き、斜めに名前・標高・距離
 function panoLabel(g, x, y, base, p, lx = x) {
   const by = Math.min(base, y - 14), cam = panoCam.on;
+  g.save(); if (p.hid) g.setLineDash([3, 4]);
   if (cam) { g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y - 1); g.lineTo(lx, by); g.stroke(); }
   g.strokeStyle = cam ? '#fff' : 'rgba(40,40,40,.65)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y - 1); g.lineTo(lx, by); g.stroke();
   // ⚠ data/peaks.json は富士山の最高点を「剣ヶ峰」で持つ。遠くから見る名前にする
+  g.restore();
   const nm = panoName(p), on = panoSame(p, panoState.pick), sub = `${p.ele}m ${(p.d / 1000).toFixed(p.d < 10000 ? 1 : 0)}km`;
-  g.save(); g.translate(lx, by - 3); g.rotate(-Math.PI / 4); g.textAlign = 'left'; g.lineJoin = 'round';
+  g.save(); g.translate(lx, by - 3); g.rotate(-Math.PI / 4); g.textAlign = 'left'; g.lineJoin = 'round'; if (p.hid && !panoSame(p, panoState.pick)) g.globalAlpha = 0.6;
   g.font = '11px sans-serif'; const w2 = g.measureText(sub).width;
   g.font = '700 14px sans-serif'; const w = g.measureText(nm).width;
   const t = g.getTransform(), k = Math.min(3, window.devicePixelRatio || 1), at = (a, b) => [(t.a * a + t.c * b + t.e) / k, (t.b * a + t.d * b + t.f) / k];
@@ -20528,7 +20554,8 @@ function panoDrawCam(g, W, H, v) {
   panoState.shown = [];
   g.save(); g.translate(W / 2, H / 2); g.rotate(panoCam.roll * Math.PI / 180);
   panoRidges(g, v, i0, m, 'rgba(255,255,255,', 1.5, P, Infinity);
-  const cand = panoState.peaks.map(p => ({ p, q: P(p.az, p.a), s: panoRank(p) })).filter(o => o.q && Math.abs(o.q[0]) < W / 2 + 20 && Math.abs(o.q[1]) < H / 2 + 40).sort((a, b) => b.s - a.s), used = [];
+  if (panoState.xray) panoHidden(g, v, i0, m, 'rgba(255,235,150,.9)', P, f * Math.PI / 180);
+  const cand = panoNames().map(p => ({ p, q: P(p.az, p.a), s: panoRank(p) })).filter(o => o.q && Math.abs(o.q[0]) < W / 2 + 20 && Math.abs(o.q[1]) < H / 2 + 40).sort((a, b) => b.s - a.s), used = [];
   const base = Math.max(150 - H / 2, Math.min(...cand.map(o => o.q[1])) - 40);
   for (const { p, q } of cand) { const lx = panoSlot(used, q[0], p, 27); if (lx === null) continue; used.push(lx); panoState.shown.push(p.name); panoLabel(g, q[0], q[1], base, p, lx); }
   g.restore();
@@ -20540,7 +20567,9 @@ function panoPaint() {
   const up = panoState.eye > 0, eye = `＋${PANO_EYES[panoState.eye]}m`;
   $('pano-eye').innerHTML = `${eye}<small>${up ? '↺ 戻す' : '目の高さ'}</small>`; $('pano-eye').classList.toggle('up', up);
   $('pano-eye').setAttribute('aria-label', up ? `目の高さ ${eye}。押すと＋${PANO_EYES[0]}m に戻す` : `目の高さ ${eye}`);
-  const cam = panoCam.on;
+  const cam = panoCam.on, x = panoState.xray;
+  $('pano-xray').classList.toggle('up', x); $('pano-xray').setAttribute('aria-pressed', String(x));
+  $('pano-tip').textContent = x ? '点線と薄い名前は、手前の地形に隠れて見えない山です（12km まで）。' : '山名を押すと、その山頂へ移れます。';
   $('pano-overlay').classList.toggle('cam', cam); $('pano-cam').classList.toggle('up', cam); $('pano-cam').setAttribute('aria-pressed', String(cam)); $('pano-cam-note').hidden = !cam;
   $('pano-turn').textContent = cam ? 'ずれを戻す' : '向きに合わせる';
   $('pano-turn').hidden = cam ? !(panoCam.adjAz || panoCam.adjAlt) : !(panoState.follow && !panoState.turn && headingKnown);
