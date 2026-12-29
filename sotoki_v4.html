@@ -2948,7 +2948,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.222.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.223.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -20530,14 +20530,15 @@ const panoCore = (() => {
     at2[n] = out.length;
     v.h = { seg: Float32Array.from(out), at: at2 };
   }
-  /* 道の1本 pts（[緯度, 経度]…）を、見える所だけの折れ線にして out へ足す（v4.220.0）。30m おきに標高を読み、手前の地形に隠れた所で切る。
+  /* 道の1本 pts（[緯度, 経度]…）を、見える所だけの折れ線にして out へ足す（v4.220.0）。30m おき（遠くは 60m おき）に標高を読み、手前の地形に隠れた所で切る。
      out は [方位, 仰角, 距離] の並び。切れ目は NaN。⚠ 標高の升目と道の位置のずれで稜線の道が消えないよう、少し持ち上げて比べる */
   function trail(v, pts, elevAt, max, out) {
     const at = (la, lo, z) => { const n = 2 ** z, s = Math.sin(la * RAD); return elevAt(z, (lo + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n); };
     const cut = () => { if (out.length && out[out.length - 1] === out[out.length - 1]) out.push(NaN, NaN, NaN); };
     cut();
+    const step = bearing(v.lat, v.lon, pts[0][0], pts[0][1]).d > 9000 ? 60 : 30;   // 遠くは標高の升目も粗い
     for (let j = 1; j < pts.length; j++) {
-      const [a0, b0] = pts[j - 1], [a1, b1] = pts[j], n = Math.max(1, Math.ceil(bearing(a0, b0, a1, b1).d / 30));
+      const [a0, b0] = pts[j - 1], [a1, b1] = pts[j], n = Math.max(1, Math.ceil(bearing(a0, b0, a1, b1).d / step));
       for (let i = j > 1 ? 1 : 0; i <= n; i++) {
         const la = a0 + (a1 - a0) * i / n, lo = b0 + (b1 - b0) * i / n, { d, az } = bearing(v.lat, v.lon, la, lo);
         if (d < 12 || d > max) { cut(); continue; }
@@ -20740,6 +20741,11 @@ function panoDrawNow() {
 /* ---- 登山道（v4.220.0） ----
    3D の「OSM」と同じ配信元（OpenFreeMap・ADR-0022）の z14 から、山道・歩道・階段だけを読む（自転車道・トンネル・林道は出さない）。⚠ z13 は軽いが道が間引かれる（南月山の周りは0本だった）。⚠ ボタンを押すまで取りに行かない（見ている場所が配信元に伝わるため）。
    線は view に付ける（v.trail）。場所や目の高さが変わると view ごと替わるので、計算が済むたびに作り直す */
+/* 6km（PANO_TRAIL_M）までは全部。その先は 24km まで、見えている山の山頂から東西南北 2.5km だけを読む（v4.223.0）。全部読むと 400枚を超えるため。
+   ⚠ 山が多い所では枚数の上限で打ち切る。大きく見える山（標高÷距離）から順に読み、切ったことを注記に出す */
+const PANO_TRAIL_FAR_M = 24000;
+const PANO_TRAIL_PEAK_M = 2500;
+const PANO_TRAIL_FAR_TILES = 160;
 const PANO_TRAIL_M = 6000, PANO_TRAIL_Z = 14, PANO_TRAIL_KINDS = ['path', 'footway', 'steps'];
 const panoRoads = new Map();                 // 'x/y' → [[緯度, 経度]…] の並び。失敗は入れない
 /* ベクトル地図（MVT）の1枚から、登山道の線を緯度・経度で取り出す。MapLibre の読み取りは worker の中にあって使えない */
@@ -20772,32 +20778,55 @@ function panoReadRoads(buf, z, x, y) {
   }
   return out.filter(l => l.length > 1);
 }
-function panoTrailKeys(lat, lon) {
-  const n = 2 ** PANO_TRAIL_Z, dy = PANO_TRAIL_M / 111320, dx = dy / Math.cos(lat * Math.PI / 180), X = o => Math.floor((o + 180) / 360 * n), Y = a => Math.floor((1 - Math.asinh(Math.tan(a * Math.PI / 180)) / Math.PI) / 2 * n), out = [];
+function panoTrailKeys(lat, lon, half = PANO_TRAIL_M) {
+  const n = 2 ** PANO_TRAIL_Z, dy = half / 111320, dx = dy / Math.cos(lat * Math.PI / 180), X = o => Math.floor((o + 180) / 360 * n), Y = a => Math.floor((1 - Math.asinh(Math.tan(a * Math.PI / 180)) / Math.PI) / 2 * n), out = [];
   for (let x = X(lon - dx); x <= X(lon + dx); x++) for (let y = Y(lat + dy); y <= Y(lat - dy); y++) out.push(x + '/' + y);
   return out;
 }
+// 遠い山のまわりのタイル。戻り値は { keys, extra: そのうち near（近くで読む分）に無い枚数, cut: 上限で外した山の数 }。上限は extra で数える
+function panoTrailFarKeys(peaks, near = []) {
+  const keys = new Set(), has = new Set(near); let extra = 0; const big = p => (p.ele || 0) / p.d; let cut = 0;
+  for (const p of peaks.filter(p => p.d > PANO_TRAIL_M - PANO_TRAIL_PEAK_M && p.d <= PANO_TRAIL_FAR_M).sort((a, b) => big(b) - big(a))) {
+    const add = panoTrailKeys(p.lat, p.lon, PANO_TRAIL_PEAK_M).filter(k => !keys.has(k));
+    const more = add.filter(k => !has.has(k)).length;
+    if (extra + more > PANO_TRAIL_FAR_TILES) cut++; else { extra += more; add.forEach(k => keys.add(k)); }
+  }
+  return { keys: [...keys], extra, cut };
+}
 async function panoTrails() {
   const v = panoState.view, ok = () => panoState.open && panoState.trails && panoState.view === v;   // ⚠ run は見ない。移る先が取れず同じ眺めに残ったとき、読み込み中のまま止まる
-  if (!v || panoState.busy || !panoState.trails || v.trail || v.trailBusy) return;
+  if (!v || panoState.busy || !panoState.trails || (v.trail && !v.trailMore) || v.trailBusy) return;
   v.trailBusy = true; panoPaint();
   try {
-    const keys = panoTrailKeys(v.lat, v.lon), q = keys.filter(k => !panoRoads.has(k)); let miss = 0;
-    await Promise.all(Array.from({ length: 8 }, async () => {
-      for (let k; ok() && (k = q.shift());) {
-        const [x, y] = k.split('/').map(Number);
-        try { const r = panoReadRoads(await map3dOsmGet(PANO_TRAIL_Z, x, y), PANO_TRAIL_Z, x, y); if (panoState.open) panoRoads.set(k, r); } catch (e) { miss++; }
+    const near = panoTrailKeys(v.lat, v.lon), far = panoTrailFarKeys(panoState.peaks, near), wide = new Set(far.keys), out = [], elevAt = panoCore.sampler(panoTiles);
+    // keys の道を読み、見える所を out へ足す。取れなかった枚数を返す（途中でやめたら null）
+    const load = async keys => {
+      const q = keys.filter(k => !panoRoads.has(k)); let miss = 0;
+      await Promise.all(Array.from({ length: 8 }, async () => {
+        for (let k; ok() && (k = q.shift());) {
+          const [x, y] = k.split('/').map(Number);
+          try { const r = panoReadRoads(await map3dOsmGet(PANO_TRAIL_Z, x, y), PANO_TRAIL_Z, x, y); if (panoState.open) panoRoads.set(k, r); } catch (e) { miss++; }
+        }
+      }));
+      if (!ok()) return null;
+      miss += q.length;                          // 切ってすぐ入れ直したときに残った分
+      let t = performance.now();
+      for (const k of keys) for (const l of panoRoads.get(k) || []) {
+        panoCore.trail(v, l, elevAt, wide.has(k) ? PANO_TRAIL_FAR_M : PANO_TRAIL_M, out);
+        if (performance.now() - t > 12) { await new Promise(r => setTimeout(r, 0)); if (!ok()) return null; t = performance.now(); }
       }
-    }));
-    if (!ok()) return;
-    miss += q.length;                          // 切ってすぐ入れ直したときに残った分
-    const out = [], elevAt = panoCore.sampler(panoTiles); let t = performance.now();
-    for (const k of keys) for (const l of panoRoads.get(k) || []) {
-      panoCore.trail(v, l, elevAt, PANO_TRAIL_M, out);
-      if (performance.now() - t > 12) { await new Promise(r => setTimeout(r, 0)); if (!ok()) return; t = performance.now(); }
+      return miss;
+    };
+    // 近くを先に出し、遠い山は後から足す。v.trailMore は「遠い山がまだ」（途中で切っても、次に押したときに続きを読む）
+    const miss = await load(near); if (miss === null) return;
+    v.trail = out; v.trailMiss = miss === near.length ? 'all' : miss; v.trailCut = far.cut;
+    v.trailMore = v.trailMiss !== 'all' && far.extra > 0;
+    if (v.trailMore) {
+      panoPaint(); panoDraw();
+      const m = await load(far.keys.filter(k => !near.includes(k))); if (m === null) return;
+      v.trailMiss += m; v.trailMore = false;
     }
-    v.trail = out; v.trailMiss = miss === keys.length ? 'all' : miss;
-    for (const k of panoRoads.keys()) if (!keys.includes(k)) panoRoads.delete(k);
+    for (const k of panoRoads.keys()) if (!near.includes(k) && !wide.has(k)) panoRoads.delete(k);
   } finally {
     v.trailBusy = false;
     if (panoState.open) { panoPaint(); panoDraw(); }
@@ -20813,11 +20842,11 @@ function panoTrailTip() {
   if (!v && !panoState.busy) return '';
   if (!v || !v.trail) return '登山道を読み込んでいます…';
   if (v.trailMiss === 'all') return '登山道を取得できませんでした（一度見た所なら圏外でも出ます）。';
-  return `赤い線は登山道・歩道（6km まで。隠れた所は出ません。通れない道もあります）。${v.trailMiss ? `一部（${v.trailMiss}枚）は取得できませんでした。` : v.trail.length ? '' : '見える所にはありません。'}`;
+  return `赤い線は登山道・歩道（6km まで。見えている山のまわりは 24km まで。隠れた所は出ません。通れない道もあります）。${v.trailMore ? '遠い山の道を読み込んでいます…' : ''}${v.trailCut ? '遠い山は、大きく見える順に一部だけです。' : ''}${v.trailMiss ? `一部（${v.trailMiss}枚）は取得できませんでした。` : v.trail.length || v.trailMore ? '' : '見える所にはありません。'}`;
 }
-// 赤い線に白い縁。近いほど太く
+// 赤い線に白い縁。近いほど太く、6km より先は細く薄く
 function panoDrawTrail(g, v, proj) {
-  const t = v.trail, wide = d => d < 800 ? 0 : d < 2500 ? 1 : 2, P = [new Path2D(), new Path2D(), new Path2D()]; let last = null, b = -1;
+  const t = v.trail, wide = d => d < 800 ? 0 : d < 2500 ? 1 : d < PANO_TRAIL_M ? 2 : 3, P = Array.from({ length: 4 }, () => new Path2D()); let last = null, b = -1;
   for (let o = 0; o < t.length; o += 3) {
     const p = t[o] === t[o] ? proj(t[o], t[o + 1]) : null; if (!p) { last = null; continue; }
     const w = wide(t[o + 2]);
@@ -20825,7 +20854,7 @@ function panoDrawTrail(g, v, proj) {
     last = p; b = w;
   }
   g.save(); g.lineCap = g.lineJoin = 'round';
-  for (const [c, add] of [['rgba(255,255,255,.8)', 2], ['#d3222a', 0]]) for (let i = 2; i >= 0; i--) { g.strokeStyle = c; g.lineWidth = [3.6, 2.6, 1.8][i] + add; g.stroke(P[i]); }
+  for (const [c, add] of [['rgba(255,255,255,.8)', 2], ['#d3222a', 0]]) for (let i = 3; i >= 0; i--) { g.globalAlpha = i === 3 ? 0.75 : 1; g.strokeStyle = c; g.lineWidth = [3.6, 2.6, 1.8, 1.2][i] + (i === 3 ? add / 2 : add); g.stroke(P[i]); }
   g.restore();
 }
 /* 尾根の線（眺めとカメラで共通）。強さで4段の濃さに分けて描く。proj(方位, 仰角) → [x, y] か null */
