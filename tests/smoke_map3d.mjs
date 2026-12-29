@@ -157,6 +157,14 @@ const pure = await page.evaluate(() => {
       e[0] = 700; const left = map3dFillGaps(e, n); return [left, e[128 * n + 128]]; })(),
     sea: (() => { const e = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) e[y * n + x] = x < 128 ? NaN : 2 + (x - 128) * 2;
       map3dFillGaps(e, n); return [e[100 * n + 10], e[100 * n + 200]]; })(),
+    // 斜面（右へ 4m ずつ上がる）の 5A が半分欠け、10B は 12m 低い。中に 10B も欠けた池（v4.225.0・西吾妻の崖）
+    patch: (() => { const e = new Float32Array(n * n), ten = new Float32Array(n * n);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x; ten[i] = 1000 + x * 4; e[i] = x < 100 ? ten[i] + 12 : NaN; }
+      const pond = 100 * n + 200; ten[pond] = NaN;
+      const plain = Float32Array.from(e); map3dFillGaps(plain, n); const keep = Float32Array.from(e);
+      map3dPatchGaps(e, ten, n);
+      let step = 0, same = true; for (let y = 0; y < n; y++) for (let x = 1; x < n; x++) { const i = y * n + x, d = Math.abs(e[i] - e[i - 1]); if (d > step) step = d; if (x < 100 && e[i] !== keep[i]) same = false; }
+      return { step, same, far: e[50 * n + 180] - ten[50 * n + 180], pond: Number.isNaN(e[pond]), old: Math.abs(plain[50 * n + 255] - ten[50 * n + 255]) }; })(),
     island: (() => { const e = new Float32Array(n * n).fill(NaN); const left = map3dFillGaps(e, n); return [left, Number.isNaN(e[0])]; })(),
     untouched: (() => { const e = new Float32Array(n * n).fill(321); e[5] = 900; const left = map3dFillGaps(e, n); return [left, e[5], e[6]]; })(),
   };
@@ -165,6 +173,8 @@ ok(JSON.stringify(pure.vals) === JSON.stringify([0, 1234.56, -5.12, 0]), '★★
 ok(pure.alpha === 255 && pure.nullTile === 0, '★null（全部欠け・10B の 404）は 0m の面', pure);
 ok(pure.crop[0] === 1 && pure.crop[1] === 2, '★z15 の 10B は z14 の親の自分の 1/4 を切り出す', pure.crop);
 ok(pure.lake[0] === 0 && pure.lake[1] === 514, '★★湖（欠けの塊）は岸の陸の最低で埋める（0m に落とさない＝岸に崖を立てない）', pure.lake);
+ok(pure.patch.old > 500 && pure.patch.step < 6, '★★斜面の 5A の欠けを 10B で補い、縁に崖も段も作らない', pure.patch);
+ok(pure.patch.same && pure.patch.far === 0 && pure.patch.pond, '★★5A のある所は変えない・縁から離れたら 10B のまま・10B も欠けた所（湖）は残す', pure.patch);
 ok(pure.sea[0] === 2 && pure.sea[1] === 146, '★海の欠けは浜の高さ（接している陸の最低）・陸は変えない', pure.sea);
 ok(pure.island[0] === 256 * 256 && pure.island[1], '★陸に接しない欠けは埋めずに残す（親で埋める）', pure.island);
 ok(pure.untouched[0] === 0 && pure.untouched[1] === 900 && pure.untouched[2] === 321, '欠けの無いタイルは変わらない', pure.untouched);
@@ -223,11 +233,11 @@ r = await demAt(12, 3600, 1600);
 ok(r.h === 0, '★10B の 404 で、6 段さかのぼっても陸が無ければ 0m（外洋）', r);
 // 全部欠け（404）のタイルは親（10B）で埋める：z12 は 404・z10 だけ 1000m
 mode5a = 'none'; mode10b = 'parentOnly'; parentZ = 10;
-await page.evaluate(() => map3dParentCache.clear());
+await page.evaluate(() => { map3dParentCache.clear(); map3dTenCache.clear(); });
 r = await demAt(12, 3602, 1600);
 ok(r.h === 1000, '★★全部欠けのタイルは、さかのぼった親の値で埋める（湖の真ん中を 0m にしない）', r);
 mode10b = 'off';
-await page.evaluate(() => map3dParentCache.clear());
+await page.evaluate(() => { map3dParentCache.clear(); map3dTenCache.clear(); });
 r = await demAt(12, 3601, 1600);
 ok(r.err && r.network, '★10B の通信の失敗は reject', r);
 

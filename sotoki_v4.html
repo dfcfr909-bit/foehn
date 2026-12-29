@@ -2948,7 +2948,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.224.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.225.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -19388,7 +19388,8 @@ renderRecBar();
      地図タイルの箱・保存した山域の箱を必ず通る。⚠ v6 の addProtocol はメインスレッドで動く（d.ts の removeProtocol の説明）
    ・地形：z13〜15 は DEM5A、404 なら DEM10B（z15 は z14 の親を切り出す）、z12 以下は DEM10B。順は csRenderTile と同じ（ADR-0018）：
      5A は圏内ではいつも取りに行く／404 は csMissMark／通信の失敗のときだけ csMissAny・areaMissHas が当たれば 10B、外れなら reject
-   ・取得の失敗は reject（MapLibre に偽の平地を覚えさせない）。欠け（湖・海・10B の 404）は map3dFillGaps で縁の陸の最低の高さで埋める（v4.194.0）
+   ・取得の失敗は reject（MapLibre に偽の平地を覚えさせない）。5A の中の欠けは 10B で補う（map3dPatchGaps・v4.225.0）。
+     それでも残る欠け（湖・海・10B の 404）は map3dFillGaps で縁の陸の最低の高さで埋める（v4.194.0）
    ・ciBlobCache（CS・CIマップと共有）は使わない。2D の CS の覚えを押し出さない
    ・vendor/maplibre は PRECACHE に入れない。一度開けば sw.js の同梱ファイルの枝で控える（大きな更新で消える）
    ============================================================ */
@@ -19469,24 +19470,60 @@ async function map3dDem10b(z, x, y, signal) {
   if (r.missing) return null;
   return map3dDecode(r.blob);
 }
+// 地形で使う 10B は覚えておく（z15 の4枚が同じ親を使う・欠けの補いでも使う）。中身は書き換えない
+const map3dTenCache = new Map();
+function map3dTen(z, x, y) {
+  const key = `${z}/${x}/${y}`;
+  let p = map3dTenCache.get(key);
+  if (p) return p;
+  p = map3dDem10b(z, x, y, undefined);
+  map3dTenCache.set(key, p);
+  p.catch(() => { if (map3dTenCache.get(key) === p) map3dTenCache.delete(key); });
+  if (map3dTenCache.size > 24) map3dTenCache.delete(map3dTenCache.keys().next().value);
+  return p;
+}
+// 10B を z/x/y の1枚に合わせたもの（z15 は z14 の親を切り出す）。無ければ null
+async function map3dTenAt(z, x, y) {
+  const pz = Math.min(z, DEM_SRC.gsi10b.zmax), k = 2 ** (z - pz);
+  const pe = await map3dTen(pz, Math.floor(x / k), Math.floor(y / k));
+  return pe && k > 1 ? map3dCropElev(pe, 256, k, x % k, y % k) : pe;
+}
 /* 地形の1枚（標高の配列か null＝0m）。源の選び方は csRenderTile と同じ（ADR-0018）。
    ⚠ 2D の CS は「9枚のうち1枚でも 404 なら9枚とも 10B」だが、3D は1枚ずつ（隣と混ざっても計算に使わない） */
 async function map3dDemElev(z, x, y, signal) {
   if (z >= 13) {
     const key5 = ciTileKey(z, x, y, 'gsi5a');
     const r5 = await map3dFetch(map3dUrl('gsi5a', z, x, y), signal);
-    let use10b = false;
-    if (r5.blob) { const e = await map3dDecode(r5.blob); if (e) return e; use10b = true; }
-    else if (r5.missing) { csMissMark([key5]); use10b = true; }
-    else if (csMissAny([key5]) || areaMissHas([key5])) use10b = true;   // 圏外：5A が無いと記録した所だけ 10B
-    else throw map3dNetError();
-    if (use10b && z > DEM_SRC.gsi10b.zmax) {
-      const k = 2 ** (z - DEM_SRC.gsi10b.zmax), pz = DEM_SRC.gsi10b.zmax;
-      const pe = await map3dDem10b(pz, Math.floor(x / k), Math.floor(y / k), signal);
-      return pe ? map3dCropElev(pe, 256, k, x % k, y % k) : null;
-    }
+    if (r5.blob) { const e = await map3dDecode(r5.blob); if (e) return e; }
+    else if (r5.missing) csMissMark([key5]);
+    else if (!csMissAny([key5]) && !areaMissHas([key5])) throw map3dNetError();   // 圏外：5A が無いと記録した所だけ 10B
   }
-  return map3dDem10b(z, x, y, signal);
+  return map3dTenAt(z, x, y);
+}
+/* 5A のタイルの中の欠けを 10B で補う（v4.225.0）。5A は山の斜面でも広く欠ける（西吾妻：1枚の9割・縁の高低差 400m 超）。
+   map3dFillGaps だけだと欠けを平らに埋めて崖になる。
+   そのまま貼ると継ぎ目に 5A と 10B の差（多くは数m・大きい所で 40m ほど）の段ができるので、縁の差を欠けの中へ広げながら
+   MAP3D_BLEND 画素で 0 にする。10B も欠けの所（湖・海）は NaN のまま残し、map3dFillGaps に任せる。elev は書き換える */
+const MAP3D_BLEND = 32;
+function map3dPatchGaps(elev, ten, n) {
+  const N = n * n, gap = new Uint8Array(N), diff = new Float32Array(N), done = new Uint8Array(N);
+  let front = [];
+  for (let i = 0; i < N; i++) {
+    if (elev[i] === elev[i]) { if (ten[i] === ten[i]) { diff[i] = elev[i] - ten[i]; done[i] = 1; } }
+    else if (ten[i] === ten[i]) gap[i] = 1;
+  }
+  const around = (i, f) => { const x = i % n; if (x > 0) f(i - 1); if (x < n - 1) f(i + 1); if (i >= n) f(i - n); if (i < N - n) f(i + n); };
+  for (let i = 0; i < N; i++) if (gap[i]) { let edge = false; around(i, j => { if (done[j]) edge = true; }); if (edge) front.push(i); }
+  const seen = new Uint8Array(N);
+  for (const i of front) seen[i] = 1;
+  for (let d = 1; d < MAP3D_BLEND && front.length; d++) {     // 縁から1画素ずつ。差は、決まっている隣の平均
+    const next = [];
+    for (const i of front) { let s = 0, c = 0; around(i, j => { if (done[j]) { s += diff[j]; c++; } }); diff[i] = s / c; }
+    const t = 1 - d / MAP3D_BLEND, w = t * t * (3 - 2 * t);
+    for (const i of front) { done[i] = 1; elev[i] = ten[i] + diff[i] * w; around(i, j => { if (gap[j] && !seen[j]) { seen[j] = 1; next.push(j); } }); }
+    front = next;
+  }
+  for (let i = 0; i < N; i++) if (gap[i] && !done[i]) elev[i] = ten[i];
 }
 /* 欠け（NaN）を埋める（v4.194.0）。地理院の標高は湖面も欠け（2^23）にしている：0m で埋めると湖の岸に崖が立つ（実機・猪苗代湖）。
    欠けの**つながった塊ごと**（4近傍）に、塊に接している陸の画素の最小値で埋める（湖→ほぼ湖面・海→浜の高さ）。
@@ -19518,6 +19555,11 @@ const MAP3D_GAP_UP = 6;   // 陸に接しない欠けを埋めるのに、親を
 async function map3dDemElevFilled(z, x, y) {
   let e = await map3dDemElev(z, x, y, undefined);
   e = e ? Float32Array.from(e) : new Float32Array(256 * 256).fill(NaN);   // 覚えの中身を書き換えない
+  if (z >= 13 && e.some(v => v !== v)) {
+    // 10B が取れない（圏外など）ときは今までの埋め方で出す。地形ごと消さない
+    const ten = await map3dTenAt(z, x, y).catch(() => null);
+    if (ten) map3dPatchGaps(e, ten, 256);
+  }
   if (!map3dFillGaps(e, 256)) return e;
   for (let d = 1; d <= MAP3D_GAP_UP && z - d >= 0; d++) {
     const pz = Math.min(z - d, DEM_SRC.gsi10b.zmax), k = 2 ** (z - pz);
@@ -19535,7 +19577,7 @@ const map3dParentCache = new Map();
 function map3dParentFilled(z, x, y) {
   const key = `${z}/${x}/${y}`;
   if (map3dParentCache.has(key)) return map3dParentCache.get(key);
-  const p = map3dDem10b(z, x, y, undefined).then(pe => {
+  const p = map3dTen(z, x, y).then(pe => {
     if (!pe) return null;
     const e = Float32Array.from(pe);
     return map3dFillGaps(e, 256) ? null : e;
