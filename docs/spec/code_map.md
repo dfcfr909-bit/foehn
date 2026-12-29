@@ -576,6 +576,7 @@ ADR-0011 と同じ形になる。`setWxSource` の帯がその唯一の歯止め
 | `tripOnFix(lat, lon, acc)` / `tripPlan(points)` / `tripPath` / `tripAhead` | 山行の地図（#307・ADR-0031）の範囲。測位のたびに `gpxOnPosition` から呼ばれ、300m 動くごとに足す | `renderAreaPanel` の下 |
 | `tripWant` / `tripRun` / `tripRoom` / `tripDrop` / `tripLoad` / `tripCheckBox` / `tripSum` | 台帳（IndexedDB `foehn-trips`）に書く→取る→上限で古い山行から消す・箱との突き合わせ | 同上 |
 | `tripRouteTap(rid)` / `tripBtnText` / `tripPaint` / `renderTripPanel` | ルートの「地図を保存」とレイヤーパネルの「山行の地図」 | 同上 |
+| `savedMapCells(have)` / `savedMapSync(now)` / `savedMapRead` / `savedMapPaint` / `SavedMapLayerClass` | 保存済みの地図の色（#307 第3段）。箱の URL から升を判定し、canvas のタイルに塗る。`tripPaint` と保存・削除の終わりから呼ばれる（待たせない・例外を投げない） | `renderTripPanel` の下 |
 | `formatBytes(n)` | 表示整形 | 約 5858 |
 
 SW 側の実装は `sw.js` → `pwa.md`

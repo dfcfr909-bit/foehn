@@ -2955,7 +2955,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.228.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.229.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -7498,6 +7498,10 @@ const MAP_OVERLAYS = [
      ⚠ attribution は持たせない。出典は osmAttribution が OSM の下地・施設とまとめて1つにする（重ねて出さない） */
   { id: 'peaks', name: '山名（OSM）', kind: 'peaks', opacity: 0.95,
     note: '山頂の▲と名前・標高。押すとその山へ寄り、標高と山域を出す。z10 から' },
+  /* 保存済みの地図（#307 第3段・v4.229.0）。圏外で標準地図が出る範囲を塗る（savedMapCells）。配信元も出典も無い。
+     ⚠ 保存は z16 までなので、z17 以上では塗らない（maxZoom。塗ると「出る」と読めてしまう） */
+  { id: 'savedMap', name: '保存済みの地図', kind: 'savedMap', opacity: 0.45, maxZoom: 16,
+    note: '「地図を保存」「山域の保存」で端末に入れた範囲。圏外で出るのは下地が標準地図のときの z16 まで。見ただけの範囲は、容量を超えると古い順に消えるので塗らない' },
   { id: 'rrimLike',  name: '赤色立体図風', composite: true, opacity: 0.70,
     minNativeZoom: 3, maxNativeZoom: 15, attribution: '地理院タイル（陰影起伏図・傾斜量図）',
     note: '陰影起伏図に傾斜量図を乗算合成' },
@@ -8882,6 +8886,11 @@ function applyOverlays() {
       addTimedTileLayer(def, item.opacity);
     } else if (def.kind === 'amedas' || def.kind === 'windArrows' || def.kind === 'snowHint' || def.kind === 'thunderHint' || def.kind === 'windFlow' || def.kind === 'windFlowGL' || def.kind === 'areas' || def.kind === 'poi' || def.kind === 'peaks') {
       weatherPointsDirty = true;             // 点で描くものは再描画で載せる
+    } else if (def.kind === 'savedMap') {
+      const pane = overlayPane(def.id, 340 + Math.min(idx, 9));
+      // ＋0.499：縮尺は端数になる。下地が z16 のタイルを使う 16.5 未満まで、色も残す
+      overlayTileLayers[def.id] = new (SavedMapLayerClass())(tileOpts(def, { pane, opacity: item.opacity, maxZoom: def.maxZoom + 0.499 })).addTo(leafletMap);
+      savedMapNote(); savedMapSync(true);
     } else if (def.kind === 'windDown') {
       // ⚠ isBlendable の分岐より前に置く（url が無い）。中身は wdSync が貼る（鍵が同じでも、作り直したこの層へ貼り直す）
       const pane = overlayPane(def.id, 340 + Math.min(idx, 9));
@@ -13859,6 +13868,7 @@ function openMap() {
       leafletMap.on('move zoom zoomend', updateMeSpotlight);
       // 縮尺は倍率だけでなく緯度でも変わるので、動かしたときも測り直す
       leafletMap.on('moveend zoomend', updateMapScale);
+      leafletMap.on('zoomend', savedMapNote);
       leafletMap.on('zoomend', updateCiZoomNote);   // CIマップの「拡大すると表示」（#202）
       applyBaseLayer();
       applyOverlays();
@@ -13887,6 +13897,7 @@ function openMap() {
     refreshTileCacheUsage();
     // 閉じている間に古くなっているので、開いた時点で一度貼り直す
     refreshWeatherLayers();
+    savedMapSync(true);      // 閉じている間に保存が進んでいることがある
     startWxRefresh();
     gpxOnMapReady();
   }
@@ -14493,7 +14504,7 @@ function renderLayerPanel() {
           <span class="layer-ov-name">${escapeHtml(o.name)}${o.unverified ? ' <em>要確認</em>' : ''}
             ${o.note ? `<span class="layer-ov-note">${escapeHtml(o.note)}</span>` : ''}
             <span class="layer-status" data-id="${o.id}">${escapeHtml(st)}</span></span>
-        </button>${o.id === 'amedas' && on ? amedasElementChips() : ''}${o.id === 'satellite' && on ? satBandChips() : ''}${(o.id === 'windArrows' || o.id === 'windFlow' || o.id === 'windFlowGL') && on ? windModeChips() : ''}${o.id === 'windFlowGL' && on ? windFlowSettings() : ''}${o.id === 'snowHint' && on ? snowHintLegend() : ''}${o.id === 'thunderHint' && on ? thunderHintLegend() : ''}${o.id === 'poi' && on ? poiTypeChips() : ''}${o.id === 'windExp' && on ? windExpSettings() : ''}${o.id === 'windDown' && on ? windDownSettings() : ''}
+        </button>${o.id === 'amedas' && on ? amedasElementChips() : ''}${o.id === 'satellite' && on ? satBandChips() : ''}${(o.id === 'windArrows' || o.id === 'windFlow' || o.id === 'windFlowGL') && on ? windModeChips() : ''}${o.id === 'windFlowGL' && on ? windFlowSettings() : ''}${o.id === 'snowHint' && on ? snowHintLegend() : ''}${o.id === 'thunderHint' && on ? thunderHintLegend() : ''}${o.id === 'poi' && on ? poiTypeChips() : ''}${o.id === 'windExp' && on ? windExpSettings() : ''}${o.id === 'windDown' && on ? windDownSettings() : ''}${o.id === 'savedMap' && on ? savedMapLegend() : ''}
         <div class="layer-ov-op">
           ${on && isBlendable(o) ? blendChips(o.id) : ''}
           <input type="range" min="0" max="100" step="1" value="${Math.round(op * 100)}"
@@ -15350,7 +15361,7 @@ async function saveArea(fav) {
   } finally {
     areaJob.running = null;
     areaJob.text = stopped || '保存しました';
-    renderAreaPanel();
+    renderAreaPanel(); savedMapSync(true);
   }
 }
 // 山域を消す。ほかの山域と重なるタイルは残す
@@ -15365,7 +15376,7 @@ async function deleteArea(id) {
   if (!res) { alert('削除できませんでした（アプリを開き直してから、もう一度）'); return; }
   storeSavedAreas(list.filter(a => a.id !== id));
   areaJob.text = '';
-  renderAreaPanel();
+  renderAreaPanel(); savedMapSync(true);
 }
 function renderAreaPanel() {
   const box = document.getElementById('layer-areas');
@@ -15640,7 +15651,7 @@ async function tripRun() {
     giveUp(null, '保存できませんでした（端末の保存領域を開けません）', false);
   }
   tripState.running = false;
-  tripPaint(); renderTripPanel();
+  tripPaint(); renderTripPanel(); savedMapSync(true);
 }
 // 次の束を入れる余裕を作る。→ 止める理由（空文字なら続ける）
 async function tripRoom(id) {
@@ -15720,6 +15731,7 @@ function tripPaint() {
   document.querySelectorAll('[data-trip]').forEach(b => { b.textContent = tripBtnText(b.dataset.trip); });
   const st = document.getElementById('trip-status');
   if (st) st.textContent = tripStatusText();
+  savedMapSync();
 }
 function tripStatusText() {
   const n = tripBytes();
@@ -15776,10 +15788,111 @@ async function renderTripPanel() {
       if (t.id === tripState.live) tripState.last = null;
       const ok = await tripDrop(t.id).catch(() => false);
       if (!ok) alert('消せませんでした（アプリを開き直してから、もう一度）');
-      tripPaint(); renderTripPanel();
+      tripPaint(); renderTripPanel(); savedMapSync(true);
     };
     row.append(del); box.append(row);
   });
+}
+
+/* ------ 保存済みの地図を色で出す（#307 第3段・v4.229.0） ------
+   標準地図 z16 の1枚（約500m四方）ごとに塗る。
+   ・塗る＝標準地図 z12〜16 がそろって箱にある（z16 とその親の4枚）。地形だけある所は塗らない
+   ・緑＝CS立体図風も描ける（csRenderTile の z15 と同じ条件：5A の9枚。どれかが 404 と分かっていれば z14 の 10B の9枚）／黄＝標準地図だけ
+   ・見るのは箱そのもの（山域の保存・山行の地図）。台帳と山域の記録は箱とずれることがある。見た範囲の控え（LRU）は数えない
+   ⚠ 箱を読むのは、レイヤーが入で地図を開いているときだけ。保存中は SAVED_MAP_GAP_MS に1回（iPhone は箱を開くのが遅い）
+   ⚠ 記録・案内・保存から呼ばれる。待たせない・例外を投げない */
+const SAVED_MAP_GAP_MS = 10000, SAVED_MAP_MIN_PX = 4;      // 引いても見つけられる大きさ
+const SAVED_MAP_COLOR = { full: '#00897b', map: '#fdd835' };
+const savedMap = { cells: null, sig: '', at: 0, timer: null, busy: false, again: 0, failed: false, any: false };
+async function savedMapUrls() {
+  const have = new Set();
+  for (const name of [AREA_CACHE_NAME, TRIP_CACHE_NAME]) {
+    if (await caches.has(name)) (await (await caches.open(name)).keys()).forEach(r => have.add(r.url));     // 無い箱を作らない
+  }
+  return have;
+}
+// 箱にある URL → Map('x/y'（z16）→ { x, y, full })
+function savedMapCells(have) {
+  const cells = new Map(), relief = new Map(), has = (src, z, x, y) => have.has(areaTile(src, z, x, y).url);
+  const nine = (src, z, x, y) => [-1, 0, 1].every(oy => [-1, 0, 1].every(ox => has(src, z, x + ox, y + oy)));
+  csMissAny([]);                       // 30日を過ぎた 404 の記録を先に落とす
+  const miss = csMissLoad();
+  const reliefAt = (x, y) => {         // z15
+    const k = `${x}/${y}`;
+    if (!relief.has(k)) {
+      const keys = [-1, 0, 1].flatMap(oy => [-1, 0, 1].map(ox => ciTileKey(15, x + ox, y + oy, 'gsi5a')));
+      relief.set(k, keys.some(q => miss[q]) || areaMissHas(keys) ? nine('gsi10b', 14, x >> 1, y >> 1) : nine('gsi5a', 15, x, y));
+    }
+    return relief.get(k);
+  };
+  have.forEach(url => {
+    const m = /\/xyz\/std\/16\/(\d+)\/(\d+)\.png$/.exec(url);
+    if (!m) return;
+    const x = +m[1], y = +m[2];
+    if ([15, 14, 13, 12].every(z => has('std', z, x >> (16 - z), y >> (16 - z)))) cells.set(`${x}/${y}`, { x, y, full: reliefAt(x >> 1, y >> 1) });
+  });
+  return cells;
+}
+function savedMapPaint(cv, { x, y, z }) {
+  const g = cv.getContext('2d'), s = 2 ** (z - 8), d = Math.max(s, SAVED_MAP_MIN_PX), off = (d - s) / 2;
+  g.clearRect(0, 0, 256, 256);
+  if (savedMap.cells) savedMap.cells.forEach(c => {
+    const px = c.x * s - x * 256 - off, py = c.y * s - y * 256 - off;
+    if (px >= 256 || py >= 256 || px + d <= 0 || py + d <= 0) return;
+    g.fillStyle = c.full ? SAVED_MAP_COLOR.full : SAVED_MAP_COLOR.map;
+    g.fillRect(px, py, d, d);
+  });
+}
+let savedMapLayerClass = null;
+function SavedMapLayerClass() {
+  if (!savedMapLayerClass) savedMapLayerClass = L.GridLayer.extend({
+    createTile(coords) {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 256;
+      savedMapPaint(cv, coords);
+      return cv;
+    },
+  });
+  return savedMapLayerClass;
+}
+// 箱を読み直して塗る。now：間をあけずに（入れた・開いた・保存や削除が終わった）
+function savedMapSync(now) {
+  if (!leafletMap || !isMapOpen() || !isOverlayOn('savedMap')) return;
+  if (savedMap.busy) { savedMap.again = Math.max(savedMap.again, now ? 2 : 1); return; }
+  if (savedMap.timer) { if (!now) return; clearTimeout(savedMap.timer); }
+  savedMap.timer = setTimeout(savedMapRead, now ? 0 : Math.max(0, savedMap.at + SAVED_MAP_GAP_MS - Date.now()));
+}
+async function savedMapRead() {
+  savedMap.timer = null;
+  if (!isMapOpen() || !isOverlayOn('savedMap')) return;      // 待っている間に閉じた・切った
+  savedMap.busy = true;
+  try {
+    const have = await savedMapUrls(), cells = savedMapCells(have), sig = [...cells].map(([k, c]) => k + (c.full ? '+' : '')).sort().join();
+    savedMap.failed = false; savedMap.any = have.size > 0;
+    if (!savedMap.cells || sig !== savedMap.sig) {
+      savedMap.cells = cells; savedMap.sig = sig;
+      const layer = overlayTileLayers.savedMap;
+      // 層を作り直さず、いまあるタイルに塗り直す（ちらつかせない）
+      if (layer) Object.values(layer._tiles || {}).forEach(t => savedMapPaint(t.el, t.coords));
+    }
+  } catch (e) { console.error(e); savedMap.failed = true; }
+  savedMap.busy = false; savedMap.at = Date.now();
+  savedMapNote();
+  if (savedMap.again) { const now = savedMap.again === 2; savedMap.again = 0; savedMapSync(now); }
+}
+// ⚠ 失敗も setLayerNote（赤い帯は「地図が取れていません」で、端末の中の話には合わない）
+function savedMapNote() {
+  if (!leafletMap || !isOverlayOn('savedMap')) return;
+  const text = savedMap.failed ? '端末の保存を読めませんでした（色は前に読めたときのもの）'
+    : !savedMap.cells ? '調べています…'
+    : !savedMap.any ? '保存した地図はまだありません'
+    : !savedMap.cells.size ? '色の付く範囲はまだありません（標準地図 z12〜16 がそろった所を塗ります）'
+    : Math.round(leafletMap.getZoom()) > findOverlay('savedMap').maxZoom ? '保存は z16 まで。少し引くと色が出ます' : '';
+  if (text) setLayerNote('savedMap', text); else clearLayerStatus('savedMap');
+}
+function savedMapLegend() {
+  const box = c => `<i style="display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-2px;margin-right:4px;background:${c}"></i>`;
+  return `<div class="sh-legend saved-map-legend"><span>${box(SAVED_MAP_COLOR.full)}標準地図＋CS立体図風・3Dの地形</span><span>${box(SAVED_MAP_COLOR.map)}標準地図だけ</span></div>`;
 }
 
 /* ------ 地名検索（Nominatim） ------ */
