@@ -698,6 +698,36 @@ await page.evaluate(() => closeMap3d());
   ok(L.wrap.t <= 0.5 && L.wrap.b >= L.vh - 0.5 && L.cv >= L.vh - 1, '★★横向きの 3D の地図は画面の高さいっぱい（上下の帯を置かない）', L);
   ok(L.wrap.w >= L.vw * 0.7, '★横向きの 3D の地図は幅の 7 割以上', L);
   ok(L.inView && L.bases, '★横向きでも ✕・下地・強調・追従・北70°・出典が画面の中にある', L);
+  /* 👁（v4.230.0）：地図と 👁 と出典だけ。もう一度押すと戻る。閉じたら覚えない */
+  const bareOf = p => p.evaluate(() => {
+    const seen = q => { const e = document.querySelector(q); if (!e) return false; const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
+    const box = q => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+    const eye = document.querySelector('#btn-map3d-bare'), e = eye.getBoundingClientRect(), hit = document.elementFromPoint(e.left + 24, e.top + 24);
+    return { left: ['#btn-map3d-close', '#map3d-bases', '#map3d-exag-row', '#btn-map3d-ov', '#btn-pano', '#btn-map3d-follow', '#btn-map3d-heading', '#map3d-panel', '#map3d-hint', '.maplibregl-ctrl-zoom-in'].filter(seen),
+      cv: box('#map3d-stage canvas'), foot: box('#map3d-foot'), eye: box('#btn-map3d-bare'), hit: eye.contains(hit), text: document.getElementById('map3d-foot').innerText, vw: innerWidth, vh: innerHeight, pressed: eye.getAttribute('aria-pressed') };
+  });
+  await pl.evaluate(() => toggleMap3dPanel(true));
+  await pl.evaluate(() => toggleMap3dPanel(false));
+  const before = await bareOf(pl);
+  await pl.tap('#btn-map3d-bare'); await pl.waitForTimeout(600);
+  const bare = await bareOf(pl);
+  await pl.screenshot({ path: path.join(ROOT, 'tests/smoke_map3d_bare.png') });
+  ok(before.hit && before.left.length >= 7, '横向きで 👁 が押せる', before);
+  ok(bare.left.length === 0 && bare.hit && bare.pressed === 'true', '★★★👁 で操作が全部消え、👁 は残る', bare);
+  ok(bare.cv[0] <= 0 && bare.cv[1] <= 0 && bare.cv[2] >= bare.vw && bare.cv[3] >= bare.vh, '★★★隠すと地図が画面いっぱいに広がる', bare);
+  ok(/地理院タイル/.test(bare.text) && bare.foot[3] <= bare.vh + 1 && bare.foot[1] >= bare.vh - 60 && bare.foot[2] <= bare.eye[0], '★★★出典は消さず、地図の下端に小さく出す（👁 と重ならない）', bare);
+  await pl.tap('#btn-map3d-bare'); await pl.waitForTimeout(400);
+  const again = await bareOf(pl);
+  ok(again.left.join() === before.left.join() && again.cv.join() === before.cv.join(), '★★もう一度押すと元どおり', { before, again });
+  // 縦向き・出典がいちばん長いとき
+  await pl.setViewportSize({ width: 393, height: 800 }); await pl.waitForTimeout(400);
+  await pl.evaluate(() => { ['roads', 'ciMapTochigi', 'csmapTochigi', 'csLike', 'relief', 'slope'].forEach(id => { if (!map3dOvOn(id)) toggleMap3dOv(id); }); });
+  await pl.tap('#btn-map3d-bare'); await pl.waitForTimeout(500);
+  const tall = await bareOf(pl);
+  await pl.screenshot({ path: path.join(ROOT, 'tests/smoke_map3d_bare_p.png') });
+  ok(tall.left.length === 0 && tall.hit && tall.cv[2] >= 393 && tall.cv[3] >= 800 && tall.foot[3] <= 801 && (tall.foot[2] <= tall.eye[0] || tall.foot[1] >= tall.eye[3]), '★★縦向きでも同じ（出典が長くても 👁 と重ならない）', tall);
+  const re = await pl.evaluate(() => { closeMap3d(); return [document.getElementById('map3d-overlay').classList.contains('bare'), document.getElementById('btn-map3d-bare').getAttribute('aria-pressed')]; });
+  ok(re.join() === 'false,false', '★閉じたら隠した状態を覚えない', re);
   await ctxL.close();
 }
 

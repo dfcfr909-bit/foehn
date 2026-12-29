@@ -2432,6 +2432,27 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
 }
 .map3d-float-btn.active { background: #1a73e8; color: #fff; border-color: #fff; }
 .map3d-float-btn[hidden] { display: none; }
+/* 3D の 👁（v4.230.0・利用者の指定）。地図と 👁 と出典だけにする。知らせ（#map3d-msg）は残す。
+   ⚠ 出典は利用条件なので消さない。地図の下端に小さく載せる。⚠ 縦向き・横向き・PC のどの並びからでも、地図を全面にする */
+#btn-map3d-bare { pointer-events: auto; width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 2px solid var(--border); background: var(--surface); cursor: pointer; box-shadow: 0 1px 6px rgba(0,0,0,0.3); }
+#btn-map3d-bare svg { width: 40px; height: 40px; display: block; margin: auto; }
+#btn-map3d-bare .dc-eye { fill: none; stroke: var(--text); stroke-width: 2; }
+#btn-map3d-bare .dc-pupil { fill: var(--text); }
+#btn-map3d-bare .dc-slash { display: none; stroke: var(--surface); stroke-width: 2.4; stroke-linecap: round; }
+#btn-map3d-bare[aria-pressed="true"] { background: var(--text); border-color: var(--text); }
+#btn-map3d-bare[aria-pressed="true"] .dc-eye { stroke: var(--surface); }
+#btn-map3d-bare[aria-pressed="true"] .dc-pupil { fill: var(--surface); }
+#btn-map3d-bare[aria-pressed="true"] .dc-slash { display: inline; }
+#map3d-overlay.open.bare { display: block; }
+#map3d-overlay.bare :is(#map3d-header, #map3d-bases, #map3d-exag-row, #map3d-panel, #btn-map3d-ov, #btn-pano, #btn-map3d-follow, #btn-map3d-heading, #map3d-hint, .maplibregl-ctrl-top-right) { display: none; }
+#map3d-overlay.bare #map3d-wrap { position: absolute; inset: 0 0 calc(-1 * var(--map3d-gap, 0px)); border: none; }
+#map3d-overlay.bare #map3d-float { right: calc(10px + var(--sa-right)); }
+#map3d-overlay.bare #map3d-foot {
+  position: absolute; z-index: 3; left: calc(6px + var(--sa-left)); bottom: calc(4px + var(--sa-bottom)); pointer-events: none;
+  width: fit-content; max-width: calc(100% - 78px - var(--sa-left) - var(--sa-right));      /* 👁 の左まで */
+  padding: 1px 6px; border: none; border-radius: 6px; font-size: 9px; line-height: 1.35; color: #1d2a33; background: rgba(255,255,255,0.78);
+}
+#map3d-overlay.bare #map3d-foot a { color: inherit; pointer-events: auto; }
 /* ⚠ スマホの横向き（低い画面）ではボタン列が画面に収まらず、末尾の「隠す」ボタンが押せなくなる・出典の帯と重なる。
    v4.193.0 では横向きで 3D の入口を隠していた。v4.196.0 から、3D だけを列の左の2列目（「レイヤー」の左隣）へ回して出す。
    ・order で 3D を最後にし、列の高さを 6 個ぶん（レイヤー＋丸5つ＝294px・7個は 344px）で折り返す → 3D だけが2列目に出る
@@ -2955,7 +2976,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.229.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.230.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -3296,6 +3317,9 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
       <div id="map3d-float">
         <button id="btn-map3d-heading" class="map3d-float-btn" onclick="map3dBackToHeading()" hidden>進行方向を上に</button>
         <button id="btn-map3d-follow" class="map3d-float-btn" onclick="toggleMap3dFollow()" aria-pressed="false">現在地を追従</button>
+        <button id="btn-map3d-bare" onclick="toggleMap3dBare()" aria-pressed="false" aria-label="地図以外を隠す" title="地図以外を隠す">
+          <svg viewBox="0 0 44 44" aria-hidden="true"><path class="dc-eye" d="M8 22 C13 14 31 14 36 22 C31 30 13 30 8 22 Z"/><circle class="dc-pupil" cx="22" cy="22" r="4"/><line class="dc-slash" x1="11" y1="33" x2="33" y2="11"/></svg>
+        </button>
       </div>
     </div>
     <div id="map3d-exag-row">
@@ -3305,7 +3329,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
       <button id="btn-map3d-peaks" class="map3d-base" style="flex:0 0 auto;padding:0 10px" onclick="toggleMap3dPeaks()" aria-pressed="true">山名</button>
       <button id="btn-map3d-reset" class="map3d-base" style="flex:0 0 auto;padding:0 10px" onclick="resetMap3dView()">北・70°</button>
     </div>
-    <div id="map3d-foot">地理院タイル（標高タイル<span id="map3d-credit-sep">・</span><span id="map3d-credit-base">標準地図</span>）<span id="map3d-credit-osm" hidden>・地図 <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></span><span id="map3d-credit-ov"></span><span id="map3d-credit-peaks"></span>。2本指で傾ける・回す</div>
+    <div id="map3d-foot">地理院タイル（標高タイル<span id="map3d-credit-sep">・</span><span id="map3d-credit-base">標準地図</span>）<span id="map3d-credit-osm" hidden>・地図 <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></span><span id="map3d-credit-ov"></span><span id="map3d-credit-peaks"></span><span id="map3d-hint">。2本指で傾ける・回す</span></div>
   </div>
 
   <!-- 眺め（いまいる所から見える山）。3D の画面から開く -->
@@ -20839,6 +20863,16 @@ function map3dFitScreen() {
 function map3dFitFoot() {
   document.getElementById('map3d-wrap').style.setProperty('--map3d-foot', document.getElementById('map3d-foot').offsetHeight + document.getElementById('map3d-exag-row').offsetHeight + 'px');
 }
+// 👁：地図と出典だけにする／戻す（隠すものは CSS の #map3d-overlay.bare）。閉じたら戻す（2D の 👁 と同じく覚えない）
+function toggleMap3dBare(on) {
+  const ov = document.getElementById('map3d-overlay'), b = document.getElementById('btn-map3d-bare');
+  if (typeof on !== 'boolean') on = !ov.classList.contains('bare');
+  if (on) toggleMap3dPanel(false);
+  ov.classList.toggle('bare', on);
+  b.setAttribute('aria-pressed', String(on));
+  b.title = on ? '操作を戻す' : '地図以外を隠す'; b.setAttribute('aria-label', b.title);
+  if (ov.classList.contains('open')) map3dFitFoot();
+}
 window.addEventListener('resize', () => { if (isMap3dOpen()) { map3dFitScreen(); map3dFitFoot(); } });
 async function openMap3d() {
   const ov = document.getElementById('map3d-overlay');
@@ -20898,7 +20932,7 @@ async function openMap3d() {
 }
 function closeMap3d() {
   if (panoState.open) closePano();
-  toggleMap3dPanel(false);
+  toggleMap3dPanel(false); toggleMap3dBare(false);
   document.getElementById('map3d-overlay').classList.remove('open'); document.documentElement.classList.remove('map3d-on');
   // WebGL の文脈を返す（iOS は同時に持てる数が少ない。風の粒子の WebGL と取り合わない）
   if (map3dState.map) { try { map3dState.map.remove(); } catch (e) { /* 消えていれば良い */ } map3dState.map = null; }

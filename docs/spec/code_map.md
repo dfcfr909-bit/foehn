@@ -774,6 +774,7 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | 名前 | 役割 |
 |---|---|
 | `MAP3D_LIB` / `MAP3D_CSS` / `MAP3D_BASES` / `map3dState` | 部品の場所（押したときだけ import）／下地は地理院の3つ・衛星画像（Esri）・OSM（ベクトル）／開いている地図・部品・下地・強調 |
+| `toggleMap3dBare(on)` | 3D の 👁。地図と出典だけにする／戻す（隠すものは CSS の `#map3d-overlay.bare`） |
 | `openMap3d()` / `closeMap3d()` / `isMap3dOpen()` | 開く（WebGL・部品の読み込み・Leaflet の中心とズーム −1）／閉じる（`map.remove()`） |
 | `setMap3dBase(id)` / `setMap3dExag(v)` / `resetMap3dView()` | 下地の切り替え（`setTiles`）／高さの強調（`sotoki.map3d` に覚える）／北を上・傾き 70° に戻す |
 | `map3dLoadLib()` | `import()` と css の `<link>`。初回に `addProtocol('gsidem'／'gsimap')` |
