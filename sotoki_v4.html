@@ -2320,7 +2320,7 @@ html, body {
 #pano-side #pano-eye { width: 58px; border-radius: 12px; font-size: 13px; }
 #pano-side #pano-eye.up, #pano-side #pano-cam.up, #pano-side #pano-xray.up { background: var(--text); color: #fff; border-color: #fff; }
 /* iPhone で画面の高さが端末より短く扱われることがあり、裏の背景が下に出る（実機 v4.210.0）→ 開いている間は地面の色にしてつなげる */
-html.pano-on, html.pano-on body { background: #4e6242; }
+html.pano-on, html.pano-on body { background: #4e6242 !important; }
 #pano-msg { position: absolute; left: 10px; right: 64px; top: calc(62px + var(--sa-top)); background: rgba(255,255,255,.94); color: #1d2a33; border-radius: 10px; padding: 7px 10px; font-size: 12.5px; }
 #pano-msg:empty { display: none; }
 #pano-side { position: absolute; right: calc(10px + var(--sa-right, 0px)); bottom: calc(150px + var(--sa-bottom)); display: flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -2377,6 +2377,31 @@ html.pano-on, html.pano-on body { background: #4e6242; }
   pointer-events: auto; min-height: 48px; padding: 0 16px; border-radius: 24px;
   border: 2px solid var(--border); background: var(--surface); color: var(--text);
   font-size: 14px; font-weight: 700; font-family: var(--font-ui); cursor: pointer; box-shadow: 0 1px 6px rgba(0,0,0,0.3);
+}
+/* 地図を画面の上下いっぱいに広げ、操作は上に浮かせる（v4.218.0・利用者の指定。上下の白い帯をやめる）。スマホの縦向きだけ（横向きは末尾の @media の右の列、PC・タブレットは上下の帯のまま）。
+   #app（高さ 100dvh・はみ出しは切る）の外へ出すため fixed にする。
+   ⚠ iPhone のホーム画面アプリは画面の高さが端末より短く扱われ、下に裏の背景が出る → 地図だけを --map3d-gap ぶん下へ伸ばす（map3dFitScreen）。
+     操作は伸ばした所に置かない（描かれない端末だと押せなくなる）。描かれなかったときは html の背景色でつなぐ */
+@media (orientation: portrait) and (max-width: 600px) {
+  #map3d-overlay { position: fixed; }
+  html.map3d-on, html.map3d-on body { background: #8b9882; }
+  html.pano-on #map3d-overlay { visibility: hidden; }   /* 下へ伸ばした地図を、山座同定の下にのぞかせない */
+  #map3d-wrap { position: absolute; inset: 0 0 calc(-1 * var(--map3d-gap, 0px)); }
+  #map3d-header, #map3d-bases, #map3d-exag-row, #map3d-foot { position: relative; z-index: 3; pointer-events: none; }
+  #map3d-header > *, #map3d-bases > *, #map3d-exag-row, #map3d-foot a { pointer-events: auto; }
+  #map3d-header { position: absolute; top: calc(8px + var(--sa-top)); right: 10px; padding: 0; border: none; }
+  #map3d-header h2 { display: none; }
+  #btn-map3d-close { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 18px; font-weight: 700; background: rgba(255,255,255,0.94); box-shadow: 0 1px 5px rgba(0,0,0,0.3); }
+  #map3d-bases { gap: 6px; padding: calc(8px + var(--sa-top)) 62px 0 10px; }
+  #map3d-bases .map3d-base { min-height: 44px; border-radius: 22px; padding: 0 2px; }
+  #map3d-bases .map3d-base:not(.active) { background: rgba(255,255,255,0.9); color: var(--text); }
+  #map3d-exag-row { margin: auto 10px 0; padding: 4px 6px 4px 14px; border-radius: 26px; background: rgba(255,255,255,0.86); color: var(--text); }
+  #map3d-exag-row .map3d-base { border-radius: 20px; }
+  #map3d-foot { padding: 4px 14px calc(4px + var(--sa-bottom)); border: none; font-size: 10px; line-height: 1.35; color: #1d2a33; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 4px #fff; }
+  #map3d-foot a { color: inherit; }
+  #map3d-msg { top: calc(62px + var(--sa-top)); right: 62px; }
+  #map3d-stage .maplibregl-ctrl-top-right { top: calc(58px + var(--sa-top)); }
+  #btn-pano, #map3d-float { bottom: calc(112px + var(--sa-bottom) + var(--map3d-gap, 0px)); }
 }
 .map3d-float-btn.active { background: #1a73e8; color: #fff; border-color: #fff; }
 .map3d-float-btn[hidden] { display: none; }
@@ -2901,7 +2926,7 @@ html.pano-on, html.pano-on body { background: #4e6242; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.217.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.218.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -19829,8 +19854,16 @@ function map3dStyle() {
   };
 }
 function isMap3dOpen() { const el = document.getElementById('map3d-overlay'); return !!el && el.classList.contains('open'); }
+/* ホーム画面アプリの縦向きで、画面の高さが端末より短いぶん（下に裏の背景が出る所）を --map3d-gap に入れる。ブラウザの中では 0（下はブラウザの帯） */
+function map3dFitScreen() {
+  const app = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const gap = app && innerHeight > innerWidth && Math.abs(screen.width - innerWidth) < 2 ? screen.height - innerHeight : 0;
+  document.documentElement.style.setProperty('--map3d-gap', (gap > 0 && gap <= 80 ? gap : 0) + 'px');
+}
+window.addEventListener('resize', () => { if (isMap3dOpen()) map3dFitScreen(); });
 async function openMap3d() {
   const ov = document.getElementById('map3d-overlay');
+  map3dFitScreen(); document.documentElement.classList.add('map3d-on');
   if (map3dState.map) { ov.classList.add('open'); return; }
   // 読み込み中に閉じて押し直したとき：開いて待つ（読み込みが終われば下の続きで地図ができる）
   if (map3dState.opening) { ov.classList.add('open'); map3dMsg('読み込み中…'); return; }
@@ -19886,7 +19919,7 @@ async function openMap3d() {
 }
 function closeMap3d() {
   if (panoState.open) closePano();
-  document.getElementById('map3d-overlay').classList.remove('open');
+  document.getElementById('map3d-overlay').classList.remove('open'); document.documentElement.classList.remove('map3d-on');
   // WebGL の文脈を返す（iOS は同時に持てる数が少ない。風の粒子の WebGL と取り合わない）
   if (map3dState.map) { try { map3dState.map.remove(); } catch (e) { /* 消えていれば良い */ } map3dState.map = null; }
   // 3D の追従だけやめる。2D の追跡・ヘディングアップはそのまま

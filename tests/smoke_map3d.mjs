@@ -577,6 +577,36 @@ const again = await page.evaluate(() => isMap3dOpen());
 ok(again, '★閉じたあともう一度開ける');
 await page.evaluate(() => closeMap3d());
 
+/* ============ 4.9 縦向き：地図は上下いっぱい、操作は浮かせる（v4.218.0） ============ */
+{
+  const ctxP = await browser.newContext({ viewport: { width: 393, height: 800 }, screen: { width: 393, height: 852 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  const pp = await ctxP.newPage(); pp.on('pageerror', e => errors.push('縦向き: ' + e.message));
+  await pp.route('**/*', routeAll);
+  await pp.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); localStorage.setItem('sotoki_last', JSON.stringify({ lat: 36.9, lon: 139.2, name: 'テスト' })); });
+  await pp.goto('https://sotoki.test/'); await pp.waitForTimeout(900);
+  await pp.addStyleTag({ content: ':root { --sa-top: 59px !important; --sa-bottom: 34px !important; }' });
+  await pp.evaluate(() => { openMap(); openMap3d(); });
+  await pp.waitForFunction(() => !!map3dState.map, null, { timeout: 15000 }).catch(() => {});
+  await pp.evaluate(() => setMap3dBase('osm')); await pp.waitForTimeout(1500);   // 出典がいちばん長い
+  const M = await pp.evaluate(() => {
+    const sels = ['#btn-map3d-close', '.map3d-base[data-base=std]', '.map3d-base[data-base=osm]', '#btn-pano', '#btn-map3d-follow', '#map3d-exag', '#btn-map3d-peaks', '#btn-map3d-reset', '.maplibregl-ctrl-zoom-in', '.maplibregl-ctrl-compass', '#map3d-credit-osm a'];
+    const hit = sels.filter(q => { const e = document.querySelector(q), b = e.getBoundingClientRect(), t = document.elementFromPoint(b.left + Math.min(b.width / 2, 12), b.top + b.height / 2); return !(t && (t === e || e.contains(t)) && b.top >= 59 && b.bottom <= innerHeight - 30); });
+    const c = document.querySelector('#map3d-stage canvas').getBoundingClientRect(), mid = document.elementFromPoint(innerWidth / 2, innerHeight * 0.35), foot = document.getElementById('map3d-foot').getBoundingClientRect(), row = document.getElementById('map3d-exag-row').getBoundingClientRect(), pano = document.getElementById('btn-pano').getBoundingClientRect();
+    return { hit, c: [c.top, c.bottom, c.left, c.right], vh: innerHeight, mid: mid && mid.tagName, foot: [foot.top, foot.bottom], row: [row.top, row.bottom], pano: pano.bottom };
+  });
+  await pp.screenshot({ path: path.join(ROOT, 'tests/smoke_map3d_portrait.png') });
+  ok(M.c[0] <= 0.5 && Math.abs(M.c[1] - 852) < 1 && M.c[2] <= 0.5 && M.c[3] >= 392.5, '★★縦向きの 3D の地図は、上は時計の裏から下は端末の下端まで（画面の高さが短く扱われたぶんも）', M);
+  ok(M.hit.length === 0 && M.mid === 'CANVAS', '★★浮かせた操作と出典のリンクは全部押せて、地図の真ん中は指で動かせる', M);
+  ok(M.pano <= M.row[0] && M.row[1] <= M.foot[0] + 0.5, '★下の操作・強調・出典が重ならない', M);
+  await pp.evaluate(() => closeMap3d()); ok(await pp.evaluate(() => !document.documentElement.classList.contains('map3d-on')), '★閉じたら背景の色を戻す');
+  await ctxP.close();
+  // PC・タブレットは上下の帯のまま（題名が見え、柱の両側を塗らない）
+  const pc = await browser.newPage({ viewport: { width: 1280, height: 800 } }); await pc.route('**/*', routeAll); await pc.goto('https://sotoki.test/'); await pc.waitForTimeout(600);
+  const D = await pc.evaluate(() => { const bg = () => getComputedStyle(document.documentElement).backgroundColor, a = bg(); openMap(); openMap3d(); const w = document.getElementById('map3d-wrap').getBoundingClientRect(); return { same: a === bg(), h2: document.querySelector('#map3d-header h2').offsetHeight, top: w.top, bottom: w.bottom }; });
+  ok(D.same && D.h2 > 0 && D.top > 60 && D.bottom < 740, '★★PC の 3D は変えない', D);
+  await pc.close();
+}
+
 /* ============ 5. スマホの横向き（v4.196.0） ============
    ⚠ 480px の柱に入れると左右に 2D の地図が枠のように残り、上下の帯で地図が 4 割ほどの高さになった（実機）。
    全幅にし、操作は右の細い列へ。地図は画面の高さいっぱい */
