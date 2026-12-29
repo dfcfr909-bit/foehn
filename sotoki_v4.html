@@ -2301,7 +2301,12 @@ html, body {
 #btn-pano { position: absolute; left: 10px; bottom: 12px; z-index: 3; }
 #pano-overlay { position: fixed; inset: 0; z-index: 420; display: none; flex-direction: column; background: #eef4f8; color: var(--text); }
 #pano-overlay.open { display: flex; }
-#pano-cv { flex: 1; min-height: 0; width: 100%; touch-action: none; display: block; }
+#pano-view { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+#pano-cv, #pano-video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#pano-cv { touch-action: none; }
+#pano-video { object-fit: cover; background: #000; visibility: hidden; }
+#pano-overlay.cam #pano-video { visibility: visible; }
+#pano-overlay.cam #pano-at:not(:empty) { flex: 0 1 auto; margin-right: auto; background: rgba(255,255,255,.92); border-radius: 10px; padding: 4px 8px; }
 #pano-top { position: absolute; left: calc(10px + var(--sa-left)); right: calc(10px + var(--sa-right, 0px)); top: calc(8px + var(--sa-top)); display: flex; align-items: center; gap: 8px; pointer-events: none; }
 #pano-dir { background: rgba(255,255,255,.92); color: #1d2a33; border-radius: 10px; padding: 6px 10px; font-size: 16px; white-space: nowrap; }
 #pano-at { flex: 1; min-width: 0; font-size: 11.5px; color: #1d2a33; }
@@ -2309,7 +2314,7 @@ html, body {
 #pano-side button { line-height: 1; padding: 0; }
 #pano-side small { display: block; margin-top: 3px; font-size: 10px; font-weight: 700; }
 #pano-side #pano-eye { width: 58px; border-radius: 12px; font-size: 13px; }
-#pano-side #pano-eye.up { background: var(--text); color: #fff; border-color: #fff; }
+#pano-side #pano-eye.up, #pano-side #pano-cam.up { background: var(--text); color: #fff; border-color: #fff; }
 /* iPhone で画面の高さが端末より短く扱われることがあり、裏の背景が下に出る（実機 v4.210.0）→ 開いている間は地面の色にしてつなげる */
 html.pano-on, html.pano-on body { background: #4e6242; }
 #pano-msg { position: absolute; left: 10px; right: 64px; top: calc(62px + var(--sa-top)); background: rgba(255,255,255,.94); color: #1d2a33; border-radius: 10px; padding: 7px 10px; font-size: 12.5px; }
@@ -2889,7 +2894,7 @@ html.pano-on, html.pano-on body { background: #4e6242; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.211.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.212.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -3235,15 +3240,16 @@ html.pano-on, html.pano-on body { background: #4e6242; }
 
   <!-- 眺め（いまいる所から見える山）。3D の画面から開く -->
   <div id="pano-overlay">
-    <canvas id="pano-cv" aria-label="見える山の眺め"></canvas>
+    <div id="pano-view"><video id="pano-video" playsinline muted autoplay aria-hidden="true"></video><canvas id="pano-cv" aria-label="見える山の眺め"></canvas></div>
     <div id="pano-top"><b id="pano-dir"></b><span id="pano-at"></span><button type="button" id="pano-close" onclick="closePano()" aria-label="閉じる">✕</button></div>
     <div id="pano-msg" role="status"></div>
     <div id="pano-side">
+      <button type="button" id="pano-cam" onclick="panoCamToggle()" aria-pressed="false">📷<small>カメラ</small></button>
       <button type="button" onclick="panoZoom(1 / 1.4)" aria-label="拡大">＋<small>拡大</small></button><button type="button" onclick="panoZoom(1.4)" aria-label="縮小">−<small>縮小</small></button>
       <button type="button" onclick="panoEye(1)" aria-label="目の高さを上げる">▲<small>高く</small></button><button type="button" id="pano-eye" onclick="panoEye(-9)"></button><button type="button" onclick="panoEye(-1)" aria-label="目の高さを下げる">▼<small>低く</small></button>
     </div>
     <div id="pano-float"><button type="button" id="pano-turn" class="map3d-float-btn" onclick="panoTurnBack()" hidden>向きに合わせる</button><button type="button" id="pano-follow" class="map3d-float-btn" onclick="panoToggleFollow()" aria-pressed="false">現在地を追従</button></div>
-    <div id="pano-foot">標高から計算した見え方です（建物・木・天気は入りません）。地理院タイル（標高タイル）を加工して作成・山名 © OpenStreetMap contributors（ODbL）</div>
+    <div id="pano-foot"><span id="pano-cam-note" hidden>山の線がずれているときは、指で動かして合わせます。映像は保存も送信もしません。</span>標高から計算した見え方です（建物・木・天気は入りません）。地理院タイル（標高タイル）を加工して作成・山名 © OpenStreetMap contributors（ODbL）</div>
   </div>
 
 </div><!-- #app -->
@@ -20199,6 +20205,7 @@ function openPano() {
   panoPaint(); panoDraw(); panoCompute();
 }
 function closePano() {
+  panoCamStop();
   panoState.open = false; panoState.run++; panoState.busy = panoState.again = false;
   panoState.view = null; panoState.peaks = [];
   panoTiles.clear();                          // 20MB ほど持つので返す（通信の控えは sw.js に残る）
@@ -20265,13 +20272,17 @@ function panoFame(list, areas) {
   return list.filter(p => p.fame || Math.atan(p.ele / p.d) * 180 / Math.PI >= PANO_MIN_DEG);
 }
 
+// 近い方角に並んだときに名前を出す順：有名・標高・見かけの高さ。手前の地形からほとんど出ていない山は下げる
+const panoRank = p => p.fame + p.ele / 1200 + Math.min(20, p.a) * 0.2 - (p.over < 0.1 ? 0.5 : 0);
+
 /* ---- 描く ---- */
 function panoDraw() { if (panoState.open && !panoState.raf) panoState.raf = requestAnimationFrame(panoDrawNow); }
 function panoDrawNow() {
   panoState.raf = 0;
   const cv = document.getElementById('pano-cv'), v = panoState.view;
   if (!panoState.open || !cv) return;
-  if (panoState.turn && headingKnown) {       // 向きへ滑らかに寄せる
+  if (panoCam.on) { if (panoCam.known) panoState.az = (panoCam.az + panoCam.adjAz + 720) % 360; }
+  else if (panoState.turn && headingKnown) {       // 向きへ滑らかに寄せる
     const df = ((headingDeg - panoState.az + 540) % 360) - 180;
     if (Math.abs(df) > 0.15) { panoState.az = (panoState.az + df * 0.18 + 360) % 360; panoDraw(); }
   }
@@ -20279,11 +20290,15 @@ function panoDrawNow() {
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const px = W / panoState.fov, y0 = H * 0.62 + panoState.tilt * px, X = a => W / 2 + (((a - panoState.az + 540) % 360) - 180) * px, Y = a => y0 - a * px;
-  const sky = g.createLinearGradient(0, 0, 0, H * 0.62); sky.addColorStop(0, '#a9c8e4'); sky.addColorStop(1, '#eef4f8');
-  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  if (panoCam.on) g.clearRect(0, 0, W, H);
+  else {
+    const sky = g.createLinearGradient(0, 0, 0, H * 0.62); sky.addColorStop(0, '#a9c8e4'); sky.addColorStop(1, '#eef4f8');
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  }
   const dir = Math.round(panoState.az) % 360;
   document.getElementById('pano-dir').textContent = `${dir}° ${PANO_DIRS[Math.round(panoState.az / 22.5) % 16]}`;
   if (!v) return;
+  if (panoCam.on) { panoDrawCam(g, W, H, v); return; }
   const st = 360 / v.n, i0 = Math.floor((panoState.az - panoState.fov / 2) / st) - 1, m = Math.ceil(panoState.fov / st) + 3;
   const lerp = (a, b, t) => Math.round(a + (b - a) * t);
   // 遠い帯から順に塗る（手前が奥を隠す）
@@ -20308,22 +20323,155 @@ function panoDrawNow() {
   const every = panoState.fov > 70 ? 45 : 22.5;
   for (let a = 0; a < 360; a += every) { const x = X(a); if (x > -30 && x < W + 30) { g.fillRect(x - 0.5, H - 26, 1, 6); g.fillText(PANO_DIRS[Math.round(a / 22.5)], x, H - 8); } }
   // 山名。目立つものから、22px 以上離して置く
-  const cand = panoState.peaks.map(p => ({ p, x: X(p.az), s: p.fame + p.over + p.ele / 1200 })).filter(o => o.x > -20 && o.x < W + 20).sort((a, b) => b.s - a.s), used = [];
+  const cand = panoState.peaks.map(p => ({ p, x: X(p.az), s: panoRank(p) })).filter(o => o.x > -20 && o.x < W + 20).sort((a, b) => b.s - a.s), used = [];
   const base = Math.max(150, Math.min(...cand.map(o => Y(o.p.a))) - 40);
   panoState.shown = [];
   for (const { p, x } of cand) {
     if (used.some(u => Math.abs(u - x) < 23)) continue;
     used.push(x); panoState.shown.push(p.name);
-    const y = Y(p.a), by = Math.min(base, y - 14);
-    g.strokeStyle = 'rgba(40,40,40,.65)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y - 1); g.lineTo(x, by); g.stroke();
-    // ⚠ data/peaks.json は富士山の最高点を「剣ヶ峰」で持つ。遠くから見る名前にする
-    const nm = p.ele === 3776 ? '富士山' : p.name;
-    g.save(); g.translate(x, by - 3); g.rotate(-Math.PI / 4); g.textAlign = 'left';
-    g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineJoin = 'round'; g.fillStyle = '#1d2a33';
-    g.font = '700 14px sans-serif'; const w = g.measureText(nm).width; g.strokeText(nm, 0, 0); g.fillText(nm, 0, 0);
-    g.font = '11px sans-serif'; const sub = `${p.ele}m ${(p.d / 1000).toFixed(p.d < 10000 ? 1 : 0)}km`; g.strokeText(sub, w + 5, 0); g.fillText(sub, w + 5, 0);
-    g.restore();
+    panoLabel(g, x, Y(p.a), base, p);
   }
+}
+// 山名の札：山頂 (x, y) から上の base まで線を引き、斜めに名前・標高・距離
+function panoLabel(g, x, y, base, p) {
+  const by = Math.min(base, y - 14), cam = panoCam.on;
+  if (cam) { g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y - 1); g.lineTo(x, by); g.stroke(); }
+  g.strokeStyle = cam ? '#fff' : 'rgba(40,40,40,.65)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y - 1); g.lineTo(x, by); g.stroke();
+  // ⚠ data/peaks.json は富士山の最高点を「剣ヶ峰」で持つ。遠くから見る名前にする
+  const nm = p.ele === 3776 ? '富士山' : p.name, sub = `${p.ele}m ${(p.d / 1000).toFixed(p.d < 10000 ? 1 : 0)}km`;
+  g.save(); g.translate(x, by - 3); g.rotate(-Math.PI / 4); g.textAlign = 'left'; g.lineJoin = 'round';
+  g.font = '11px sans-serif'; const w2 = g.measureText(sub).width;
+  g.font = '700 14px sans-serif'; const w = g.measureText(nm).width;
+  if (cam) {                                  // 映像の上でも読めるように、暗い札に白い字
+    g.strokeStyle = 'rgba(20,24,28,.82)'; g.lineWidth = 22; g.lineCap = 'round'; g.beginPath(); g.moveTo(3, -5); g.lineTo(w + 5 + w2, -5); g.stroke();
+  } else { g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(nm, 0, 0); }
+  g.fillStyle = cam ? '#fff' : '#1d2a33'; g.fillText(nm, 0, 0);
+  g.font = '11px sans-serif'; if (!cam) g.strokeText(sub, w + 5, 0); g.fillText(sub, w + 5, 0);
+  g.restore();
+}
+
+/* ---- カメラの映像に重ねる（v4.212.0） ----
+   ⚠ 映像は画面に出すだけ。保存も送信もしない。切る・閉じる・画面を隠すと止める
+   向き：deviceorientation の3つの角度から、背面カメラの方位・仰角・傾きを出す。
+   ⚠ iOS の alpha は北が基準でないので、webkitCompassHeading との差（off）を足す。webkitCompassHeading の指す先：
+     ・縦に持ってカメラが水平より下：端末の上端と背面のどちらの解釈でも同じ → ここで差を取り直す
+     ・横向きに立てる：背面の向き（実機の動画からの見込み・v4.189.0。上端とみると 90° ずれる）→ カメラが水平に近いときだけ取り直す
+     ・カメラが水平より上：反転するおそれがある → 取り直さない
+     その間以外はジャイロ（alpha）の動きで持ち越す。それでも残るずれは、指で動かして合わせる（adjAz・adjAlt）
+   画角はブラウザから取れない → 映像の長い辺を 65° と仮定し、＋−・2本指で合わせた値を端末に覚える */
+const PANO_CAM_FOV = 65, PANO_CAM_KEY = 'pano_cam_fov.v1';
+const panoCam = { on: false, asking: false, stream: null, gen: 0, az: 0, alt: 0, roll: 0, off: null, sure: false, known: false, fov: PANO_CAM_FOV, adjAz: 0, adjAlt: 0 };
+function panoCamPose(alpha, beta, gamma) {    // 純関数。az は alpha の基準での方位（時計回り）・roll は「上」が画面の上から時計回りに何度か
+  const r = Math.PI / 180, ca = Math.cos(alpha * r), sa = Math.sin(alpha * r), cb = Math.cos(beta * r), sb = Math.sin(beta * r), cg = Math.cos(gamma * r), sg = Math.sin(gamma * r);
+  const x = -(ca * sg + sa * sb * cg), y = -(sa * sg - ca * sb * cg), z = -cb * cg;
+  return { az: (Math.atan2(x, y) / r + 360) % 360, alt: Math.asin(Math.max(-1, Math.min(1, z))) / r, roll: Math.atan2(-cb * sg, sb) / r };
+}
+const panoWrap = d => ((d % 360) + 540) % 360 - 180;
+function panoCamOrient(e) {
+  if (!panoCam.on || ![e.alpha, e.beta, e.gamma].every(Number.isFinite)) return;
+  const p = panoCamPose(e.alpha, e.beta, e.gamma), scr = screenAngle(), roll = panoWrap(p.roll - scr);
+  if (typeof e.webkitCompassHeading === 'number') {
+    if (!(e.webkitCompassHeading >= 0)) return;          // 負は「分からない」
+    const d = panoWrap(e.webkitCompassHeading - p.az), sure = p.alt < -2 && p.alt > -75 && (Math.abs(p.roll) < 25 || p.alt > -35);
+    if (panoCam.off === null || (sure && !panoCam.sure)) { panoCam.off = d; panoCam.sure = sure; }
+    else if (sure) panoCam.off = panoWrap(panoCam.off + panoWrap(d - panoCam.off) * 0.03);
+  } else {                                    // Android：北が基準の方だけ使う（基準の無い方も交互に届くので、混ぜると跳ぶ）
+    if (!(e.absolute || e.type === 'deviceorientationabsolute')) return;
+    panoCam.off = 0; panoCam.sure = true;
+  }
+  panoCam.az = (p.az + panoCam.off + 360) % 360; panoCam.alt = p.alt; panoCam.roll = Math.abs(p.alt) > 75 ? 0 : roll;
+  if (!panoCam.known || panoCam.hint !== !panoCam.sure) { panoCam.known = true; panoCamHint(); }
+  panoDraw();
+}
+// 方位をまだ合わせられていないことを出す（黙って違う向きの山名を重ねない）
+const PANO_CAM_HINTS = ['方位が届いていません。指で左右に動かして、山の線を映像に合わせてください', '端末をいちど少し下へ向けると、方位が合います'];
+function panoCamHint() {
+  const el = document.getElementById('pano-msg'), t = !panoCam.on ? '' : !panoCam.known ? PANO_CAM_HINTS[0] : !panoCam.sure ? PANO_CAM_HINTS[1] : '';
+  panoCam.hint = panoCam.known && !panoCam.sure;
+  if (t || PANO_CAM_HINTS.includes(el.textContent)) panoMsg(t);
+}
+async function panoCamToggle() {
+  if (panoCam.on) { panoCamStop(); return; }
+  if (panoCam.asking) return;
+  if (panoState.asking) { panoMsg('方位の許可を待っています。答えてから、もう一度押してください'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { panoMsg('この端末・ブラウザではカメラを使えません'); return; }
+  panoCam.asking = true;
+  const gen = ++panoCam.gen;
+  try {
+    if (!panoState.follow) await panoToggleFollow();     // 現在地と方位の許可（iOS は押した流れの中で先に求める）
+    if (panoCam.gen !== gen || !panoState.open) return;
+    if (!await panoCamStart(gen)) return;
+    const f = Number(localStorage.getItem(PANO_CAM_KEY));
+    Object.assign(panoCam, { on: true, off: null, sure: false, known: false, adjAz: 0, adjAlt: 0, fov: f >= 30 && f <= 110 ? f : PANO_CAM_FOV });
+    for (const t of ['deviceorientation', 'deviceorientationabsolute']) window.addEventListener(t, panoCamOrient, true);
+    panoPaint(); panoDraw();
+    setTimeout(() => { if (panoCam.gen === gen && !panoCam.known) panoCamHint(); }, 2500);
+  } finally { panoCam.asking = false; }
+}
+async function panoCamStart(gen) {
+  let s = null;
+  try { s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } }); }
+  catch (e) {
+    if (panoCam.gen === gen && panoState.open) panoMsg(e && e.name === 'NotAllowedError' ? 'カメラが許可されていません。端末の設定でカメラを許可してから、もう一度押してください' : 'カメラを使えませんでした（ほかのアプリが使っているときは閉じてください）');
+    return false;
+  }
+  if (panoCam.gen !== gen || !panoState.open || document.hidden) { s.getTracks().forEach(t => t.stop()); return false; }    // 待つ間に閉じた・画面を隠した
+  panoCamRelease();                           // 前の映像が残っていれば止めてから替える
+  const v = document.getElementById('pano-video');
+  panoCam.stream = s; v.srcObject = s;
+  try { await v.play(); } catch (e) { /* 自動で始まる端末もある */ }
+  return panoCam.gen === gen;
+}
+function panoCamRelease() {
+  if (panoCam.stream) panoCam.stream.getTracks().forEach(t => t.stop());
+  panoCam.stream = null; document.getElementById('pano-video').srcObject = null;
+}
+function panoCamStop() {
+  panoCam.gen++; panoCamRelease();
+  const was = panoCam.on; panoCam.on = false;
+  for (const t of ['deviceorientation', 'deviceorientationabsolute']) window.removeEventListener(t, panoCamOrient, true);
+  panoCamHint();
+  if (was && panoState.open) { panoState.tilt = 0; panoPaint(); panoDraw(); }
+}
+document.addEventListener('visibilitychange', async () => {
+  if (!panoCam.on) return;
+  const gen = ++panoCam.gen;
+  if (document.hidden) { panoCamRelease(); return; }
+  if (!await panoCamStart(gen) && panoCam.gen === gen) panoCamStop();
+});
+/* 方位の差 da・仰角 a（度）→ 画面の中心からの位置（px・y は下が正）。alt：カメラの仰角・f：焦点距離（px）。後ろは null */
+function panoProject(da, a, alt, f) {
+  const r = Math.PI / 180, ca = Math.cos(a * r), x = ca * Math.sin(da * r), y0 = Math.sin(a * r), z0 = ca * Math.cos(da * r);
+  const y = y0 * Math.cos(alt * r) - z0 * Math.sin(alt * r), z = y0 * Math.sin(alt * r) + z0 * Math.cos(alt * r);
+  return z > 0.15 ? [x / z * f, -y / z * f] : null;
+}
+function panoCamFocal(W, H) {
+  const v = document.getElementById('pano-video'), vw = v.videoWidth || W, vh = v.videoHeight || H;
+  return Math.max(W / vw, H / vh) * Math.max(vw, vh) / 2 / Math.tan(panoCam.fov * Math.PI / 360);      // object-fit: cover と同じ拡大
+}
+function panoDrawCam(g, W, H, v) {
+  const f = panoCamFocal(W, H), az = panoState.az, alt = panoCam.alt + panoCam.adjAlt, half = Math.min(75, Math.atan(Math.hypot(W, H) / 2 / f) * 180 / Math.PI + 4);
+  const P = (a, e) => panoProject(panoWrap(a - az), e, alt, f), st = 360 / v.n, i0 = Math.floor((az - half) / st), m = Math.ceil(2 * half / st);
+  panoState.shown = [];
+  g.save(); g.translate(W / 2, H / 2); g.rotate(panoCam.roll * Math.PI / 180);
+  // 塗らないので、手前の地形に隠れる線は自分で落とす（near：手前の帯までの最大の仰角）
+  const near = new Float32Array(m).fill(-90), path = new Path2D();
+  for (let b = 0; b < panoCore.BANDS; b++) {
+    const top = v.top[b], rd = v.ridge[b];
+    for (let j = 0, on = false, py = 0; j < m; j++) {
+      const i = ((i0 + j) % v.n + v.n) % v.n, t = top[i], see = rd[i] && t > near[j] && t > -20;
+      if (t > near[j]) near[j] = t;
+      const q = see ? P((i0 + j) * st, t) : null;
+      if (!q) { on = false; continue; }
+      if (on && Math.abs(q[1] - py) < st * f / 57.3 * 6) path.lineTo(q[0], q[1]); else path.moveTo(q[0], q[1]);
+      on = true; py = q[1];
+    }
+  }
+  g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 3.5; g.stroke(path); g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.stroke(path);
+  const cand = panoState.peaks.map(p => ({ p, q: P(p.az, p.a), s: panoRank(p) })).filter(o => o.q && Math.abs(o.q[0]) < W / 2 + 20 && Math.abs(o.q[1]) < H / 2 + 40).sort((a, b) => b.s - a.s), used = [];
+  const base = Math.max(150 - H / 2, Math.min(...cand.map(o => o.q[1])) - 40);
+  for (const { p, q } of cand) { if (used.some(u => Math.abs(u - q[0]) < 27)) continue; used.push(q[0]); panoState.shown.push(p.name); panoLabel(g, q[0], q[1], base, p); }
+  g.restore();
 }
 function panoPaint() {
   const $ = id => document.getElementById(id), v = panoState.view;
@@ -20332,12 +20480,22 @@ function panoPaint() {
   const up = panoState.eye > 0, eye = `＋${PANO_EYES[panoState.eye]}m`;
   $('pano-eye').innerHTML = `${eye}<small>${up ? '↺ 戻す' : '目の高さ'}</small>`; $('pano-eye').classList.toggle('up', up);
   $('pano-eye').setAttribute('aria-label', up ? `目の高さ ${eye}。押すと＋${PANO_EYES[0]}m に戻す` : `目の高さ ${eye}`);
-  $('pano-turn').hidden = !(panoState.follow && !panoState.turn && headingKnown);
+  const cam = panoCam.on;
+  $('pano-overlay').classList.toggle('cam', cam); $('pano-cam').classList.toggle('up', cam); $('pano-cam').setAttribute('aria-pressed', String(cam)); $('pano-cam-note').hidden = !cam;
+  $('pano-turn').textContent = cam ? 'ずれを戻す' : '向きに合わせる';
+  $('pano-turn').hidden = cam ? !(panoCam.adjAz || panoCam.adjAlt) : !(panoState.follow && !panoState.turn && headingKnown);
   $('pano-at').textContent = v ? `${panoState.name}・標高 ${Math.round(panoState.ground)}m` : '';
 }
-function panoZoom(k) { panoState.fov = Math.min(120, Math.max(8, panoState.fov * k)); panoDraw(); }
+function panoZoom(k) {
+  if (panoCam.on) {                           // 映像は動かさず、線の幅を映像に合わせる
+    panoCam.fov = Math.min(110, Math.max(30, panoCam.fov * (k > 1 ? Math.min(k, 1.05) : Math.max(k, 1 / 1.05))));
+    try { localStorage.setItem(PANO_CAM_KEY, panoCam.fov.toFixed(1)); } catch (e) { /* 覚えられなくても動く */ }
+    panoDraw(); return;
+  }
+  panoState.fov = Math.min(120, Math.max(8, panoState.fov * k)); panoDraw();
+}
 function panoEye(d) { const e = Math.min(PANO_EYES.length - 1, Math.max(0, panoState.eye + d)); if (e === panoState.eye) return; panoState.eye = e; panoPaint(); panoMsg('計算しています…'); panoCompute(); }   // 大きな負の d ＝いちばん低く戻す
-function panoTurnBack() { panoState.turn = true; panoState.tilt = 0; panoPaint(); panoDraw(); }
+function panoTurnBack() { panoCam.adjAz = panoCam.adjAlt = 0; panoState.turn = true; panoState.tilt = 0; panoPaint(); panoDraw(); }
 async function panoToggleFollow() {
   if (panoState.follow) { panoState.follow = panoState.turn = false; if (map3dState.follow) map3dSetFollow(false); panoPaint(); panoCompute(); return; }
   if (panoState.asking) return;
@@ -20373,6 +20531,13 @@ function panoOnStop() { if (panoState.follow) { panoState.follow = panoState.tur
     const k = panoState.fov / cv.clientWidth, s0 = pts.size === 2 ? span() : 0, dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
     if (pts.size === 2) { const s = span(); if (s > 10 && s0 > 10) panoZoom(s0 / s); return; }
+    if (panoCam.on) {                         // 線を指の動きだけずらす（カメラが傾いていれば、その分を戻して）
+      const c = 180 / Math.PI / panoCamFocal(cv.clientWidth, cv.clientHeight), t = panoCam.roll * Math.PI / 180;
+      panoCam.adjAz = panoWrap(panoCam.adjAz - (dx * Math.cos(t) + dy * Math.sin(t)) * c);
+      panoCam.adjAlt = Math.min(40, Math.max(-40, panoCam.adjAlt + (dy * Math.cos(t) - dx * Math.sin(t)) * c));
+      if (!panoCam.known) panoState.az = (panoState.az - dx * c + 360) % 360;
+      panoPaint(); panoDraw(); return;
+    }
     panoState.az = (panoState.az - dx * k + 360) % 360; panoState.tilt = Math.min(40, Math.max(-25, panoState.tilt + dy * k));
     if (panoState.turn && Math.abs(dx) > 1) { panoState.turn = false; panoPaint(); }
     panoDraw();

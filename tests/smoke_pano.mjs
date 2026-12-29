@@ -26,7 +26,7 @@ ok(vn.top.every(a => a[0] === -90), '★欠けた標高は飛ばす（0m の海�
 ok(Number.isNaN(P.sampler(new Map())(13, 1.5, 1.5)) && P.sampler(new Map([['13/1/1', null]]))(13, 1.5, 1.5) === 0, '★★取れなかった所は欠け・404 は海（0m）');
 
 /* ---- 画面 ---- */
-const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || '/opt/pw-browsers/chromium', headless: true });
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || '/opt/pw-browsers/chromium', headless: true, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true });
 const page = await ctx.newPage(), errors = [], dem = []; page.on('pageerror', x => errors.push(x.message));
 await page.setContent('<canvas id="c" width="256" height="256"></canvas>');
@@ -78,7 +78,42 @@ ok(o.near === 36.9003 && o.far === 36.905, '★★150m 動くまでは計算し�
 ok(Math.abs(o.az - 90) < 1.5, '★★端末の向きに合わせて回る', o.az);
 await page.mouse.move(300, 400); await page.mouse.down(); await page.mouse.move(200, 400, { steps: 4 }); await page.mouse.up();
 ok(await page.evaluate(() => panoState.follow && !panoState.turn && !document.getElementById('pano-turn').hidden), '★★指で回すと向きだけ離れ、戻すボタンが出る（追従は続く）');
-await page.evaluate(() => map3dOnStopTracking());
+// カメラの映像に重ねる
+const near = (a, b, t = 0.01) => Math.abs(((a - b + 540) % 360) - 180) < t;
+o = await page.evaluate(() => ({ up: panoCamPose(0, 90, 0), east: panoCamPose(270, 90, 0), sky: panoCamPose(0, 110, 0), down: panoCamPose(0, 60, 0), land: panoCamPose(0, 0, -90), c: panoProject(0, 10, 10, 500), r: panoProject(10, 0, 0, 500), u: panoProject(0, 5, 0, 500), back: panoProject(180, 0, 0, 500) }));
+ok(near(o.up.az, 0) && near(o.up.alt, 0) && near(o.up.roll, 0) && near(o.east.az, 90), '★★立てて持つと、背面の向きが方位になる', o);
+ok(near(o.sky.alt, 20) && near(o.down.alt, -30) && near(o.land.roll, 90) && near(o.land.alt, 0), '★★見上げる・見下ろす・横に倒すを区別する', o);
+ok(Math.abs(o.c[1]) < 0.01 && Math.abs(o.r[0] - 88.16) < 0.1 && o.u[1] < 0 && o.back === null, '★★中心投影（右は右・上は上・後ろは出さない）', o);
+await page.evaluate(() => panoTurnBack()); await page.click('#pano-cam'); await page.waitForFunction(() => panoCam.on && document.getElementById('pano-video').videoWidth > 0, null, { timeout: 8000 });
+o = await page.evaluate(async () => { const fire = (alpha, beta, h) => { const e = new Event('deviceorientation'); Object.assign(e, { alpha, beta, gamma: 0, webkitCompassHeading: h }); window.dispatchEvent(e); }, px = () => document.getElementById('pano-cv').getContext('2d').getImageData(5, 100, 1, 1).data[3], out = {};
+  const draw = async () => { panoDraw(); await new Promise(r => setTimeout(r, 80)); };
+  fire(100, 100, 0); out.hint1 = document.getElementById('pano-msg').textContent; fire(100, 80, 0); out.hint2 = document.getElementById('pano-msg').textContent; await draw(); out.north = panoState.az; out.shown = panoState.shown; out.clear = px();
+  fire(10, 80, 90); fire(10, 95, 270); await draw(); out.held = panoState.az;          // 水平より上では、方位センサーの跳びを拾わない（alpha の動きだけ）
+  panoCam.off = null; panoCam.sure = false; const l = new Event('deviceorientation'), p = panoCamPose(40, 0, -85); Object.assign(l, { alpha: 40, beta: 0, gamma: -85, webkitCompassHeading: 123 }); window.dispatchEvent(l); out.land = [panoCam.az, panoCam.sure, p.alt];
+  panoCam.off = null; panoCam.sure = false; fire(10, 80, 90);
+  return out; });
+ok(near(o.land[0], 123, 0.1) && o.land[1] && o.land[2] < 0, '★★横向きに立てたときの方位は、背面の向きとみなす（90° ずらさない）', o.land);
+ok(near(o.north, 0, 0.1) && o.shown.join() === '北の<b>山' && o.clear === 0, '★★北を向けると北の山だけを、映像を隠さずに重ねる', o);
+ok(/少し下へ/.test(o.hint1) && o.hint2 === '', '★★方位を合わせられない間はそう出し、合ったら消す', o);
+ok(near(o.held, 90, 1), '★★カメラが上を向いて方位センサーが反転しても、向きは飛ばない', o);
+await page.mouse.move(200, 300); await page.mouse.down(); await page.mouse.move(150, 320, { steps: 3 }); await page.mouse.up();
+o = await page.evaluate(() => ({ az: panoCam.adjAz, alt: panoCam.adjAlt, t: document.getElementById('pano-turn').textContent, h: document.getElementById('pano-turn').hidden }));
+ok(o.az > 0 && o.alt > 0 && o.t === 'ずれを戻す' && !o.h, '★★指で線を動かして合わせられ、戻せる', o);
+await page.click('#pano-turn'); ok(await page.evaluate(() => panoCam.adjAz === 0 && panoCam.adjAlt === 0), '★ずれを戻す');
+o = await page.evaluate(() => { const tr = panoCam.stream.getTracks()[0]; panoCamToggle(); return { st: tr.readyState, on: panoCam.on, cls: document.getElementById('pano-overlay').classList.contains('cam') }; });
+ok(o.st === 'ended' && !o.on && !o.cls, '★★切るとカメラが止まる', o);
+o = await page.evaluate(async () => { const md = navigator.mediaDevices, g0 = md.getUserMedia.bind(md); md.getUserMedia = async () => { throw Object.assign(new Error('x'), { name: 'NotAllowedError' }); }; await panoCamToggle(); const m = document.getElementById('pano-msg').textContent, on = panoCam.on;
+  let tr; md.getUserMedia = async c => { const s = await g0(c); tr = s.getTracks()[0]; panoCamStop(); return s; }; await panoCamToggle(); md.getUserMedia = g0; panoMsg(''); return { m, on, st: tr.readyState, on2: panoCam.on }; });
+ok(/許可されていません/.test(o.m) && !o.on, '★★許可が無ければ、そう出して元の眺めのまま', o);
+ok(o.st === 'ended' && !o.on2, '★★許可を待つ間に閉じたら、カメラを残さない', o);
+o = await page.evaluate(async () => { const md = navigator.mediaDevices, g0 = md.getUserMedia.bind(md), trs = []; let hid = false; Object.defineProperty(document, 'hidden', { configurable: true, get: () => hid });
+  const vis = async h => { hid = h; document.dispatchEvent(new Event('visibilitychange')); await new Promise(r => setTimeout(r, 400)); }, live = () => trs.filter(t => t.readyState === 'live').length, out = [];
+  md.getUserMedia = async c => { const s = await g0(c); trs.push(s.getTracks()[0]); return s; };
+  hid = true; await panoCamToggle(); out.push(panoCam.on, live()); hid = false;
+  await panoCamToggle(); out.push(panoCam.on, live()); await vis(true); out.push(live()); await vis(false); out.push(live()); await vis(true); vis(false); await vis(true); out.push(live()); await vis(false); out.push(live());
+  panoCamStop(); out.push(live()); delete document.hidden; md.getUserMedia = g0; return out; });
+ok(o.join() === 'false,0,true,1,0,1,0,1,0', '★★画面を隠すと止まり、戻すと1つだけ動き、切ると残らない', o);
+await page.evaluate(() => { panoState.turn = true; panoPaint(); map3dOnStopTracking(); });
 ok(await page.evaluate(() => !panoState.follow), '★追跡が止まると追従も外れる');
 // 計算中に動いたら、終わってからもう一度・3D の追従と揃う・足元が取れないとき
 o = await page.evaluate(async () => { const wait = async () => { await new Promise(r => setTimeout(r, 20)); while (panoState.busy) await new Promise(r => setTimeout(r, 20)); };
