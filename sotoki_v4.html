@@ -2386,17 +2386,12 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
   font-size: 11px; color: var(--text2); flex-shrink: 0;
 }
 #btn-map3d { font-size: 14px; letter-spacing: -0.5px; }
-/* 3D の自分の位置（v4.202.0）。白い丸に青い矢印（カーナビの自車と同じ考え方）。
-   ⚠ 地面に貼る（pitchAlignment 'map'）と、傾けたとき潰れて見えなくなる（実機で高さ7pxほど）。丸は CSS で寝かせ、潰れない角度で止める（map3dDrawMe） */
-.map3d-me { width: 64px; height: 64px; pointer-events: none; z-index: 3; }
-.map3d-me { --tilt: 0deg; }   /* 寝かせる角度。map3dTurnMe が地図の傾きに合わせて入れる */
-.map3d-me svg { position: absolute; left: -7px; top: -7px; width: 78px; height: 78px; display: block; border-radius: 50%; box-shadow: 0 0 7px rgba(0,0,0,0.45); }
-/* 浮いて見せる光と影（v4.204.0・ADR-0023）。動きは付けない */
-.map3d-me i { position: absolute; left: 32px; top: 40px; border-radius: 50%; transform: translate(-50%, -50%) rotateX(var(--tilt)); }
-.map3d-me .glow { width: 160px; height: 160px; background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(214,232,255,0.72) 42%, rgba(214,232,255,0) 72%); }
-.map3d-me .shadow { top: 46px; width: 92px; height: 92px; background: radial-gradient(circle, rgba(20,30,50,0.6) 0%, rgba(20,30,50,0.42) 50%, rgba(20,30,50,0) 72%); }
-.map3d-me .disc { fill: #fff; stroke: #1a73e8; stroke-width: 1.5; }
-.map3d-me .arrow { fill: #1a73e8; }
+/* 3D の自分の位置。半透明の青い丸に小さな白い矢印（v4.227.0・利用者の指定で、カーナビの地図アプリの印を見本に小さくした）。
+   ⚠ 地面に貼る（pitchAlignment 'map'）と、傾けたとき潰れて見えなくなる（実機で高さ7pxほど）。丸は CSS で寝かせ、潰れない角度で止める（map3dTurnMe） */
+.map3d-me { width: 56px; height: 56px; pointer-events: none; z-index: 3; }
+.map3d-me svg { width: 56px; height: 56px; display: block; }
+.map3d-me .disc { fill: rgba(26,115,232,0.72); }
+.map3d-me .arrow { fill: #fff; }
 /* 地図の上のボタン（追従の入り切り・進行方向を上に）。自分の位置は画面の中央下寄りなので右下に積む */
 #map3d-float { position: absolute; right: 10px; bottom: 12px; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
 .map3d-float-btn {
@@ -20995,7 +20990,7 @@ async function toggleMap3dFollow() {
   }
   map3dSetFollow(true);
 }
-// 自分の位置（白い丸に矢印・向きが分からないうちは点）。下に光と影を置いて浮かせる（v4.204.0・ADR-0023）
+// 自分の位置（半透明の青い丸に白い矢印・向きが分からないうちは点）
 function map3dDrawMe() {
   const map = map3dState.map, lib = map3dState.lib;
   if (!map || !lib || !myPos) return;
@@ -21004,10 +20999,10 @@ function map3dDrawMe() {
   if (!map3dState.me) {
     const el = document.createElement('div');
     el.className = 'map3d-me';
-    el.innerHTML = '<i class="glow"></i><i class="shadow"></i><svg viewBox="0 0 64 64"><circle class="disc" cx="32" cy="32" r="31"/>' +
-      (dot ? '<circle class="arrow" cx="32" cy="32" r="13"/>' : '<path class="arrow" d="M32 9 L49 50 L32 41 L15 50 Z"/>') + '</svg>';
-    // 印そのものは画面に正対させ、中の丸・光・影を map3dTurnMe で寝かせる（潰れない角度で止める）。地形に隠れても薄くしない（自分の位置は見失わせない）。8px 持ち上げて影と離す
-    map3dState.me = new lib.Marker({ element: el, opacityWhenCovered: '1', offset: [0, -8] }).setLngLat([myPos.lon, myPos.lat]).addTo(map);
+    el.innerHTML = '<svg viewBox="0 0 64 64"><circle class="disc" cx="32" cy="32" r="31"/>' +
+      (dot ? '<circle class="arrow" cx="32" cy="32" r="8"/>' : '<path class="arrow" d="M32 20 L42 43 L32 38 L22 43 Z"/>') + '</svg>';
+    // 印そのものは画面に正対させ、中の丸を map3dTurnMe で寝かせる（潰れない角度で止める）。地形に隠れても薄くしない（自分の位置は見失わせない）
+    map3dState.me = new lib.Marker({ element: el, opacityWhenCovered: '1' }).setLngLat([myPos.lon, myPos.lat]).addTo(map);
     map3dState.meDot = dot;
   }
   map3dState.me.setLngLat([myPos.lon, myPos.lat]);
@@ -21016,20 +21011,19 @@ function map3dDrawMe() {
 }
 /* 丸を地図の傾きに合わせて寝かせ、矢印は地図の上の方位を指す（v4.205.0・利用者の指定）。
    ⚠ 傾きのとおりに寝かせると 80° では高さ 13px に潰れて見えない（v4.202.0 の前の不具合）ので、MAP3D_ME_TILT で止める。
-   ⚠ 印ごと回すと影も回るので、中の丸だけ回す */
-const MAP3D_ME_TILT = 65;
+   46° は見本の印の潰れ方（幅の約7割の高さ） */
+const MAP3D_ME_TILT = 46;
 function map3dTurnMe() {
   const map = map3dState.map, el = map3dState.me && map3dState.me.getElement();
   if (!el || !map) return;
   const tilt = Math.min(map.getPitch(), MAP3D_ME_TILT);
-  el.style.setProperty('--tilt', tilt + 'deg');
   el.querySelector('svg').style.transform = `rotateX(${tilt}deg) rotate(${map3dState.meDot ? 0 : headingDeg - map.getBearing()}deg)`;   // 回してから寝かせる
 }
 /* 自分の位置のまわりの記号・文字・山名を、中心に近いほど薄くする（v4.204.0・ADR-0023）。
    地図は1枚の canvas なので 2D の CSS のマスク（SPOT_CLEAR_PX）は使えない。近くに出ている記号を引き、画面の距離で濃さを決めて
    feature-state に入れる（GPU の値だけ書き換わる）。distance 式は値を変えるたびにタイルを作り直すので使わない。
    ⚠ 値が変わったものだけ書く。毎回書くと、書き換え → 描画 → idle → 書き換え と回り続ける */
-const MAP3D_FADE_PX = 80, MAP3D_FADE_MS = 150;   // 半径（この 40% までは消す）・間引き
+const MAP3D_FADE_PX = 60, MAP3D_FADE_MS = 150;   // 半径（この 40% までは消す）・間引き
 const map3dFaded = new Map();                    // '源|層|id' → { ref, o }
 let map3dFadeAt = -Infinity, map3dFadeTimer = null;
 function map3dFade() {

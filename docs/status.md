@@ -22,7 +22,7 @@
   - **Pages は Actions 方式で配信している**（`.github/workflows/pages.yml`）。
     設定画面で「Deploy from a branch」が選べなかったため → `docs/decisions.md`
     `main` にマージすると自動でデプロイされる
-- **本体**: `sotoki_v4.html` 単一ファイル（**22,101行 / トップレベル関数1027**（`async function` を含む））。バンドラなし、uPlotは `vendor/` に同梱
+- **本体**: `sotoki_v4.html` 単一ファイル（**22,096行 / トップレベル関数1027**（`async function` を含む））。バンドラなし、uPlotは `vendor/` に同梱
   - ⚠ **ファイル名は変えない。** `sw.js`・`index.html`・`manifest`・テスト・`code_map.md` が
     この名前に依存している（55箇所）。リネームするなら独立したPRで
 - **アプリ名は「ナギナビ」/ `NAGI NAV`。** 変えたのはリポジトリ名だけ
