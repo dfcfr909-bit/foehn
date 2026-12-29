@@ -226,6 +226,7 @@ await page.evaluate(() => { panoState.pick = { name: 'とても長い名前の�
 // 登山道（v4.220.0）
 o = await page.evaluate(b => { const n = 16384, r = panoReadRoads(new Uint8Array(b).buffer, 14, 14527, 6382); return { n: r.map(l => l.length), a: r[0][0], x: r[0][1][1], want: [Math.atan(Math.sinh(Math.PI * (1 - 2 * 6382 / n))) * 180 / Math.PI, 14527 / n * 360 - 180, 14527.5 / n * 360 - 180], bad: (() => { try { panoReadRoads(new Uint8Array([26, 200, 1, 10]).buffer, 14, 0, 0); return 'ok'; } catch (e) { return 'err'; } })() }; }, [...ROADS]);
 ok(o.n.join() === '3,2,3' && Math.abs(o.a[0] - o.want[0]) < 1e-9 && Math.abs(o.a[1] - o.want[1]) < 1e-9 && Math.abs(o.x - o.want[2]) < 1e-9, '★★登山道だけを読み、自転車道・トンネル・林道・車道は捨てる', o);
+ok(o.bad === 'err', '★途中で切れたタイルは、読めなかったことにする（空の道にしない）', o.bad);
 ok(ofm.length === 0 && await page.evaluate(() => document.getElementById('pano-trail-credit').hidden), '★★「登山道」を押すまで、配信元へ取りに行かない', ofm.length);
 const trailDone = () => page.waitForFunction(() => panoState.view && !panoState.busy && panoState.view.trail && !panoState.view.trailBusy, null, { timeout: 40000 });
 const red = () => page.evaluate(() => { panoDrawNow(); const c = document.getElementById('pano-cv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 45 && d[i + 2] < 55) n++; return n; });
