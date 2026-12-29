@@ -688,11 +688,16 @@ JMA モデルでの確認が済んでいない → `docs/decisions.md` 2026-10-0
 
 - 描く距離（v4.210.0・ADR-0025）：MapLibre は拡大率に比例して短くなる（z15 で約8km）。傾き 45° を超えたら 100km（`MAP3D_FAR_M`）まで描く。`map3dImport` が読み込み時に部品の2か所（`MAP3D_FAR_PATCH`）を差し替え、合わなければ元のまま読む
 
+- 重ねる（v4.222.0・ADR-0027・`MAP3D_OV` / `map3dSyncOverlays`）：「🗂 重ねる」で一覧を出し、押すと入／切。濃さはスライダー（10〜100%）。入／切と濃さは 3D だけのもので、端末に覚える（`sotoki.map3d` の `ov`）
+  - 下から 傾斜量図・色別標高図・CS立体図風（全国）・CS立体図（栃木県）・CIマップ（栃木県）・道と地名（OSM）・山名。押した順によらない
+  - URL・縮尺・範囲・出典は 2D の `MAP_OVERLAYS` から取る。計算する図は 2D と同じ `csRenderTile`・`ciRenderTile`
+  - 道と地名は、下地の OSM の層から線と文字だけを画像の下地に載せる（道は白・登山道は黄色の点線）。登山道は配信元が z14 からしか細かく持たないので、大きく拡大すると出る。下地が OSM のときは何もしない
+  - 配信の無い所（403・404・範囲外）は透明。通信の失敗だけを知らせる
 - 入口：右側のボタン列の「3D」（天気図の下・ℹ️ の上）。スマホの横向き（高さ 500px 以下）では列が収まらない（「隠す」が押せなくなる）ので、3D だけを「レイヤー」の左隣（2列目）に出す（v4.196.0。それまでは横向きで出さなかった。`#map-tools` を height 300px で折り返し・wrap-reverse・3D は order で最後）。かぶせ画面 `#map3d-overlay`（天気図と同じ z-index 110）
 - 部品：MapLibre GL JS 6.23.0（`vendor/maplibre/`・ESM）。**押したときだけ** `import()`。css も押したときに `<link id="map3d-css">` を足す
 - 開く位置：Leaflet の中心・ズーム −1（MapLibre は 512px の世界で数える）・傾き 70°（`MAP3D_PITCH`・最大 80°。v4.204.0 で 60 → 70）・北が上。選択地点に赤いピン（`map3dDrawPin`・追従中は出さない・v4.205.0。山の陰にあると薄く出る＝MapLibre の標準）
 - 操作：2本指で傾ける・回す・寄る。右上の方位（MapLibre の標準：押すと北・傾き 0＝真上）と ±、下の「北・70°」（北を上・傾き 70° に戻す・`resetMap3dView`）。高さの強調 1.0〜2.0 倍（`sotoki.map3d` に覚える）
-- 下地：地理院の3つ（`MAP3D_BASES`＝std / pale / photo）と、OSM のベクトル地図（osm・下の項）。2D の下地が地理院ならそれ、OSM・Esri なら標準地図で開く（保存した山域にあるのは std だけ）
+- 下地：地理院の3つ（`MAP3D_BASES`＝std / pale / photo）・衛星画像（esri・2D と同じ配信・v4.222.0）・OSM のベクトル地図（osm・下の項）。OSM の画像タイルは貼らない。2D の下地が地理院か衛星画像ならそれ、OSM なら標準地図で開く（保存した山域にあるのは std だけ）
 - 陰影：地形と同じタイルから MapLibre の hillshade（強さ 0.35）。源は `dem` と `demHs` の2つだが取得は `map3dDemCache`（64枚）で共有
 - タイルの経路：`gsidem://z/x/y`・`gsimap://{base}/z/x/y` を `addProtocol` で受け、メインの `fetch`（sw.js の箱を通る）。`ciBlobCache` は使わない
 - 地形の源（`map3dDemElev`）：z13〜15 は DEM5A（いつも取る）→ 404 は `csMissMark` して DEM10B → 通信の失敗は `csMissAny`・`areaMissHas` が当たれば DEM10B・外れなら reject。
