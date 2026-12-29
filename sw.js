@@ -11,6 +11,7 @@
  *   同梱の静的ファイル      … 控えと通信の早い方＋裏で控えを更新（#227）
  *   地図タイル              … 別キャッシュにcache-firstで保存（訪問済みのみ・LRUで上限管理）
  *   保存した山域のタイル    … さらに別の箱（AREA_CACHE）。自動では消さない。タイルはまずここを引く（#244 段2）
+ *   山行の地図のタイル      … もう1つの箱（TRIP_CACHE）。記録・案内中の自動保存と、ルートの「地図を保存」（#307・ADR-0031）
  *   気象API・地名検索等     … 一切キャッシュしない（常に最新を取りに行く）
  *
  * CACHE_VERSION を上げると古いキャッシュは activate 時に消える。
@@ -61,7 +62,7 @@ self.addEventListener('activate', e => {
     const keys = await caches.keys();
     // 地図タイルはアプリシェルと寿命が別。バージョンを上げても巻き添えで消さないこと
     await Promise.all(keys
-      .filter(k => k !== CACHE_NAME && k !== TILE_CACHE && k !== AREA_CACHE)
+      .filter(k => k !== CACHE_NAME && k !== TILE_CACHE && k !== AREA_CACHE && k !== TRIP_CACHE)
       .map(k => caches.delete(k)));
     await self.clients.claim();
   })());
@@ -122,7 +123,7 @@ const swNow = () => (typeof performance !== 'undefined' && performance && typeof
 const msBetween = (a, b) => (a == null || b == null ? null : Math.max(0, Math.round(b - a)));
 
 /* ============================================================
-   地図タイルのキャッシュ（訪問済みのみ。事前ダウンロードはしない）
+   地図タイルのキャッシュ（訪問済みのみ。前もって取るのは別の箱＝AREA_CACHE・TRIP_CACHE）
 
    ・アプリシェルとは別のキャッシュに入れる（消すときに巻き添えにしない）
    ・cache-first。ヒットしたら即返し、裏での更新もしない（地形図は変わらないため）
@@ -134,6 +135,9 @@ const TILE_CACHE = 'sotoki-tiles-v1';
 /* 保存した山域（#244 段2・ADR-0020）。利用者が「この山域を保存」で前もって入れたタイル。
    ⚠ LRU の上限・tiles-clear・CACHE_VERSION の更新・activate の掃除のどれでも消さない。消すのは area-delete だけ */
 const AREA_CACHE = 'sotoki-areas-v1';
+/* 山行の地図（#307・ADR-0031）。記録・案内中にページが頼んで入れるタイルと、ルートの沿線。
+   ⚠ ここも LRU・tiles-clear・CACHE_VERSION・activate では消さない。上限（300MB）と古い山行から消すのはページの台帳（foehn-trips）が持つ */
+const TRIP_CACHE = 'sotoki-trips-v1';
 const TILE_CACHE_LIMIT_BYTES = 150 * 1024 * 1024;   // 150MB。iOS実測後に調整する
 const TILE_TOUCH_INTERVAL_MS = 60 * 60 * 1000;      // LRUの更新はこの間隔に間引く（書き込み過多を防ぐ）
 
@@ -269,6 +273,10 @@ self.addEventListener('message', e => {
     e.waitUntil(areaFetch(msg.urls || []).then(reply).catch(() => reply(null)));
   } else if (msg.type === 'area-delete') {
     e.waitUntil(areaDelete(msg.urls || []).then(reply).catch(() => reply(null)));
+  } else if (msg.type === 'trip-fetch') {
+    e.waitUntil(tripFetch(msg.urls || []).then(reply).catch(() => reply(null)));
+  } else if (msg.type === 'trip-delete') {
+    e.waitUntil(areaDelete(msg.urls || [], TRIP_CACHE).then(reply).catch(() => reply(null)));
   } else if (msg.type === 'entry-timing') {
     reply(lastEntryTiming);
   }
@@ -296,8 +304,31 @@ async function areaFetch(urls) {
   }
   return out;
 }
-async function areaDelete(urls) {
-  const cache = await caches.open(AREA_CACHE);
+/* 山行の地図（#307）：もう端末にあるもの（この箱・見た範囲・保存した山域）は写す。無いものだけ配信元へ取りに行く（1枚ずつ）。
+   ⚠ message の型を area-fetch と分けている：引数で箱を変える作りだと、更新前の古い SW が引数を見ずに山域の箱へ入れ、消せない残りになる */
+async function tripFetch(urls) {
+  const cache = await caches.open(TRIP_CACHE);
+  const out = [];
+  for (const u of urls) {
+    if (!isTileRequest(new URL(u))) { out.push({ url: u, status: -1, size: 0 }); continue; }
+    try {
+      const mine = await cache.match(u);
+      const res = mine || (await (await caches.open(TILE_CACHE)).match(u)) || (await (await caches.open(AREA_CACHE)).match(u)) ||
+                  (await fetch(u, { mode: 'cors' }));
+      let size = 0;
+      if (res.ok && res.type !== 'opaque') {
+        size = (await res.clone().blob()).size;
+        if (!mine) await cache.put(u, res);
+      }
+      out.push({ url: u, status: res.type === 'opaque' ? 0 : res.status, size });
+    } catch (err) {
+      out.push({ url: u, status: 0, size: 0 });
+    }
+  }
+  return out;
+}
+async function areaDelete(urls, name = AREA_CACHE) {
+  const cache = await caches.open(name);
   let n = 0;
   for (const u of urls) if (await cache.delete(u)) n++;
   return { deleted: n };
@@ -316,8 +347,9 @@ self.addEventListener('fetch', e => {
       // ⚠ 読めなくても（例外）LRU・ネットへ進む。ここで落とすとタイルが全部出なくなる
       const fromCache = (async () => {
         try { const saved = await (await openCache(AREA_CACHE)).match(req.url); if (saved) return { r: saved, lru: false }; } catch (err) { /* 先へ */ }
-        const hit = await (await openCache(TILE_CACHE)).match(req.url);
-        return hit ? { r: hit, lru: true } : null;
+        try { const hit = await (await openCache(TILE_CACHE)).match(req.url); if (hit) return { r: hit, lru: true }; } catch (err) { /* 先へ */ }
+        const trip = await (await openCache(TRIP_CACHE)).match(req.url);
+        return trip ? { r: trip, lru: false } : null;
       })().catch(() => null);
       const useHit = h => {
         if (h.lru) e.waitUntil(touchTile(req.url).catch(() => {}));

@@ -117,7 +117,7 @@ HTML・静的ファイル・タイルの3つとも `res.ok` を見てから保�
 ## 地図タイルのキャッシュ
 
 訪問済みのタイルだけを `sotoki-tiles-v1` に cache-first で保存する。
-**事前ダウンロードはしない。** 仕様は `docs/map-selector-requirements.md` §7。
+この箱に前もっては入れない（前もって取るのは下の2つの箱）。仕様は `docs/map-selector-requirements.md` §7。
 
 | 定数 | 値 |
 |---|---|
@@ -133,9 +133,16 @@ HTML・静的ファイル・タイルの3つとも `res.ok` を見てから保�
 ### 保存した山域（`AREA_CACHE`・#244 段2＋#229・v4.183.0）
 
 - 利用者が「この山域を保存」で前もって入れたタイル。**LRU の上限・`tiles-clear`・`CACHE_VERSION` の更新・`activate` の掃除のどれでも消さない**。消すのは `area-delete` だけ
-- タイルの要求は `AREA_CACHE` → `TILE_CACHE`（LRU）→ ネットの順に引く
+- タイルの要求は `AREA_CACHE` → `TILE_CACHE`（LRU）→ `TRIP_CACHE`（山行の地図）→ ネットの順に引く。1つの箱が読めなくても次へ進む
 - 取得は SW が行う（message `area-fetch` {urls} → 1 枚ずつ {url, status, size}）。**SW 自身の fetch は自分の fetch ハンドラを通らない**ので LRU に二重に入らない。間隔（毎秒 4 枚）はページが管理
 - 範囲・上限・続き・削除（重なるタイルは残す）はページ側（`sotoki_v4.html` の `areaPlan` ほか・`docs/requirements_dem1m.md` 段2）
+
+### 山行の地図（`TRIP_CACHE`＝`sotoki-trips-v1`・#307・v4.228.0・ADR-0031）
+
+- 記録中・案内中の自動保存と、ルートの「地図を保存」で入れたタイル。LRU・`tiles-clear`・`CACHE_VERSION`・`activate` では消さない。消すのは `trip-delete` だけ
+- message `trip-fetch` {urls}：この箱・LRU・山域の箱にあれば写し、無いものだけ取りに行く。→ 1 枚ずつ {url, status, size}
+- ⚠ `area-fetch` と型を分けている（更新前の SW が山域の箱へ入れないように）
+- 範囲・間隔・上限 300MB・古い山行から消す・やり直しはページ側（`tripRun` ほか）。台帳は IndexedDB `foehn-trips`
 
 ### 対象ホスト（`TILE_HOSTS`）
 
