@@ -2894,7 +2894,7 @@ html.pano-on, html.pano-on body { background: #4e6242; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.212.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.213.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -20112,16 +20112,16 @@ function setMap3dExag(v) {
    眺め（いまいる所から見える山・ADR-0025・v4.210.0）
    標高タイル（地理院・DEM10B）から、目の高さで360°の稜線を計算して canvas に描く。山名は data/peaks.json。
    ・地球の丸みと大気の屈折を入れる（3D の地図は平らなまま）。⚠ 建物・木・天気は入らない
-   ・遠いほど粗いタイルを使う（200km 先まで約80枚・通信は約8MB。sw.js の地図タイルの箱に残る＝古い地図タイルを押し出しうる）
+   ・遠いほど粗いタイルを使う（200km 先まで約120枚・通信は約12MB。sw.js の地図タイルの箱に残る＝古い地図タイルを押し出しうる）
    ・追従：現在地が PANO_MOVE_M 動いたら計算し直し、方位センサーの向きに合わせて回す。指で回したら向きは離す
    ・ABC 評価とは関係しない
    ============================================================ */
 const panoCore = (() => {
   const RE = 6371000, REFR = 0.13, RAD = Math.PI / 180, FAR = 200000, NEAR = 40, BANDS = 26;   // REFR：大気の屈折（標準の値）
-  const LEVELS = [[4000, 13], [10000, 12], [25000, 11], [60000, 10], [110000, 9], [Infinity, 8]];   // [ここまでの距離, タイルの縮尺]
+  const LEVELS = [[1500, 14], [5000, 13], [13000, 12], [30000, 11], [70000, 10], [130000, 9], [Infinity, 8]];   // [ここまでの距離, タイルの縮尺]
   const drop = d => d * d * (1 - REFR) / (2 * RE);
   const angle = (h, eye, d) => Math.atan((h - eye - drop(d)) / d) / RAD;
-  const DS = []; for (let d = NEAR; d < FAR; d += Math.max(25, d * 0.006)) DS.push(d);
+  const DS = []; for (let d = NEAR; d < FAR; d += Math.max(10, d * 0.006)) DS.push(d);
   const M = DS.length, BAND = DS.map(d => Math.min(BANDS - 1, Math.floor(Math.log(d / NEAR) / Math.log(FAR / NEAR) * BANDS)));
   const Z = DS.map(d => LEVELS.find(l => d <= l[0])[1]), CA = DS.map(d => Math.cos(d / RE)), SA = DS.map(d => Math.sin(d / RE)), DR = DS.map(drop);
   function bearing(lat, lon, lat2, lon2) {
@@ -20142,32 +20142,74 @@ const panoCore = (() => {
     for (let az = 0; az < 360; az += 0.5) walk(lat, lon, az, (z, x, y) => set.add(z + '/' + Math.floor(x) + '/' + Math.floor(y)));
     return [...set];
   }
-  /* tiles：Map 'z/x/y' → Float32Array（256×256）／null＝海。無い（取れなかった）・欠け（湖）は飛ばす */
+  /* tiles：Map 'z/x/y' → Float32Array（256×256）／null＝海。無い（取れなかった）・欠け（湖）は飛ばす。
+     升目の間は双線形で補う（v4.213.0。升目のまま読むと稜線が階段になる）。隣が欠けなら、いちばん近い升目の値 */
   function sampler(tiles) {
     let lz = -1, lx = -1, ly = -1, t = null;
+    const near = (z, X, Y, i, j) => {           // タイルの外にはみ出した升目は隣のタイルから
+      const e = tiles.get(z + '/' + (X + (i < 0 ? -1 : i > 255 ? 1 : 0)) + '/' + (Y + (j < 0 ? -1 : j > 255 ? 1 : 0)));
+      return e === undefined ? NaN : e === null ? 0 : e[(j & 255) * 256 + (i & 255)];
+    };
     return (z, x, y) => {
       const X = Math.floor(x), Y = Math.floor(y);
       if (z !== lz || X !== lx || Y !== ly) { t = tiles.get(z + '/' + X + '/' + Y); lz = z; lx = X; ly = Y; }
-      return t === undefined ? NaN : t === null ? 0 : t[Math.floor((y - Y) * 256) * 256 + Math.floor((x - X) * 256)];
+      if (t === undefined) return NaN;
+      if (t === null) return 0;
+      const u = (x - X) * 256 - 0.5, w = (y - Y) * 256 - 0.5, i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j;
+      let p, q, r, s;
+      if (i >= 0 && j >= 0 && i < 255 && j < 255) { const k = j * 256 + i; p = t[k]; q = t[k + 1]; r = t[k + 256]; s = t[k + 257]; }
+      else { p = near(z, X, Y, i, j); q = near(z, X, Y, i + 1, j); r = near(z, X, Y, i, j + 1); s = near(z, X, Y, i + 1, j + 1); }
+      const h = (p * (1 - a) + q * a) * (1 - b) + (r * (1 - a) + s * a) * b;
+      return h === h ? h : t[Math.floor((y - Y) * 256) * 256 + Math.floor((x - X) * 256)];
     };
   }
+  /* top：帯ごとの最大の仰角（度・塗り分け用）。ridge[i]：方位 i の尾根の一覧 [仰角, 距離の番号, 強さ 0〜1]。run：その距離までの最大（傾きの値） */
   function newView(lat, lon, eye, n) {
-    const mk = T => Array.from({ length: BANDS }, () => new T(n));
-    const v = { lat, lon, eye, n, top: mk(Float32Array), ridge: mk(Uint8Array), run: new Float32Array(n * M).fill(-90) };
-    v.top.forEach(a => a.fill(-90));
+    const v = { lat, lon, eye, n, top: Array.from({ length: BANDS }, () => new Float32Array(n).fill(-90)), ridge: Array.from({ length: n }, () => []), run: new Float32Array(n * M).fill(-90) };
     return v;
   }
-  // 方位1本ぶん。top：帯ごとの最大の仰角（度）・ridge：頂を過ぎて下がった＝稜線・run：その距離までの最大（傾きの値）
+  /* 方位1本ぶん。尾根＝見えていた地面が、そこから先で隠れる所。
+     強さは、隠れていた奥行き（次に見える所までの距離の比）と深さ（仰角の差）で決める。ごく小さなうねりは捨てる */
   function ray(v, i, elevAt) {
-    let mx = -90, bt = -90, b = -1, rd = 0;
-    const end = () => { if (b >= 0 && bt > -90) { v.top[b][i] = Math.atan(bt) / RAD; v.ridge[b][i] = rd; } };
+    let mx = -90, bt = -90, b = -1, pk = -1, low = 0;
+    const deg = t => Math.atan(t) / RAD;
+    const end = () => { if (b >= 0 && bt > -90) v.top[b][i] = deg(bt); };
+    const ridge = next => {
+      if (pk < 0 || low <= 0) return;
+      const gap = next < 0 ? 9 : Math.log(DS[next] / DS[pk]), dip = low / RAD;
+      if (gap > 0.03 && dip > 0.03) v.ridge[i].push([deg(mx), pk, next < 0 ? 1 : Math.min(1, 0.25 + gap * 0.9) * Math.min(1, 0.3 + dip * 1.5)]);
+    };
     walk(v.lat, v.lon, i * 360 / v.n, (z, x, y, k) => {
-      if (BAND[k] !== b) { end(); b = BAND[k]; bt = -90; rd = 0; }
+      if (BAND[k] !== b) { end(); b = BAND[k]; bt = -90; }
       const h = elevAt(z, x, y);
-      if (h === h) { const a = (h - v.eye - DR[k]) / DS[k]; if (a > bt) { bt = a; rd = 0; } else rd = 1; if (a > mx) mx = a; }
+      if (h === h) {
+        const a = (h - v.eye - DR[k]) / DS[k];
+        if (a > bt) bt = a;
+        if (a > mx) { ridge(k); mx = a; pk = k; low = 0; } else if (mx - a > low) low = mx - a;
+      }
       v.run[i * M + k] = mx;
     });
-    end();
+    end(); ridge(-1);
+  }
+  /* 隣の方位の尾根とつないで線にする。同じ尾根とみなすのは、距離が近く（比で 8%）仰角の飛びが小さいとき。
+     戻り値は [方位の番号, 仰角, 次の方位の仰角, 強さ, 距離の番号] を平らに並べたもの（方位の順） */
+  function link(v) {
+    const out = [], at = new Int32Array(v.n + 1), step = 360 / v.n;
+    for (let i = 0; i < v.n; i++) {
+      at[i] = out.length;
+      const A = v.ridge[i], B = v.ridge[(i + 1) % v.n], used = new Set();
+      for (const [a, k, s] of A) {
+        let best = -1, cost = 1;
+        for (let j = 0; j < B.length; j++) {
+          if (used.has(j)) continue;
+          const c = Math.abs(Math.log(DS[B[j][1]] / DS[k])) / Math.max(0.08, 40 / DS[k]) * 0.6 + Math.abs(B[j][0] - a) / (step * 5 + 0.05) * 0.4;
+          if (c < cost) { cost = c; best = j; }
+        }
+        if (best >= 0) { used.add(best); out.push(i, a, B[best][0], (s + B[best][2]) / 2, k); }
+      }
+    }
+    at[v.n] = out.length;
+    v.seg = Float32Array.from(out); v.at = at;
   }
   // 見えている山頂＝手前の地形より上に出ているもの（タイルは山頂を少し低く写すので 0.01° だけ甘くする）
   function peaks(v, items) {
@@ -20185,10 +20227,10 @@ const panoCore = (() => {
     }
     return out;
   }
-  return { angle, bearing, tilesFor, sampler, newView, ray, peaks, BANDS, FAR };
+  return { angle, bearing, tilesFor, sampler, newView, ray, link, peaks, BANDS, FAR, DS };
 })();
 
-const PANO_N = 2400, PANO_MOVE_M = 150, PANO_EYES = [2, 10, 30, 100, 300], PANO_KEEP = 120;      // 1枚 256KB → 最大 30MB ほど
+const PANO_N = 4800, PANO_MOVE_M = 150, PANO_EYES = [2, 10, 30, 100, 300], PANO_KEEP = 160;      // 1枚 256KB → 最大 40MB ほど
 const PANO_DIRS = ['北', '北北東', '北東', '東北東', '東', '東南東', '南東', '南南東', '南', '南南西', '南西', '西南西', '西', '西北西', '北西', '北北西'];
 const panoState = { open: false, view: null, peaks: [], az: 0, fov: 50, tilt: 0, eye: 0, follow: false, turn: false, busy: false, again: false, run: 0, raf: 0, ground: 0, asking: false, miss: 0 };
 const panoTiles = new Map();                 // 'z/x/y' → 標高 か null（海）。失敗は入れない（次に取り直す）
@@ -20237,8 +20279,9 @@ async function panoCompute() {
     const keys = panoCore.tilesFor(at.lat, at.lon), miss = await panoLoadTiles(keys, run);
     if (!ok()) return;
     if (miss === keys.length) { panoMsg('地形を取得できませんでした（電波のある所で一度開くと、近くなら次からは圏外でも出ます）'); return; }
-    const elevAt = panoCore.sampler(panoTiles), n = 2 ** 13, s = Math.sin(at.lat * Math.PI / 180);
-    const g = elevAt(13, (at.lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n);
+    const elevAt = panoCore.sampler(panoTiles), n = 2 ** 14, s = Math.sin(at.lat * Math.PI / 180);
+    // 足元も、いちばん近い地形と同じ細かさ（z14）で読む（違うと差がそのまま足元の壁になる）
+    const g = elevAt(14, (at.lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n);
     // ⚠ 足元の高さが分からないまま 0m で計算すると、眺めが丸ごと嘘になる（404 の海は 0 が返るのでここには来ない。湖の上は来る）
     if (g !== g) { panoState.view = null; panoState.peaks = []; panoMsg('足元の標高が分からないため、眺めを計算できません（電波の弱い所か、湖の上）'); return; }
     const ground = g, v = panoCore.newView(at.lat, at.lon, ground + PANO_EYES[panoState.eye], PANO_N);
@@ -20248,11 +20291,13 @@ async function panoCompute() {
     }
     let items = null;
     try { items = (await loadOsmPeaks()).items; } catch (e) { /* 稜線だけでも出す */ }
+    panoCore.link(v);
     // 有名な山の優先に使うだけなので、弱い電波で眺めを待たせない（1.5秒で諦め、次の計算で使う）
     const areas = await Promise.race([loadAreas().catch(() => null), new Promise(r => setTimeout(r, 1500, null))]);
     if (!ok()) return;
     v.mine = panoState.follow && !!myPos;
     Object.assign(panoState, { view: v, ground, miss, name: at.name, peaks: items ? panoFame(panoCore.peaks(v, items), areas) : [] });
+    v.run = v.ridge = null;                  // 計算にしか使わない大きな表（約18MB）を残さない
     if (panoTiles.size > PANO_KEEP) { const keep = new Set(keys); for (const k of panoTiles.keys()) if (!keep.has(k)) panoTiles.delete(k); }
     panoMsg(miss ? `地形の一部（${miss}枚）を取得できませんでした。見えるはずの山が抜けていることがあります` : !items ? '山名を取得できませんでした' : '');
   } finally {
@@ -20303,21 +20348,13 @@ function panoDrawNow() {
   const lerp = (a, b, t) => Math.round(a + (b - a) * t);
   // 遠い帯から順に塗る（手前が奥を隠す）
   for (let b = panoCore.BANDS - 1; b >= 0; b--) {
-    const t = b / (panoCore.BANDS - 1), top = v.top[b], rd = v.ridge[b], far = Math.pow(t, 1.6);
+    const t = b / (panoCore.BANDS - 1), top = v.top[b], far = Math.pow(t, 1.6);
     g.fillStyle = `rgb(${lerp(78, 178, far)},${lerp(98, 200, far)},${lerp(66, 218, far)})`;
     g.beginPath(); g.moveTo(-5, H + 5);
     for (let j = 0; j < m; j++) { const i = ((i0 + j) % v.n + v.n) % v.n; g.lineTo(W / 2 + ((i0 + j) * st - panoState.az) * px, Math.min(H + 5, Y(top[i]))); }
     g.lineTo(W + 5, H + 5); g.closePath(); g.fill();
-    g.strokeStyle = `rgba(35,50,60,${(0.75 - 0.3 * t).toFixed(2)})`; g.lineWidth = 1; g.beginPath();
-    for (let j = 0, on = false, py = 0; j < m; j++) {
-      const i = ((i0 + j) % v.n + v.n) % v.n, y = Y(top[i]);
-      if (!rd[i] || top[i] < -45) { on = false; continue; }
-      const x = W / 2 + ((i0 + j) * st - panoState.az) * px;
-      if (on && Math.abs(y - py) < st * px * 6) g.lineTo(x, y); else g.moveTo(x, y);
-      on = true; py = y;
-    }
-    g.stroke();
   }
+  panoRidges(g, v, i0, m, 'rgba(25,38,48,', 1.1, (a, e) => [W / 2 + (a - panoState.az) * px, Y(e)], H);
   // 方位の目盛り
   g.font = '700 12px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff';
   const every = panoState.fov > 70 ? 45 : 22.5;
@@ -20331,6 +20368,24 @@ function panoDrawNow() {
     used.push(x); panoState.shown.push(p.name);
     panoLabel(g, x, Y(p.a), base, p);
   }
+}
+/* 尾根の線（眺めとカメラで共通）。強さで4段の濃さに分けて描く。proj(方位, 仰角) → [x, y] か null */
+function panoRidges(g, v, i0, m, rgb, lw, proj, H) {
+  const st = 360 / v.n, paths = Array.from({ length: 4 }, () => new Path2D());
+  for (let j = 0; j < m; j++) {
+    const i = ((i0 + j) % v.n + v.n) % v.n;
+    for (let o = v.at[i]; o < v.at[i + 1]; o += 5) {
+      const p = proj((i0 + j) * st, v.seg[o + 1]), q = p && proj((i0 + j + 1) * st, v.seg[o + 2]);
+      if (!q || Math.min(p[1], q[1]) > H) continue;
+      const c = paths[Math.min(3, Math.floor(v.seg[o + 3] * 4))];
+      c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]);
+    }
+  }
+  g.lineCap = 'round';
+  paths.forEach((c, k) => {
+    if (panoCam.on) { g.strokeStyle = `rgba(0,0,0,${0.12 + k * 0.13})`; g.lineWidth = lw + 2; g.stroke(c); }     // 明るい壁や空の上でも見えるように縁をつける
+    g.strokeStyle = rgb + [0.28, 0.5, 0.75, 1][k] + ')'; g.lineWidth = lw * (0.7 + k * 0.1); g.stroke(c);
+  });
 }
 // 山名の札：山頂 (x, y) から上の base まで線を引き、斜めに名前・標高・距離
 function panoLabel(g, x, y, base, p) {
@@ -20454,20 +20509,7 @@ function panoDrawCam(g, W, H, v) {
   const P = (a, e) => panoProject(panoWrap(a - az), e, alt, f), st = 360 / v.n, i0 = Math.floor((az - half) / st), m = Math.ceil(2 * half / st);
   panoState.shown = [];
   g.save(); g.translate(W / 2, H / 2); g.rotate(panoCam.roll * Math.PI / 180);
-  // 塗らないので、手前の地形に隠れる線は自分で落とす（near：手前の帯までの最大の仰角）
-  const near = new Float32Array(m).fill(-90), path = new Path2D();
-  for (let b = 0; b < panoCore.BANDS; b++) {
-    const top = v.top[b], rd = v.ridge[b];
-    for (let j = 0, on = false, py = 0; j < m; j++) {
-      const i = ((i0 + j) % v.n + v.n) % v.n, t = top[i], see = rd[i] && t > near[j] && t > -20;
-      if (t > near[j]) near[j] = t;
-      const q = see ? P((i0 + j) * st, t) : null;
-      if (!q) { on = false; continue; }
-      if (on && Math.abs(q[1] - py) < st * f / 57.3 * 6) path.lineTo(q[0], q[1]); else path.moveTo(q[0], q[1]);
-      on = true; py = q[1];
-    }
-  }
-  g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 3.5; g.stroke(path); g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.stroke(path);
+  panoRidges(g, v, i0, m, 'rgba(255,255,255,', 1.5, P, Infinity);
   const cand = panoState.peaks.map(p => ({ p, q: P(p.az, p.a), s: panoRank(p) })).filter(o => o.q && Math.abs(o.q[0]) < W / 2 + 20 && Math.abs(o.q[1]) < H / 2 + 40).sort((a, b) => b.s - a.s), used = [];
   const base = Math.max(150 - H / 2, Math.min(...cand.map(o => o.q[1])) - 40);
   for (const { p, q } of cand) { if (used.some(u => Math.abs(u - q[0]) < 27)) continue; used.push(q[0]); panoState.shown.push(p.name); panoLabel(g, q[0], q[1], base, p); }
@@ -20492,7 +20534,7 @@ function panoZoom(k) {
     try { localStorage.setItem(PANO_CAM_KEY, panoCam.fov.toFixed(1)); } catch (e) { /* 覚えられなくても動く */ }
     panoDraw(); return;
   }
-  panoState.fov = Math.min(120, Math.max(8, panoState.fov * k)); panoDraw();
+  panoState.fov = Math.min(120, Math.max(4, panoState.fov * k)); panoDraw();
 }
 function panoEye(d) { const e = Math.min(PANO_EYES.length - 1, Math.max(0, panoState.eye + d)); if (e === panoState.eye) return; panoState.eye = e; panoPaint(); panoMsg('計算しています…'); panoCompute(); }   // 大きな負の d ＝いちばん低く戻す
 function panoTurnBack() { panoCam.adjAz = panoCam.adjAlt = 0; panoState.turn = true; panoState.tilt = 0; panoPaint(); panoDraw(); }

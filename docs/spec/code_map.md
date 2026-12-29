@@ -736,10 +736,11 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 
 | 名前 | 役割 |
 |---|---|
-| `panoCore` | 計算の塊（`tilesFor`＝要るタイル・`ray`＝方位1本・`peaks`＝見える山）。DOM とほかのグローバルに触らない |
+| `panoCore` | 計算の塊（`tilesFor`＝要るタイル・`sampler`＝標高を双線形で読む・`ray`＝方位1本と尾根・`link`＝尾根をつなぐ・`peaks`＝見える山）。DOM とほかのグローバルに触らない |
 | `openPano` / `closePano` / `panoCompute` / `panoLoadTiles` | 開閉・計算（12ms ごとに画面へ譲る）・タイル |
 | `panoCam` / `panoCamToggle` / `panoCamStart` / `panoCamStop` | カメラの映像に重ねる。入切・許可・止める |
 | `panoCamPose` / `panoCamOrient` / `panoProject` / `panoDrawCam` / `panoLabel` | 3つの角度→方位・仰角・傾き（純関数）／北との差を足す／中心投影（純関数）／稜線と山名を描く／山名の札（眺めと共有） |
+| `panoRidges` | 尾根の線を描く（眺めとカメラで共通） |
 | `panoFame` / `PANO_MIN_DEG` | `areas.json` の山に加点し、低い丘を落とす（名前を出す優先） |
 | `panoDrawNow` / `panoPaint` | canvas・ボタンと文字 |
 | `panoToggleFollow` / `panoOnGeo` / `panoOnHeading` / `panoOnStop` | 追従。`map3dOnGeo` などから呼ばれる |

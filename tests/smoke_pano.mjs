@@ -21,6 +21,21 @@ const v = P.newView(LAT, LON, 2, 360); for (let i = 0; i < 360; i++) P.ray(v, i,
 const names = P.peaks(v, [[37.0, 139.2, 1000, '隠れる山'], [37.0, 139.2, 3000, '越える山'], [36.8, 139.2, 1000, '南の山'], [36.7, 139.2, null, '標高なし'], [36.0, 142.5, 9000, '遠すぎる']]).map(p => p.name);
 ok(names.join() === '越える山,南の山', '★★手前の壁に隠れる山は出さず、越える山・遮るものの無い山は出す', names);
 ok(Math.max(...v.top.map(a => a[0])) > 8 && Math.max(...v.top.map(a => a[180])) < 0, '★壁は北にだけ立つ');
+// 升目の間を補う（階段にしない）・タイルの境でも途切れない
+const ramp = o => Float32Array.from({ length: 65536 }, (_, i) => (i % 256) + o), sm = P.sampler(new Map([['13/1/1', ramp(0)], ['13/2/1', ramp(256)]]));
+const xs = Array.from({ length: 41 }, (_, i) => sm(13, 1.98 + i / 1000, 1.5)), dx = xs.slice(1).map((x, i) => x - xs[i]);
+ok(dx.every(d => Math.abs(d - 0.256) < 0.01), '★★標高は升目の間もタイルの境もなめらかに変わる', [Math.min(...dx), Math.max(...dx)]);
+P.link(v); const segs = i => Array.from({ length: (v.at[i + 1] - v.at[i]) / 5 }, (_, j) => Array.from(v.seg.slice(v.at[i] + j * 5, v.at[i] + j * 5 + 5)));
+ok(v.ridge[0].length === 1 && v.ridge[0][0][2] === 1 && segs(0).length === 1 && Math.abs(segs(0)[0][1] - segs(0)[0][2]) < 0.3, '★★壁の上の線は1本で、隣の方位とつながる', [v.ridge[0], segs(0)]);
+// 手前の丘（1km・60m）と奥の山（10km・1500m）：2本の尾根になり、奥だけ・手前だけにならない
+const hills = (z, x, y) => { const [la, lo] = llOf(z, x, y), d = P.bearing(LAT, LON, la, lo).d; return Math.max(0, 60 - Math.abs(d - 1000) * 0.3) + Math.max(0, 1500 - Math.abs(d - 10000) * 0.5); };
+const v2 = P.newView(LAT, LON, 2, 360); for (let i = 0; i < 360; i++) P.ray(v2, i, hills); P.link(v2);
+ok(v2.ridge.every(r => r.length === 2 && r[0][0] < r[1][0]) && v2.seg.length / 5 === 720, '★★手前と奥の尾根が別々の線で一周つながる', [v2.ridge[10], v2.seg.length / 5]);
+// 方位で距離が変わる尾根（北をまたいで一周）：つなぎ目の n-1 → 0 も含めて、つながる値は隣の方位の値そのもの
+const wave = (z, x, y) => { const [la, lo] = llOf(z, x, y), q = P.bearing(LAT, LON, la, lo), c = 8000 + 2000 * Math.cos(q.az * Math.PI / 180); return Math.max(0, 1000 - Math.abs(q.d - c) * 0.5); };
+const v3 = P.newView(LAT, LON, 2, 360); for (let i = 0; i < 360; i++) P.ray(v3, i, wave); P.link(v3);
+const s3 = i => Array.from(v3.seg.slice(v3.at[i], v3.at[i + 1]));
+ok(v3.at[360] === v3.seg.length && Array.from({ length: 360 }, (_, i) => i).every(i => { const q = s3(i); return q.length === 5 && q[0] === i && Math.abs(q[1] - v3.ridge[i][0][0]) < 1e-3 && Math.abs(q[2] - v3.ridge[(i + 1) % 360][0][0]) < 1e-3; }), '★★方位で形が変わっても、北のつなぎ目まで隣の尾根とつながる', [v3.at[360], v3.seg.length, s3(359), v3.ridge[0]]);
 const vn = P.newView(LAT, LON, 2, 4); P.ray(vn, 0, () => NaN);
 ok(vn.top.every(a => a[0] === -90), '★欠けた標高は飛ばす（0m の海にしない）');
 ok(Number.isNaN(P.sampler(new Map())(13, 1.5, 1.5)) && P.sampler(new Map([['13/1/1', null]]))(13, 1.5, 1.5) === 0, '★★取れなかった所は欠け・404 は海（0m）');
@@ -38,7 +53,7 @@ await page.route('**/*', async r => { const u = r.request().url();
   if (/uPlot\.iife/.test(u)) return file(r, NM + '/uplot/dist/uPlot.iife.min.js', 'application/javascript');
   if (/vendor\/leaflet\/leaflet\.js/.test(u)) return file(r, NM + '/leaflet/dist/leaflet.js', 'application/javascript');
   if (u.endsWith('/data/peaks.json')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ items: [[37.0, 139.2, 2500, '北の<b>山'], [36.9, 139.5, 2500, '東の山']] }) });
-  if (/xyz\/dem_png\//.test(u)) { dem.push(u); return mode === 'off' || (mode === 'foot' && u.includes('/dem_png/13/')) || (mode === 'part' && dem.length % 5 === 0) ? r.fulfill({ status: 504, body: '' }) : r.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: png }); }
+  if (/xyz\/dem_png\//.test(u)) { dem.push(u); return mode === 'off' || (mode === 'foot' && u.includes('/dem_png/14/')) || (mode === 'part' && dem.length % 5 === 0) ? r.fulfill({ status: 504, body: '' }) : r.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: png }); }
   if (u.includes('api.open-meteo')) return r.fulfill({ contentType: 'application/json', body: '{}' });
   return r.fulfill({ status: 404, body: '' }); });
 await page.goto('https://sotoki.test/'); await page.waitForTimeout(300);
