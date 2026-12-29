@@ -736,11 +736,12 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 
 | 名前 | 役割 |
 |---|---|
-| `panoCore` | 計算の塊（`tilesFor`＝要るタイル・`sampler`＝標高を双線形で読む・`ray`＝方位1本と尾根・`link`＝尾根をつなぐ・`peaks`＝見える山）。DOM とほかのグローバルに触らない |
+| `panoCore` | 計算の塊（`tilesFor`＝要るタイル・`sampler`＝標高を双線形で読む・`ray`＝方位1本と尾根・`link`＝尾根をつなぐ・`peaks`＝見える山・隠れた近くの山）。DOM とほかのグローバルに触らない |
 | `openPano` / `closePano` / `panoCompute` / `panoLoadTiles` | 開閉・計算（12ms ごとに画面へ譲る）・タイル |
 | `panoCam` / `panoCamToggle` / `panoCamStart` / `panoCamStop` | カメラの映像に重ねる。入切・許可・止める |
 | `panoCamPose` / `panoCamOrient` / `panoProject` / `panoDrawCam` / `panoLabel` | 3つの角度→方位・仰角・傾き（純関数）／北との差を足す／中心投影（純関数）／稜線と山名を描く／山名の札（眺めと共有） |
-| `panoRidges` | 尾根の線を描く（眺めとカメラで共通） |
+| `panoRidges` / `panoHidden` | 尾根の線を描く（眺めとカメラで共通）／隠れた尾根の点線（透かす） |
+| `panoXray` / `panoNames` | 「透かす」の入切・名前を出す山（透かしている間は隠れた山も） |
 | `panoRank` / `panoSlot` | 名前を出す優先・札を置く横の位置（近くの山はずらしてでも置く） |
 | `panoFame` / `PANO_MIN_DEG` | `areas.json` の山に加点し、低い丘を落とす（名前を出す優先） |
 | `panoDrawNow` / `panoPaint` | canvas・ボタンと文字 |
