@@ -2305,6 +2305,9 @@ html, body {
 #btn-pano { position: absolute; left: 10px; bottom: 12px; z-index: 3; }
 #pano-overlay { position: fixed; inset: 0; z-index: 420; display: none; flex-direction: column; background: #eef4f8; color: var(--text); }
 #pano-overlay.open { display: flex; }
+/* 下のボタンの底。足元の文の長さは出しているものと画面の幅で変わるので、実際の高さ（--pano-foot・panoDrawNow が入れる）より上に置く */
+#pano-overlay { --pano-low: max(84px + var(--sa-bottom), var(--pano-foot, 0px) + 8px); }
+@media (max-height: 500px) { #pano-overlay { --pano-low: max(48px + var(--sa-bottom), var(--pano-foot, 0px) + 8px); } }
 #pano-view { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 #pano-cv, #pano-video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #pano-cv { touch-action: none; }
@@ -2318,18 +2321,21 @@ html, body {
 #pano-side button { line-height: 1; padding: 0; }
 #pano-side small { display: block; margin-top: 3px; font-size: 10px; font-weight: 700; }
 #pano-side #pano-eye { width: 58px; border-radius: 12px; font-size: 13px; }
-#pano-side #pano-eye.up, #pano-side #pano-cam.up, #pano-side #pano-xray.up { background: var(--text); color: #fff; border-color: #fff; }
+#pano-side #pano-eye.up, #pano-side #pano-cam.up, #pano-side #pano-xray.up, #pano-side #pano-trail.up { background: var(--text); color: #fff; border-color: #fff; }
 /* iPhone で画面の高さが端末より短く扱われることがあり、裏の背景が下に出る（実機 v4.210.0）→ 開いている間は地面の色にしてつなげる */
 html.pano-on, html.pano-on body { background: #4e6242 !important; }
 #pano-msg { position: absolute; left: 10px; right: 64px; top: calc(62px + var(--sa-top)); background: rgba(255,255,255,.94); color: #1d2a33; border-radius: 10px; padding: 7px 10px; font-size: 12.5px; }
 #pano-msg:empty { display: none; }
-#pano-side { position: absolute; right: calc(10px + var(--sa-right, 0px)); bottom: calc(150px + var(--sa-bottom)); display: flex; flex-direction: column; align-items: center; gap: 6px; }
-#pano-float { position: absolute; right: calc(10px + var(--sa-right, 0px)); bottom: calc(84px + var(--sa-bottom)); display: flex; gap: 8px; }
-@media (max-height: 500px) { #pano-side { display: grid; grid-template-columns: repeat(3, auto); justify-items: center; bottom: calc(100px + var(--sa-bottom)); } #pano-float { bottom: calc(48px + var(--sa-bottom)); } }
-#pano-jump { position: absolute; left: calc(10px + var(--sa-left)); bottom: calc(146px + var(--sa-bottom)); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: calc(100% - 90px); pointer-events: none; }
+#pano-side { position: absolute; right: calc(10px + var(--sa-right, 0px)); bottom: calc(var(--pano-low) + 66px); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+#pano-float { position: absolute; right: calc(10px + var(--sa-right, 0px)); bottom: var(--pano-low); display: flex; gap: 8px; }
+@media (max-height: 500px) { #pano-side { display: grid; grid-template-columns: repeat(4, auto); justify-items: center; bottom: calc(var(--pano-low) + 52px); } }
+#pano-jump { position: absolute; left: calc(10px + var(--sa-left)); bottom: calc(var(--pano-low) + 62px); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: calc(100% - 90px); pointer-events: none; }
 #pano-jump button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: auto; }
-@media (max-height: 500px) { #pano-jump { bottom: calc(48px + var(--sa-bottom)); max-width: 45%; } }
+@media (max-height: 500px) { #pano-jump { bottom: var(--pano-low); max-width: 45%; } }
+/* 背の低い縦画面（iPhone SE など）では、縦1列だと ✕ に重なる → 2列 */
+@media (min-height: 501px) and (max-height: 660px) { #pano-side { display: grid; grid-template-columns: repeat(2, auto); justify-items: center; } #pano-jump { max-width: calc(100% - 140px); } }
 #pano-foot { font-size: 10.5px; line-height: 1.4; padding: 5px 10px calc(6px + var(--sa-bottom)); background: #4e6242; color: #fff; }
+#pano-foot a { color: inherit; }
 #map3d-header {
   display: flex; align-items: center; gap: 10px;
   padding: calc(12px + var(--sa-top)) 14px 12px;
@@ -2926,7 +2932,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.219.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.220.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -3277,13 +3283,14 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
     <div id="pano-msg" role="status"></div>
     <div id="pano-side">
       <button type="button" id="pano-xray" onclick="panoXray()" aria-pressed="false" aria-label="手前の地形に隠れた近くの山を透かして見せる">◌<small>透かす</small></button>
+      <button type="button" id="pano-trail" onclick="panoTrailToggle()" aria-pressed="false">🥾<small>登山道</small></button>
       <button type="button" id="pano-cam" onclick="panoCamToggle()" aria-pressed="false">📷<small>カメラ</small></button>
       <button type="button" onclick="panoZoom(1 / 1.4)" aria-label="拡大">＋<small>拡大</small></button><button type="button" onclick="panoZoom(1.4)" aria-label="縮小">−<small>縮小</small></button>
       <button type="button" onclick="panoEye(1)" aria-label="目の高さを上げる">▲<small>高く</small></button><button type="button" id="pano-eye" onclick="panoEye(-9)"></button><button type="button" onclick="panoEye(-1)" aria-label="目の高さを下げる">▼<small>低く</small></button>
     </div>
     <div id="pano-float"><button type="button" id="pano-turn" class="map3d-float-btn" onclick="panoTurnBack()" hidden>向きに合わせる</button><button type="button" id="pano-follow" class="map3d-float-btn" onclick="panoToggleFollow()" aria-pressed="false">現在地を追従</button></div>
     <div id="pano-jump"><button type="button" id="pano-go" class="map3d-float-btn active" onclick="panoGo()" hidden></button><button type="button" id="pano-back" class="map3d-float-btn" onclick="panoBack()" hidden></button></div>
-    <div id="pano-foot"><span id="pano-tip"></span><span id="pano-cam-note" hidden>山の線がずれているときは、指で動かして合わせます。映像は保存も送信もしません。</span>標高から計算した見え方です（建物・木・天気は入りません）。地理院タイル（標高タイル）を加工して作成・山名 © OpenStreetMap contributors（ODbL）</div>
+    <div id="pano-foot"><span id="pano-tip"></span><span id="pano-cam-note" hidden>山の線がずれているときは、指で動かして合わせます。映像は保存も送信もしません。</span>標高から計算した見え方です（建物・木・天気は入りません）。地理院タイル（標高タイル）を加工して作成・山名 © OpenStreetMap contributors（ODbL）<span id="pano-trail-credit" hidden>・登山道 <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></span></div>
   </div>
 
 </div><!-- #app -->
@@ -20375,6 +20382,27 @@ const panoCore = (() => {
     at2[n] = out.length;
     v.h = { seg: Float32Array.from(out), at: at2 };
   }
+  /* 道の1本 pts（[緯度, 経度]…）を、見える所だけの折れ線にして out へ足す（v4.220.0）。30m おきに標高を読み、手前の地形に隠れた所で切る。
+     out は [方位, 仰角, 距離] の並び。切れ目は NaN。⚠ 標高の升目と道の位置のずれで稜線の道が消えないよう、少し持ち上げて比べる */
+  function trail(v, pts, elevAt, max, out) {
+    const at = (la, lo, z) => { const n = 2 ** z, s = Math.sin(la * RAD); return elevAt(z, (lo + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n); };
+    const cut = () => { if (out.length && out[out.length - 1] === out[out.length - 1]) out.push(NaN, NaN, NaN); };
+    cut();
+    for (let j = 1; j < pts.length; j++) {
+      const [a0, b0] = pts[j - 1], [a1, b1] = pts[j], n = Math.max(1, Math.ceil(bearing(a0, b0, a1, b1).d / 30));
+      for (let i = j > 1 ? 1 : 0; i <= n; i++) {
+        const la = a0 + (a1 - a0) * i / n, lo = b0 + (b1 - b0) * i / n, { d, az } = bearing(v.lat, v.lon, la, lo);
+        if (d < 12 || d > max) { cut(); continue; }
+        const e = at(la, lo, LEVELS.find(l => d <= l[0])[1]), t = (e + 5 + d * 0.004 - v.eye - drop(d)) / d;
+        let see = e === e;
+        for (let k = 0; see && DS[k] < d - 15; k++) {
+          const f = DS[k] / d, h = at(v.lat + (la - v.lat) * f, v.lon + (lo - v.lon) * f, Z[k]);
+          if ((h - v.eye - DR[k]) / DS[k] > t) see = false;
+        }
+        if (see) out.push(az, angle(e, v.eye, d), d); else cut();
+      }
+    }
+  }
   // 見えている山頂＝手前の地形より上に出ているもの（タイルは山頂を少し低く写すので 0.01° だけ甘くする）
   // hidden を付けると逆に、手前の地形に隠れた近くの山（HID まで）だけを返す
   function peaks(v, items, hidden) {
@@ -20392,12 +20420,12 @@ const panoCore = (() => {
     }
     return out;
   }
-  return { angle, bearing, tilesFor, sampler, newView, ray, link, onlyPeaks, peaks, BANDS, FAR, HID, DS };
+  return { angle, bearing, tilesFor, sampler, newView, ray, link, onlyPeaks, trail, peaks, BANDS, FAR, HID, DS };
 })();
 
 const PANO_N = 4800, PANO_MOVE_M = 150, PANO_EYES = [2, 10, 30, 100, 300], PANO_KEEP = 160;      // 1枚 256KB → 最大 40MB ほど
 const PANO_DIRS = ['北', '北北東', '北東', '東北東', '東', '東南東', '南東', '南南東', '南', '南南西', '南西', '西南西', '西', '西北西', '北西', '北北西'];
-const panoState = { open: false, view: null, peaks: [], az: 0, fov: 50, tilt: 0, eye: 0, follow: false, turn: false, busy: false, again: false, run: 0, raf: 0, ground: 0, asking: false, miss: 0, spot: null, trail: [], pick: null, jumping: null, hits: [], xray: false, hidden: [] };
+const panoState = { open: false, view: null, peaks: [], az: 0, fov: 50, tilt: 0, eye: 0, follow: false, turn: false, busy: false, again: false, run: 0, raf: 0, ground: 0, asking: false, miss: 0, spot: null, trail: [], pick: null, jumping: null, hits: [], xray: false, hidden: [], trails: false };
 const panoTiles = new Map();                 // 'z/x/y' → 標高 か null（海）。失敗は入れない（次に取り直す）
 function isPanoOpen() { return panoState.open; }
 function panoMsg(t) { document.getElementById('pano-msg').textContent = t || ''; }
@@ -20407,7 +20435,7 @@ function openPano() {
   if (!Number.isFinite(state.lat) || !Number.isFinite(state.lon)) return;
   panoForget();
   const map = map3dState.map;
-  Object.assign(panoState, { open: true, follow: map3dState.follow && !!myPos, turn: map3dState.follow && mapHeadingUp, xray: false, az: map ? (map.getBearing() + 360) % 360 : 0, tilt: 0 });
+  Object.assign(panoState, { open: true, follow: map3dState.follow && !!myPos, turn: map3dState.follow && mapHeadingUp, xray: false, trails: false, az: map ? (map.getBearing() + 360) % 360 : 0, tilt: 0 });
   document.getElementById('pano-overlay').classList.add('open'); document.documentElement.classList.add('pano-on');
   if (!panoState.view) panoMsg('地形を読み込んでいます…');
   panoPaint(); panoDraw(); panoCompute();
@@ -20416,6 +20444,7 @@ function closePano() {
   panoCamStop(); panoForget();
   panoState.open = false; panoState.run++; panoState.busy = panoState.again = false;
   panoState.view = null; panoState.peaks = []; panoState.hidden = [];
+  panoRoads.clear();
   panoTiles.clear();                          // 20MB ほど持つので返す（通信の控えは sw.js に残る）
   document.getElementById('pano-overlay').classList.remove('open'); document.documentElement.classList.remove('pano-on');
   if (map3dState.follow) map3dSyncCamera(true);
@@ -20470,7 +20499,7 @@ async function panoCompute() {
     if (panoTiles.size > PANO_KEEP) { const keep = new Set(keys); for (const k of panoTiles.keys()) if (!keep.has(k)) panoTiles.delete(k); }
     panoMsg(miss ? `地形の一部（${miss}枚）を取得できませんでした。見えるはずの山が抜けていることがあります` : !items ? '山名を取得できませんでした' : '');
   } finally {
-    if (panoState.run === run) { panoState.busy = false; panoPaint(); panoDraw(); if (panoState.again) panoCompute(); }
+    if (panoState.run === run) { panoState.busy = false; panoPaint(); panoDraw(); if (panoState.again) panoCompute(); else panoTrails(); }
   }
 }
 
@@ -20497,6 +20526,7 @@ function panoDrawNow() {
   panoState.raf = 0;
   const cv = document.getElementById('pano-cv'), v = panoState.view;
   if (!panoState.open || !cv) return;
+  const low = document.getElementById('pano-foot').offsetHeight + 'px', ov = document.getElementById('pano-overlay'); if (ov.style.getPropertyValue('--pano-foot') !== low) ov.style.setProperty('--pano-foot', low);
   if (panoCam.on) { if (panoCam.known) panoState.az = (panoCam.az + panoCam.adjAz + 720) % 360; }
   else if (panoState.turn && headingKnown) {       // 向きへ滑らかに寄せる
     const df = ((headingDeg - panoState.az + 540) % 360) - 180;
@@ -20529,6 +20559,7 @@ function panoDrawNow() {
   const at = (a, e) => [W / 2 + (a - panoState.az) * px, Y(e)];
   panoRidges(g, v, i0, m, 'rgba(25,38,48,', 1.1, at, H);
   if (panoState.xray) panoHidden(g, v, i0, m, 'rgba(255,255,255,.75)', at, px);
+  if (panoState.trails && v.trail) panoDrawTrail(g, v, (a, e) => { const w = panoWrap(a - panoState.az); return Math.abs(w) < panoState.fov / 2 + 8 ? [W / 2 + w * px, Y(e)] : null; });
   // 方位の目盛り
   g.font = '700 12px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff';
   const every = panoState.fov > 70 ? 45 : 22.5;
@@ -20542,6 +20573,97 @@ function panoDrawNow() {
     used.push(lx); panoState.shown.push(p.name);
     panoLabel(g, x, Y(p.a), base, p, lx);
   }
+}
+/* ---- 登山道（v4.220.0） ----
+   3D の「OSM」と同じ配信元（OpenFreeMap・ADR-0022）の z14 から、山道・歩道・階段だけを読む（自転車道・トンネル・林道は出さない）。⚠ z13 は軽いが道が間引かれる（南月山の周りは0本だった）。⚠ ボタンを押すまで取りに行かない（見ている場所が配信元に伝わるため）。
+   線は view に付ける（v.trail）。場所や目の高さが変わると view ごと替わるので、計算が済むたびに作り直す */
+const PANO_TRAIL_M = 6000, PANO_TRAIL_Z = 14, PANO_TRAIL_KINDS = ['path', 'footway', 'steps'];
+const panoRoads = new Map();                 // 'x/y' → [[緯度, 経度]…] の並び。失敗は入れない
+/* ベクトル地図（MVT）の1枚から、登山道の線を緯度・経度で取り出す。MapLibre の読み取りは worker の中にあって使えない */
+function panoReadRoads(buf, z, x, y) {
+  const reader = b => { let p = 0; const num = () => { let r = 0, s = 1, c; do { if (p >= b.length) throw new Error('途中で切れている'); c = b[p++]; r += (c & 127) * s; s *= 128; } while (c & 128); return r; };
+    return { more: () => p < b.length, num, sub: () => { const n = num(); return b.subarray(p, p += n); }, skip: t => { if (t === 0) num(); else if (t === 1) p += 8; else if (t === 2) p += num(); else if (t === 5) p += 4; else throw new Error('読めない形'); } }; };
+  const text = b => new TextDecoder().decode(b), out = [], n = 2 ** z, tile = reader(new Uint8Array(buf));
+  while (tile.more()) {
+    const tag = tile.num(); if (tag !== 26) { tile.skip(tag & 7); continue; }
+    const L = reader(tile.sub()), feats = [], keys = [], vals = []; let name = '', ext = 4096;
+    while (L.more()) {
+      const t = L.num();
+      if (t === 10) name = text(L.sub()); else if (t === 18) feats.push(L.sub()); else if (t === 26) keys.push(text(L.sub()));
+      else if (t === 34) { const q = reader(L.sub()); vals.push(q.more() && q.num() === 10 ? text(q.sub()) : null); }
+      else if (t === 40) ext = L.num(); else L.skip(t & 7);
+    }
+    if (name !== 'transportation') continue;
+    const ll = (px, py) => [Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + py / ext) / n))) * 180 / Math.PI, (x + px / ext) / n * 360 - 180];
+    for (const f of feats) {
+      const q = reader(f); let geo = null, type = 0; const tag = {};
+      while (q.more()) {
+        const t = q.num();
+        if (t === 18) { const w = reader(q.sub()); while (w.more()) { const k = w.num(), u = w.num(); tag[keys[k]] = vals[u]; } }
+        else if (t === 24) type = q.num(); else if (t === 34) geo = q.sub(); else q.skip(t & 7);
+      }
+      if (tag.class !== 'path' || !PANO_TRAIL_KINDS.includes(tag.subclass) || tag.brunnel === 'tunnel' || type !== 2 || !geo) continue;
+      const w = reader(geo), zz = () => { const u = w.num(); return u % 2 ? -(u + 1) / 2 : u / 2; }; let px = 0, py = 0, line = null;
+      while (w.more()) { const c = w.num(); if ((c & 7) === 7) continue; for (let i = c >> 3; i > 0; i--) { px += zz(); py += zz(); if ((c & 7) === 1) out.push(line = []); if (line) line.push(ll(px, py)); } }
+    }
+  }
+  return out.filter(l => l.length > 1);
+}
+function panoTrailKeys(lat, lon) {
+  const n = 2 ** PANO_TRAIL_Z, dy = PANO_TRAIL_M / 111320, dx = dy / Math.cos(lat * Math.PI / 180), X = o => Math.floor((o + 180) / 360 * n), Y = a => Math.floor((1 - Math.asinh(Math.tan(a * Math.PI / 180)) / Math.PI) / 2 * n), out = [];
+  for (let x = X(lon - dx); x <= X(lon + dx); x++) for (let y = Y(lat + dy); y <= Y(lat - dy); y++) out.push(x + '/' + y);
+  return out;
+}
+async function panoTrails() {
+  const v = panoState.view, ok = () => panoState.open && panoState.trails && panoState.view === v;   // ⚠ run は見ない。移る先が取れず同じ眺めに残ったとき、読み込み中のまま止まる
+  if (!v || panoState.busy || !panoState.trails || v.trail || v.trailBusy) return;
+  v.trailBusy = true; panoPaint();
+  try {
+    const keys = panoTrailKeys(v.lat, v.lon), q = keys.filter(k => !panoRoads.has(k)); let miss = 0;
+    await Promise.all(Array.from({ length: 8 }, async () => {
+      for (let k; ok() && (k = q.shift());) {
+        const [x, y] = k.split('/').map(Number);
+        try { const r = panoReadRoads(await map3dOsmGet(PANO_TRAIL_Z, x, y), PANO_TRAIL_Z, x, y); if (panoState.open) panoRoads.set(k, r); } catch (e) { miss++; }
+      }
+    }));
+    if (!ok()) return;
+    miss += q.length;                          // 切ってすぐ入れ直したときに残った分
+    const out = [], elevAt = panoCore.sampler(panoTiles); let t = performance.now();
+    for (const k of keys) for (const l of panoRoads.get(k) || []) {
+      panoCore.trail(v, l, elevAt, PANO_TRAIL_M, out);
+      if (performance.now() - t > 12) { await new Promise(r => setTimeout(r, 0)); if (!ok()) return; t = performance.now(); }
+    }
+    v.trail = out; v.trailMiss = miss === keys.length ? 'all' : miss;
+    for (const k of panoRoads.keys()) if (!keys.includes(k)) panoRoads.delete(k);
+  } finally {
+    v.trailBusy = false;
+    if (panoState.open) { panoPaint(); panoDraw(); }
+  }
+}
+function panoTrailToggle() {
+  panoState.trails = !panoState.trails;
+  const v = panoState.view; if (panoState.trails && v && v.trailMiss) v.trail = null;   // 取れなかった分は、押し直すと取り直す
+  panoPaint(); panoDraw(); panoTrails();
+}
+function panoTrailTip() {
+  const v = panoState.view; if (!panoState.trails) return '';
+  if (!v && !panoState.busy) return '';
+  if (!v || !v.trail) return '登山道を読み込んでいます…';
+  if (v.trailMiss === 'all') return '登山道を取得できませんでした（一度見た所なら圏外でも出ます）。';
+  return `赤い線は登山道・歩道（6km まで。隠れた所は出ません。通れない道もあります）。${v.trailMiss ? `一部（${v.trailMiss}枚）は取得できませんでした。` : v.trail.length ? '' : '見える所にはありません。'}`;
+}
+// 赤い線に白い縁。近いほど太く
+function panoDrawTrail(g, v, proj) {
+  const t = v.trail, wide = d => d < 800 ? 0 : d < 2500 ? 1 : 2, P = [new Path2D(), new Path2D(), new Path2D()]; let last = null, b = -1;
+  for (let o = 0; o < t.length; o += 3) {
+    const p = t[o] === t[o] ? proj(t[o], t[o + 1]) : null; if (!p) { last = null; continue; }
+    const w = wide(t[o + 2]);
+    if (!last) P[w].moveTo(p[0], p[1]); else { if (w !== b) P[w].moveTo(last[0], last[1]); P[w].lineTo(p[0], p[1]); }
+    last = p; b = w;
+  }
+  g.save(); g.lineCap = g.lineJoin = 'round';
+  for (const [c, add] of [['rgba(255,255,255,.8)', 2], ['#d3222a', 0]]) for (let i = 2; i >= 0; i--) { g.strokeStyle = c; g.lineWidth = [3.6, 2.6, 1.8][i] + add; g.stroke(P[i]); }
+  g.restore();
 }
 /* 尾根の線（眺めとカメラで共通）。強さで4段の濃さに分けて描く。proj(方位, 仰角) → [x, y] か null */
 function panoRidges(g, v, i0, m, rgb, lw, proj, H) {
@@ -20719,6 +20841,7 @@ function panoDrawCam(g, W, H, v) {
   g.save(); g.translate(W / 2, H / 2); g.rotate(panoCam.roll * Math.PI / 180);
   panoRidges(g, v, i0, m, 'rgba(255,255,255,', 1.5, P, Infinity);
   if (panoState.xray) panoHidden(g, v, i0, m, 'rgba(255,235,150,.9)', P, f * Math.PI / 180);
+  if (panoState.trails && v.trail) panoDrawTrail(g, v, P);
   const cand = panoNames().map(p => ({ p, q: P(p.az, p.a), s: panoRank(p) })).filter(o => o.q && Math.abs(o.q[0]) < W / 2 + 20 && Math.abs(o.q[1]) < H / 2 + 40).sort((a, b) => b.s - a.s), used = [];
   const base = Math.max(150 - H / 2, Math.min(...cand.map(o => o.q[1])) - 40);
   for (const { p, q } of cand) { const lx = panoSlot(used, q[0], p, 27); if (lx === null) continue; used.push(lx); panoState.shown.push(p.name); panoLabel(g, q[0], q[1], base, p, lx); }
@@ -20733,7 +20856,8 @@ function panoPaint() {
   $('pano-eye').setAttribute('aria-label', up ? `目の高さ ${eye}。押すと＋${PANO_EYES[0]}m に戻す` : `目の高さ ${eye}`);
   const cam = panoCam.on, x = panoState.xray;
   $('pano-xray').classList.toggle('up', x); $('pano-xray').setAttribute('aria-pressed', String(x));
-  $('pano-tip').textContent = x ? '点線と薄い名前は、手前の地形に隠れて見えない山です（12km まで）。' : '山名を押すと、その山頂へ移れます。橙の印は日本百名山。';
+  const tr = panoState.trails; $('pano-trail').classList.toggle('up', tr); $('pano-trail').setAttribute('aria-pressed', String(tr)); $('pano-trail-credit').hidden = !tr;
+  $('pano-tip').textContent = panoTrailTip() + (tr && !x ? '' : x ? '点線と薄い名前は、手前の地形に隠れて見えない山です（12km まで）。' : '山名を押すと、その山頂へ移れます。橙の印は日本百名山。');
   $('pano-overlay').classList.toggle('cam', cam); $('pano-cam').classList.toggle('up', cam); $('pano-cam').setAttribute('aria-pressed', String(cam)); $('pano-cam-note').hidden = !cam;
   $('pano-turn').textContent = cam ? 'ずれを戻す' : '向きに合わせる';
   $('pano-turn').hidden = cam ? !(panoCam.adjAz || panoCam.adjAlt) : !(panoState.follow && !panoState.turn && headingKnown);
