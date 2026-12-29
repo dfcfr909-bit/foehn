@@ -788,6 +788,8 @@ JMA モデルでの確認が済んでいない → `docs/decisions.md` 2026-10-0
 | `pickMapPoint(lat, lon, name)` | 検索結果・百名山の△ | **渡された名前を使う**。`mapFlyTo` でその地点へ飛ぶ |
 | `pickPinPoint(lat, lng)` | 長押しで落としたピン | 地名が分からないので**逆ジオコーディングで引く** |
 
+**Google マップで開く**（`#map-gmaps`・`openGmaps`・v4.231.0・#210）：地点名の札の右端。選んでいる地点の座標を Maps URLs（`/maps/search/?api=1&query=緯度,経度`・キー不要）で開く。座標は押したときだけ href に入れ、開いたら消す（押すまで Google へ何も送らない）。記録中・案内中は、見ている間は止まることを確かめてから開く
+
 選んだ地点の緯度経度（`#map-latlon`・#13）は **v4.117.0 で外した**（利用者の判断。座標は地図の現在地から取る）。
 `areas.json` の座標の検査は Actions「山頂座標の検査」（`check` / `snap` / `search`）で行う。
 

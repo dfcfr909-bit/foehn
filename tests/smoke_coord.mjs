@@ -112,6 +112,50 @@ ok(utmRow === '54S 347510 4091028', '★★UTM座標の書き方（帯＋緯度�
 const polar = await page.evaluate(() => coordFormats(85, 10).filter(x => x.none).map(x => x.k));
 ok(polar.join('/') === 'UTM座標/MGRS', '★極地（北緯84°以上）は UTM・MGRS を「範囲外」と言う（黙って消さない）', polar);
 
+/* ============ 1c. Google マップで開く（#210・v4.231.0） ============ */
+const gm = await page.evaluate(async () => {
+  openMap(); await new Promise(r => setTimeout(r, 500));
+  document.getElementById('loading-overlay').style.display = 'none';
+  const a = document.getElementById('map-gmaps'), out = { before: a.href, target: a.target, rel: a.rel };
+  setPickedName('とても長い名前の地点とても長い名前の地点とても長い名前の地点'); document.getElementById('map-elev').textContent = '標高 2280m';
+  const b = a.getBoundingClientRect(), hit = document.elementFromPoint(b.left + b.width / 2, b.top + 8), name = document.getElementById('map-picked-name').getBoundingClientRect();
+  out.size = [b.width, b.height]; out.hit = hit === a; out.inView = b.right <= innerWidth; out.apart = name.right <= b.left + 10;
+  // 押したことにして、行き先だけを見る（開かない）
+  const go = () => { let ok; const on = e => { ok = !e.defaultPrevented; e.preventDefault(); }; document.addEventListener('click', on); a.click(); document.removeEventListener('click', on); return ok; };
+  state.lat = 36.953; state.lon = 139.2873; out.went = go(); out.url = a.href;
+  await new Promise(r => setTimeout(r, 700)); out.after = a.href;
+  let asked = ''; const real = window.confirm; window.confirm = t => { asked = t; return false; };
+  a.href = 'https://www.google.com/maps'; recState.running = true; out.recWent = go(); out.asked = asked; out.recUrl = a.href; recState.running = false;
+  gpxNav.on = true; asked = ''; out.navWent = go(); out.navAsked = asked; gpxNav.on = false;
+  window.confirm = real; closeMap();
+  return out;
+});
+ok(!/\d{2}\.\d/.test(gm.before) && gm.target === '_blank' && /noopener/.test(gm.rel), '★★押すまで、座標を行き先に入れない・別の画面で開く', gm);
+ok(gm.went && gm.url === 'https://www.google.com/maps/search/?api=1&query=36.953000,139.287300', '★★★選んでいる地点の座標で Google マップを開く', gm);
+ok(!gm.recWent && /軌跡の記録が止まります/.test(gm.asked) && !/query/.test(gm.recUrl), '★★★記録中は確かめる。やめたら開かない・座標を渡さない', gm);
+ok(!/query/.test(gm.after), '★★★開いた後、座標を行き先に残さない', gm);
+ok(!gm.navWent && /ルートの案内が止まります/.test(gm.navAsked), '★★案内中も確かめる', gm);
+ok(gm.hit && gm.inView && gm.apart && gm.size[1] >= 36, '★名前が長くても、リンクが隠れず押せる', gm);
+
+// 長押しを続けて2回：先の地点の名前が後から返っても、後の地点の名前を上書きしない
+const race = await page.evaluate(async () => {
+  openMap(); await new Promise(r => setTimeout(r, 400));
+  const rg = reverseGeocode, fw = fetchWeather, asked = [];
+  reverseGeocode = (la) => new Promise(r => setTimeout(() => r(la === 36.1 ? '先の地点' : '後の地点'), la === 36.1 ? 300 : 50));
+  fetchWeather = (la) => { asked.push(la); };
+  pickPinPoint(36.1, 138.1); pickPinPoint(36.2, 138.2);
+  await new Promise(r => setTimeout(r, 500));
+  reverseGeocode = rg; fetchWeather = fw;
+  // 👁 で隠したら、リンクも押せない
+  const a = document.getElementById('map-gmaps'), b = a.getBoundingClientRect(), st = document.getElementById('map-stage');
+  const hit = () => document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === a;
+  const shown = hit(); st.classList.add('declutter'); const hidden = !hit(); st.classList.remove('declutter');
+  const out = { name: document.getElementById('map-picked-name').textContent, lat: state.lat, asked, shown, hidden };
+  closeMap(); return out;
+});
+ok(race.name === '後の地点' && race.lat === 36.2 && race.asked.join() === '36.2', '★★★長押しを2回したとき、名前と座標が食い違わない', race);
+ok(race.shown && race.hidden, '★👁 で隠したら、Google マップのリンクも押せない', race);
+
 /* ============ 2. 履歴の座標を押すと窓が開き、地点は移らない ============ */
 await page.evaluate(() => { document.getElementById('loading-overlay').style.display = 'none'; openMap(); });
 await page.waitForTimeout(600);
