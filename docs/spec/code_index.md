@@ -4,9 +4,9 @@
 > 関数・定数を足す・消す・改名したら作り直す（`tests/smoke_codeindex.mjs` が顔ぶれのずれで落とす。行番号のずれでは落とさない）。
 > 説明・地雷・「なぜ」は手書きの [`code_map.md`](code_map.md) と `docs/adr/`。ここは「どこに何があり、誰が使うか」だけ。
 
-- `sotoki_v4.html`：20,775行／本体の `<script>` は 3257〜20772 行
-- トップレベルの宣言 1352（関数 974・定数と状態 378）／ブロック 45
-- `code_map.md` に説明があるもの：776／1352（📝 印）
+- `sotoki_v4.html`：20,817行／本体の `<script>` は 3257〜20814 行
+- トップレベルの宣言 1353（関数 975・定数と状態 378）／ブロック 45
+- `code_map.md` に説明があるもの：777／1353（📝 印）
 - **参照元**＝その名前を使っているトップレベルの関数（推定。文字列の中の `onclick="名前()"` も数える。コメントは除く）。
   変更の影響範囲を見るときの手がかりで、網羅は保証しない。`（HTML）` は `<script>` の外（マークアップ）、`（トップレベル）` は関数の外の文（起動時の登録など）からの参照
 - 参照元が 0 のもの＝どこからも呼ばれていない候補（起動時に1回だけ動くものや、テストからだけ使うものもある）
@@ -52,9 +52,9 @@
 - 行 18381：GPX：ルートの保存・表示・案内（#206・v4.207.0）（56）
 - 行 18877：GPX：軌跡の記録・試験版（#206・v4.208.0）（37）
 - 行 19229：3Dで見る（段1・ADR-0021）（93）
-- 行 20111：眺め（いまいる所から見える山・ADR-0025・v4.210.0）（39）
-- 行 20549：天気図（気象庁の速報天気図・予想天気図）（13）
-- 行 20691：AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）（4）
+- 行 20111：眺め（いまいる所から見える山・ADR-0025・v4.210.0）（40）
+- 行 20591：天気図（気象庁の速報天気図・予想天気図）（13）
+- 行 20733：AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）（4）
 
 ## 起動の内訳の計測（v4.185.0・#227）
 
@@ -1631,74 +1631,75 @@
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `panoCore` 📝 | 関数 | 20119 | 5：`panoCompute`、`panoDrawCam`、`panoDrawNow`、`panoFame`、`panoOnGeo` |
-| `PANO_N` | 定数 | 20191 | 1：`panoCompute` |
-| `PANO_DIRS` | 定数 | 20192 | 1：`panoDrawNow` |
-| `panoState` | 状態 | 20193 | 22：`closeMap3d`、`closePano`、`isPanoOpen`、`openPano`、`panoCamStart`、`panoCamStop` ほか16 |
-| `isPanoOpen` | 関数 | 20195 | 1：`map3dSyncCamera` |
-| `panoMsg` | 関数 | 20196 | 8：`openPano`、`panoCamHint`、`panoCamStart`、`panoCamToggle`、`panoCompute`、`panoEye` ほか2 |
-| `panoHere` | 関数 | 20197 | 1：`panoCompute` |
-| `openPano` 📝 | 関数 | 20199 | 1：（HTML） |
-| `closePano` 📝 | 関数 | 20207 | 2：`closeMap3d`、（HTML） |
-| `panoLoadTiles` 📝 | 関数 | 20215 | 1：`panoCompute` |
-| `panoCompute` 📝 | 関数 | 20231 | 4：`openPano`、`panoEye`、`panoOnGeo`、`panoToggleFollow` |
-| `PANO_MIN_DEG` 📝 | 定数 | 20265 | 1：`panoFame` |
-| `panoFame` 📝 | 関数 | 20266 | 1：`panoCompute` |
-| `panoRank` | 関数 | 20276 | 2：`panoDrawCam`、`panoDrawNow` |
-| `panoDraw` | 関数 | 20279 | 11：`openPano`、`panoCamOrient`、`panoCamStop`、`panoCamToggle`、`panoCompute`、`panoDrawNow` ほか5 |
-| `panoDrawNow` 📝 | 関数 | 20280 | 1：`panoDraw` |
-| `panoLabel` 📝 | 関数 | 20336 | 2：`panoDrawCam`、`panoDrawNow` |
-| `PANO_CAM_FOV` | 定数 | 20362 | 2：`panoCam`、`panoCamToggle` |
-| `panoCam` 📝 | 状態 | 20363 | 14：`panoCamFocal`、`panoCamHint`、`panoCamOrient`、`panoCamRelease`、`panoCamStart`、`panoCamStop` ほか8 |
-| `panoCamPose` 📝 | 関数 | 20364 | 1：`panoCamOrient` |
-| `panoWrap` | 関数 | 20369 | 3：`panoCamOrient`、`panoDrawCam`、（トップレベル） |
-| `panoCamOrient` 📝 | 関数 | 20370 | 2：`panoCamStop`、`panoCamToggle` |
-| `PANO_CAM_HINTS` | 定数 | 20387 | 1：`panoCamHint` |
-| `panoCamHint` | 関数 | 20388 | 3：`panoCamOrient`、`panoCamStop`、`panoCamToggle` |
-| `panoCamToggle` 📝 | 関数 | 20393 | 1：（HTML） |
-| `panoCamStart` 📝 | 関数 | 20411 | 2：`panoCamToggle`、（トップレベル） |
-| `panoCamRelease` | 関数 | 20425 | 3：`panoCamStart`、`panoCamStop`、（トップレベル） |
-| `panoCamStop` 📝 | 関数 | 20429 | 3：`closePano`、`panoCamToggle`、（トップレベル） |
-| `panoProject` 📝 | 関数 | 20443 | 1：`panoDrawCam` |
-| `panoCamFocal` | 関数 | 20448 | 2：`panoDrawCam`、（トップレベル） |
-| `panoDrawCam` 📝 | 関数 | 20452 | 1：`panoDrawNow` |
-| `panoPaint` 📝 | 関数 | 20476 | 10：`openPano`、`panoCamStop`、`panoCamToggle`、`panoCompute`、`panoEye`、`panoOnHeading` ほか4 |
-| `panoZoom` | 関数 | 20489 | 2：（HTML）、（トップレベル） |
-| `panoEye` | 関数 | 20497 | 1：（HTML） |
-| `panoTurnBack` | 関数 | 20498 | 1：（HTML） |
-| `panoToggleFollow` 📝 | 関数 | 20499 | 2：`panoCamToggle`、（HTML） |
-| `panoOnGeo` 📝 | 関数 | 20516 | 1：`map3dOnGeo` |
-| `panoOnHeading` 📝 | 関数 | 20522 | 1：`map3dOnHeading` |
-| `panoOnStop` 📝 | 関数 | 20523 | 1：`map3dOnStopTracking` |
+| `panoCore` 📝 | 関数 | 20119 | 4：`panoCompute`、`panoDrawNow`、`panoFame`、`panoOnGeo` |
+| `PANO_N` | 定数 | 20233 | 1：`panoCompute` |
+| `PANO_DIRS` | 定数 | 20234 | 1：`panoDrawNow` |
+| `panoState` | 状態 | 20235 | 22：`closeMap3d`、`closePano`、`isPanoOpen`、`openPano`、`panoCamStart`、`panoCamStop` ほか16 |
+| `isPanoOpen` | 関数 | 20237 | 1：`map3dSyncCamera` |
+| `panoMsg` | 関数 | 20238 | 8：`openPano`、`panoCamHint`、`panoCamStart`、`panoCamToggle`、`panoCompute`、`panoEye` ほか2 |
+| `panoHere` | 関数 | 20239 | 1：`panoCompute` |
+| `openPano` 📝 | 関数 | 20241 | 1：（HTML） |
+| `closePano` 📝 | 関数 | 20249 | 2：`closeMap3d`、（HTML） |
+| `panoLoadTiles` 📝 | 関数 | 20257 | 1：`panoCompute` |
+| `panoCompute` 📝 | 関数 | 20273 | 4：`openPano`、`panoEye`、`panoOnGeo`、`panoToggleFollow` |
+| `PANO_MIN_DEG` 📝 | 定数 | 20310 | 1：`panoFame` |
+| `panoFame` 📝 | 関数 | 20311 | 1：`panoCompute` |
+| `panoRank` | 関数 | 20321 | 2：`panoDrawCam`、`panoDrawNow` |
+| `panoDraw` | 関数 | 20324 | 11：`openPano`、`panoCamOrient`、`panoCamStop`、`panoCamToggle`、`panoCompute`、`panoDrawNow` ほか5 |
+| `panoDrawNow` 📝 | 関数 | 20325 | 1：`panoDraw` |
+| `panoRidges` 📝 | 関数 | 20373 | 2：`panoDrawCam`、`panoDrawNow` |
+| `panoLabel` 📝 | 関数 | 20391 | 2：`panoDrawCam`、`panoDrawNow` |
+| `PANO_CAM_FOV` | 定数 | 20417 | 2：`panoCam`、`panoCamToggle` |
+| `panoCam` 📝 | 状態 | 20418 | 15：`panoCamFocal`、`panoCamHint`、`panoCamOrient`、`panoCamRelease`、`panoCamStart`、`panoCamStop` ほか9 |
+| `panoCamPose` 📝 | 関数 | 20419 | 1：`panoCamOrient` |
+| `panoWrap` | 関数 | 20424 | 3：`panoCamOrient`、`panoDrawCam`、（トップレベル） |
+| `panoCamOrient` 📝 | 関数 | 20425 | 2：`panoCamStop`、`panoCamToggle` |
+| `PANO_CAM_HINTS` | 定数 | 20442 | 1：`panoCamHint` |
+| `panoCamHint` | 関数 | 20443 | 3：`panoCamOrient`、`panoCamStop`、`panoCamToggle` |
+| `panoCamToggle` 📝 | 関数 | 20448 | 1：（HTML） |
+| `panoCamStart` 📝 | 関数 | 20466 | 2：`panoCamToggle`、（トップレベル） |
+| `panoCamRelease` | 関数 | 20480 | 3：`panoCamStart`、`panoCamStop`、（トップレベル） |
+| `panoCamStop` 📝 | 関数 | 20484 | 3：`closePano`、`panoCamToggle`、（トップレベル） |
+| `panoProject` 📝 | 関数 | 20498 | 1：`panoDrawCam` |
+| `panoCamFocal` | 関数 | 20503 | 2：`panoDrawCam`、（トップレベル） |
+| `panoDrawCam` 📝 | 関数 | 20507 | 1：`panoDrawNow` |
+| `panoPaint` 📝 | 関数 | 20518 | 10：`openPano`、`panoCamStop`、`panoCamToggle`、`panoCompute`、`panoEye`、`panoOnHeading` ほか4 |
+| `panoZoom` | 関数 | 20531 | 2：（HTML）、（トップレベル） |
+| `panoEye` | 関数 | 20539 | 1：（HTML） |
+| `panoTurnBack` | 関数 | 20540 | 1：（HTML） |
+| `panoToggleFollow` 📝 | 関数 | 20541 | 2：`panoCamToggle`、（HTML） |
+| `panoOnGeo` 📝 | 関数 | 20558 | 1：`map3dOnGeo` |
+| `panoOnHeading` 📝 | 関数 | 20564 | 1：`map3dOnHeading` |
+| `panoOnStop` 📝 | 関数 | 20565 | 1：`map3dOnStopTracking` |
 
 ## 天気図（気象庁の速報天気図・予想天気図）
 
-行 20549〜
+行 20591〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `WXMAP_LIST_URL` | 定数 | 20565 | 1：`loadWxMapList` |
-| `WXMAP_PNG_BASE` | 定数 | 20566 | 1：`renderWxMap` |
-| `isWxMapOpen` | 関数 | 20576 | 1：`renderWxMap` |
-| `openWxMap` | 関数 | 20581 | 1：（HTML） |
-| `closeWxMap` | 関数 | 20585 | 1：（HTML） |
-| `setWxMapWhen` | 関数 | 20588 | 1：（HTML） |
-| `setWxMapArea` | 関数 | 20594 | 1：（HTML） |
-| `loadWxMapList` | 関数 | 20602 | 1：`renderWxMap` |
-| `wxMapParseName` | 関数 | 20618 | 1：`wxMapPick` |
-| `wxMapJst` | 関数 | 20628 | 1：`renderWxMap` |
-| `wxMapPick` | 関数 | 20637 | 1：`renderWxMap` |
-| `toggleWxMapZoom` | 関数 | 20652 | 2：`renderWxMap`、（HTML） |
-| `renderWxMap` | 関数 | 20662 | 3：`openWxMap`、`setWxMapArea`、`setWxMapWhen` |
+| `WXMAP_LIST_URL` | 定数 | 20607 | 1：`loadWxMapList` |
+| `WXMAP_PNG_BASE` | 定数 | 20608 | 1：`renderWxMap` |
+| `isWxMapOpen` | 関数 | 20618 | 1：`renderWxMap` |
+| `openWxMap` | 関数 | 20623 | 1：（HTML） |
+| `closeWxMap` | 関数 | 20627 | 1：（HTML） |
+| `setWxMapWhen` | 関数 | 20630 | 1：（HTML） |
+| `setWxMapArea` | 関数 | 20636 | 1：（HTML） |
+| `loadWxMapList` | 関数 | 20644 | 1：`renderWxMap` |
+| `wxMapParseName` | 関数 | 20660 | 1：`wxMapPick` |
+| `wxMapJst` | 関数 | 20670 | 1：`renderWxMap` |
+| `wxMapPick` | 関数 | 20679 | 1：`renderWxMap` |
+| `toggleWxMapZoom` | 関数 | 20694 | 2：`renderWxMap`、（HTML） |
+| `renderWxMap` | 関数 | 20704 | 3：`openWxMap`、`setWxMapArea`、`setWxMapWhen` |
 
 ## AI全国概況（outlook.json を読むだけ。失敗・未生成時は非表示）
 
-行 20691〜
+行 20733〜
 
 | 名前 | 種類 | 行 | 参照元 |
 |---|---|---|---|
-| `toggleOutlook` 📝 | 関数 | 20694 | 1：（HTML） |
-| `loadOutlook` 📝 | 関数 | 20697 | 1：（トップレベル） |
-| `escapeHtml` 📝 | 関数 | 20718 | 24：`drawAmedas`、`drawAreas`、`drawGpxRoutes`、`drawOsmPeaks`、`drawPoi`、`layerEditRows` ほか18 |
-| `BOOT_GEO_WAIT_MS` 📝 | 定数 | 20728 | 1：（トップレベル） |
+| `toggleOutlook` 📝 | 関数 | 20736 | 1：（HTML） |
+| `loadOutlook` 📝 | 関数 | 20739 | 1：（トップレベル） |
+| `escapeHtml` 📝 | 関数 | 20760 | 24：`drawAmedas`、`drawAreas`、`drawGpxRoutes`、`drawOsmPeaks`、`drawPoi`、`layerEditRows` ほか18 |
+| `BOOT_GEO_WAIT_MS` 📝 | 定数 | 20770 | 1：（トップレベル） |
 
