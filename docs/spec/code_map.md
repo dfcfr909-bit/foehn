@@ -738,13 +738,14 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 
 | 名前 | 役割 |
 |---|---|
-| `panoCore` | 計算の塊（`tilesFor`＝要るタイル・`sampler`＝標高を双線形で読む・`ray`＝方位1本と尾根・`link`＝尾根をつなぐ・`onlyPeaks`＝隠れた尾根を山頂につながる稜線だけに絞る・`trail`＝道を見える所だけの線にする・`peaks`＝見える山・隠れた近くの山）。DOM とほかのグローバルに触らない |
+| `panoCore` | 計算の塊（`tilesFor`＝要るタイル・`sampler`＝標高を双線形で読む・`ray`＝方位1本と尾根・`link`＝尾根をつなぐ・`onlyPeaks`＝隠れた尾根を山頂につながる稜線だけに絞る・`trail`＝道を見える所だけの線にする・`peaks`＝見える山・30km までの隠れた山）。DOM とほかのグローバルに触らない |
 | `openPano` / `closePano` / `panoCompute` / `panoLoadTiles` | 開閉・計算（12ms ごとに画面へ譲る）・タイル |
 | `panoCam` / `panoCamToggle` / `panoCamStart` / `panoCamStop` | カメラの映像に重ねる。入切・許可・止める |
 | `panoCamPose` / `panoCamOrient` / `panoProject` / `panoDrawCam` / `panoLabel` | 3つの角度→方位・仰角・傾き（純関数）／北との差を足す／中心投影（純関数）／稜線と山名を描く／山名の札（眺めと共有） |
 | `panoRidges` / `panoHidden` | 尾根の線を描く（眺めとカメラで共通）／隠れた尾根の点線（透かす） |
 | `panoTrailToggle` / `panoTrails` / `panoReadRoads` | 登山道：入切／取って見える所だけの線にする／ベクトルタイルから道を読む |
 | `panoDrawTrail` / `panoTrailTip` / `panoTrailKeys` | 赤い線を描く／足元の文／要るタイル |
+| `panoGroups` / `PANO_GROUPS` | 主峰の札に添える総称（那須岳・高原山など） |
 | `panoBadge` | 山名の札に付ける百名山の印 |
 | `panoXray` / `panoNames` | 「透かす」の入切・名前を出す山（透かしている間は隠れた山も） |
 | `panoRank` / `panoSlot` | 名前を出す優先・札を置く横の位置（近くの山はずらしてでも置く） |
