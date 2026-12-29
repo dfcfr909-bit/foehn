@@ -707,6 +707,53 @@ await page.evaluate(() => closeMap3d());
   await p2.close();
 }
 
+/* ---- 読み込んだルート（GPX）と軌跡を 3D にも描く（v4.224.0）。2D だけに出て 3D で消えていた ---- */
+{
+  mode5a = mode10b = 'ok';
+  const p3 = await ctx.newPage(); p3.on('pageerror', e => errors.push(e.message));
+  p3.on('console', m => { if (/map3d gpx/.test(m.text())) errors.push(m.text()); });
+  await p3.route('**/*', routeAll); await p3.goto('https://sotoki.test/');
+  await p3.evaluate(async () => {
+    state.lat = 36.9; state.lon = 139.2; openMap();
+    while (!leafletMap || !gpxState.routes) await new Promise(r => setTimeout(r, 50));
+    leafletMap.setView([36.9, 139.2], 14, { animate: false });
+    const mk = (id, dx, show) => ({ id, at: 1, name: id, lat: Float64Array.from([36.895, 36.898, 36.902, 36.905]), lon: Float64Array.from([139.2 + dx, 139.2 + dx, 139.201 + dx, 139.201 + dx]), ele: new Float32Array(4).fill(NaN), seg: [0, 2], wpts: [{ lat: 36.898, lon: 139.2 + dx, name: '分岐' }], rev: false, show, color: '#6a1b9a' });
+    gpxState.routes = [mk('a', 0, true), mk('b', 0.004, false)];
+    drawGpxRoutes(); await openMap3d();
+  });
+  const wait = f => p3.waitForFunction(f, null, { timeout: 20000 }).then(() => true, () => false);
+  const drawn = () => { const m = map3dState.map; return !!m && !!m.getLayer('gpx-line') && m.queryRenderedFeatures({ layers: ['gpx-line'] }).length > 0; };
+  const G = () => p3.evaluate(() => { const f = map3dRouteGeojson().features, n = k => f.filter(x => x.properties.k === k); return { route: n('route').length, end: n('end').map(x => x.properties.t), wpt: n('wpt').length, first: (n('route')[0] || { geometry: { coordinates: [] } }).geometry.coordinates[0], colors: n('route').map(x => x.properties.c), rec: n('rec').length, gap: n('gap').length, lead: n('lead').length }; });
+  ok(await wait(drawn), '★★読み込んだルートの線が 3D の画面に描かれる');
+  const g0 = await G();
+  ok(g0.route === 2 && g0.end.join() === '出発,到着' && g0.wpt === 1, '★★表示しているルートだけ・区切りはつながない・出発と到着と地点が入る', g0);
+  const order = () => p3.evaluate(() => { const l = map3dState.map.getStyle().layers, i = l.findIndex(x => x.id === 'gpx-line'); return { sym: l.slice(0, i).filter(x => x.type === 'symbol').length, over: l.slice(i + 1).filter(x => x.type !== 'symbol' && !x.id.startsWith('gpx-')).map(x => x.id) }; });
+  const same = o => o.sym === 0 && o.over.length === 0;
+  ok(same(await order()), '★ルートの線は地図の絵より上・文字より下', await order());
+  await p3.evaluate(() => setMap3dBase('osm'));
+  ok(await wait(drawn), '★★下地を替えてもルートが残る');
+  await p3.evaluate(() => { setMap3dBase('photo'); map3dState.ov.roads = { on: true, op: 1 }; map3dSyncOverlays(); });
+  ok(await wait(() => { const m = map3dState.map; return !!m.getLayer('o-path') && !!m.getLayer('gpx-line'); }) && same(await order()), '★★道を重ねても、ルートはその上にある', await order());
+  await p3.evaluate(() => { gpxState.routes[0].rev = true; drawGpxRoutes(); });
+  const g1 = await G();
+  ok(Math.abs(g1.first[1] - 36.898) < 1e-9 && g1.end.join() === '出発,到着', '★逆向きにすると線の向き（矢印）も逆になる', g1);
+  // 案内中：通った所は灰色・この先だけ色。外れていれば点線
+  const g2 = await p3.evaluate(() => {
+    const r0 = gpxState.routes[0]; r0.rev = false; gpxLineCache.clear();
+    const l = gpxLineOf(r0), keep = { ...gpxNav };
+    Object.assign(gpxNav, { on: true, id: 'a', route: r0, tr: { line: l, s: l.L / 2, near: { lat: 36.9, lon: 139.2 } }, off: { off: true }, last: { lat: 36.9, lon: 139.21 } });
+    const f = map3dRouteGeojson().features; Object.assign(gpxNav, keep);
+    return { colors: f.filter(x => x.properties.k === 'route').map(x => x.properties.c), lead: f.filter(x => x.properties.k === 'lead').length, arrows: f.filter(x => x.properties.arrow).length };
+  });
+  ok(g2.colors.join() === '#8a8a8a,#8a8a8a,#6a1b9a' && g2.lead === 1 && g2.arrows === 1, '★案内中は通った所が灰色・この先だけ色・外れていれば点線', g2);
+  await p3.evaluate(() => { recState.pts = [0, 1, 2, 3].map(i => ({ lat: 36.9 + i * 0.001, lon: 139.198, seg: i < 2 ? 0 : 1 })); drawRecCur(true); });
+  const g3 = await G();
+  ok(g3.rec === 2 && g3.gap === 1, '★記録した軌跡も描き、途切れは点線にする（つないで歩いたことにしない）', g3);
+  await p3.evaluate(() => { recState.pts = []; gpxState.routes.forEach(r => { r.show = false; }); drawGpxRoutes(); });
+  ok(await wait(() => map3dState.map.queryRenderedFeatures({ layers: ['gpx-line'] }).length === 0), '★★表示を切ると 3D からも消える');
+  await p3.close();
+}
+
 ok(errors.length === 0, 'ページのエラーが無い', errors);
 await browser.close();
 

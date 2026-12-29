@@ -689,6 +689,10 @@ JMA モデルでの確認が済んでいない → `docs/decisions.md` 2026-10-0
 
 - 描く距離（v4.210.0・ADR-0025）：MapLibre は拡大率に比例して短くなる（z15 で約8km）。傾き 45° を超えたら 100km（`MAP3D_FAR_M`）まで描く。`map3dImport` が読み込み時に部品の2か所（`MAP3D_FAR_PATCH`）を差し替え、合わなければ元のまま読む
 
+- ルート（GPX）と記録した軌跡（v4.224.0・`map3dRouteGeojson` / `map3dSyncRoutes`）：2D で表示しているものを、同じ色・同じ決まりで地形に沿わせて描く（矢印・出発／到着・地点名・案内中の灰色と点線・途切れの点線）
+  - 2D の `drawGpxRoutes`・`gpxPaintAhead`・`drawRecCur`・`drawRecs` の最後から呼ぶ。**2D の描き方を変えたら 3D も直す**
+  - ⚠ 道や重ねる図を足すと線の上に載るので、`map3dSyncOverlays` の最後で毎回、最初の文字の層の直前へ戻す
+  - ⚠ 3D の失敗で案内・記録を止めない（`map3dSyncRoutes` が受け止めて console に出す）
 - 重ねる（v4.222.0・ADR-0027・`MAP3D_OV` / `map3dSyncOverlays`）：「🗂 重ねる」で一覧を出し、押すと入／切。濃さはスライダー（10〜100%）。入／切と濃さは 3D だけのもので、端末に覚える（`sotoki.map3d` の `ov`）
   - 下から 傾斜量図・色別標高図・CS立体図風（全国）・CS立体図（栃木県）・CIマップ（栃木県）・道と地名（OSM）・山名。押した順によらない
   - URL・縮尺・範囲・出典は 2D の `MAP_OVERLAYS` から取る。計算する図は 2D と同じ `csRenderTile`・`ciRenderTile`

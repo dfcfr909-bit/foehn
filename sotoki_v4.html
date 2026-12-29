@@ -2948,7 +2948,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.223.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.224.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -18730,6 +18730,7 @@ function drawGpxRoutes() {
   gpxNav.drawnS = null; gpxNav.line = null; gpxNav.lead = null;
   gpxDrawArrows();
   gpxPaintAhead();
+  map3dSyncRoutes();
 }
 /* 進む向きの矢印。画面に見えている範囲だけ、約110px おき。
    ⚠ 矢印は #map の中にあるので、地図の回転を足さない（drawMe の注記と同じ） */
@@ -18773,7 +18774,8 @@ function gpxPaintAhead() {
   if (!leafletMap || !gpxNav.on || !gpxNav.route) return;
   const g = gpxState.layers.get(gpxNav.id), l = gpxNav.tr.line, s = gpxNav.tr.s || 0;
   if (!g) return;
-  if (gpxNav.drawnS == null || Math.abs(s - gpxNav.drawnS) >= 20) {
+  const moved = gpxNav.drawnS == null || Math.abs(s - gpxNav.drawnS) >= 20, hadLead = !!gpxNav.lead;
+  if (moved) {
     const pts = [[gpxCore.at(l, l.lat, s), gpxCore.at(l, l.lon, s)]];
     for (let i = 0; i < l.n; i++) if (l.d[i] > s) pts.push([l.lat[i], l.lon[i]]);
     if (gpxNav.line) gpxNav.line.setLatLngs(pts);
@@ -18784,6 +18786,7 @@ function gpxPaintAhead() {
   const show = f && near && gpxNav.off.off;
   if (gpxNav.lead) { g.removeLayer(gpxNav.lead); gpxNav.lead = null; }
   if (show) gpxNav.lead = L.polyline([[f.lat, f.lon], [near.lat, near.lon]], { pane: 'mapGpx', interactive: false, color: '#c62828', weight: 3, dashArray: '4 7' }).addTo(g);
+  if (moved || show || hadLead) map3dSyncRoutes();
 }
 
 /* ---- 音 ---- ⚠ iOS は指の操作の中で一度作らないと鳴らない。案内開始・試し聞きのタップで作る */
@@ -19258,14 +19261,17 @@ function drawRecCur(force) {
   recDrawnAt = Date.now();
   if (recCurLayer) leafletMap.removeLayer(recCurLayer);
   recCurLayer = recState.pts.length ? recLayer(recState.pts).addTo(leafletMap) : null;
+  map3dSyncRoutes();
 }
 async function drawRecs() {
   if (!leafletMap) return;
   drawRecCur(true);
-  const g = L.layerGroup();
-  for (const id of recState.shown) { try { recLayer(await recReadPoints(id)).addTo(g); } catch (e) { /* 読めない記録は飛ばす */ } }
+  const g = L.layerGroup(), lines = [];
+  for (const id of [...recState.shown]) { try { const pts = await recReadPoints(id); recLayer(pts).addTo(g); lines.push(recLines(pts)); } catch (e) { /* 読めない記録は飛ばす */ } }
   if (recState.layer) leafletMap.removeLayer(recState.layer);
   recState.layer = g.addTo(leafletMap);
+  recState.lines3d = lines;                                  // 3D は読み直さずにこれを使う
+  map3dSyncRoutes();
 }
 
 /* ---- 帯と、地図を閉じているときの札 ---- */
@@ -19645,6 +19651,70 @@ function map3dSyncOverlays() {
     } else map.setPaintProperty(lid, 'raster-opacity', map3dState.ov[id].op);
     above = lid;
   }
+  map3dSyncRoutes();                                          // 道や図を足した後で、ルートをその上へ戻す
+}
+/* ルート（GPX）と記録した軌跡を 3D にも描く（v4.224.0）。中身は 2D の drawGpxRoutes・gpxPaintAhead・recLayer と同じにそろえる。
+   案内中は、通った所を灰色・この先だけ色。k は線の種類（route＝実線・rec＝軌跡・gap＝途切れ・lead＝ルートまでの点線） */
+function map3dRouteGeojson() {
+  const out = [], xy = ll => ll.map(([la, lo]) => [lo, la]);
+  const line = (k, c, ll, arrow) => { if (ll.length > 1) out.push({ type: 'Feature', properties: { k, c, arrow: arrow ? 1 : 0 }, geometry: { type: 'LineString', coordinates: xy(ll) } }); };
+  const point = (k, c, t, la, lo) => out.push({ type: 'Feature', properties: { k, c, t }, geometry: { type: 'Point', coordinates: [lo, la] } });
+  for (const r of gpxState.routes || []) {
+    const nav = gpxNav.on && gpxNav.id === r.id && gpxNav.tr;
+    if (!r.show && !nav) continue;
+    for (const s of gpxSegments(r)) line('route', nav ? '#8a8a8a' : r.color, r.rev ? s.reverse() : s, !nav && !gpxNav.on);
+    if (nav) {
+      const l = nav.line, s = nav.s || 0, pts = [[gpxCore.at(l, l.lat, s), gpxCore.at(l, l.lon, s)]], f = gpxNav.last, near = nav.near;
+      for (let i = 0; i < l.n; i++) if (l.d[i] > s) pts.push([l.lat[i], l.lon[i]]);
+      line('route', r.color, pts, true);
+      if (f && near && gpxNav.off.off) line('lead', '#c62828', [[f.lat, f.lon], [near.lat, near.lon]]);
+    }
+    const n = r.lat.length;
+    if (n) {
+      const a = r.rev ? n - 1 : 0, b = r.rev ? 0 : n - 1, same = gpxCore.dist(r.lat[a], r.lon[a], r.lat[b], r.lon[b]) < 30;
+      point('end', r.color, same ? '発着' : '出発', r.lat[a], r.lon[a]);
+      if (!same) point('end', r.color, '到着', r.lat[b], r.lon[b]);
+    }
+    for (const w of r.wpts) point('wpt', r.color, w.name, w.lat, w.lon);
+  }
+  for (const { solid, gaps } of [...(recState.lines3d || []), ...(recState.pts.length ? [recLines(recState.pts)] : [])]) {
+    solid.forEach(ll => line('rec', GPX_REC_COLOR, ll)); gaps.forEach(ll => line('gap', '#616161', ll));
+  }
+  return { type: 'FeatureCollection', features: out };
+}
+const MAP3D_ROUTE_LINES = ['gpx-case', 'gpx-line', 'gpx-dash'];
+function map3dArrowIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(11, 6); g.lineTo(21, 16); g.lineTo(11, 26); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke();   // 線の進む向き＝右
+  return g.getImageData(0, 0, 32, 32);
+}
+// ⚠ 案内と記録の処理から呼ばれる。3D の描画でつまずいても、そちらは止めない
+function map3dSyncRoutes() { try { map3dPaintRoutes(); } catch (e) { console.warn('map3d gpx', e); } }
+function map3dPaintRoutes() {
+  const map = map3dState.map;
+  if (!map || !map.getSource('dem')) return;                  // スタイルを作り直している間は、style.load でもう一度来る
+  const data = map3dRouteGeojson(), src = map.getSource('gpx');
+  if (src) src.setData(data);
+  else {
+    if (!data.features.length) return;
+    map.addSource('gpx', { type: 'geojson', data });
+    if (!map.hasImage('gpx-arrow')) map.addImage('gpx-arrow', map3dArrowIcon(), { pixelRatio: 2 });
+    const is = (...k) => ['in', ['get', 'k'], ['literal', k]], round = { 'line-join': 'round', 'line-cap': 'round' }, color = ['get', 'c'];
+    map.addLayer({ id: 'gpx-case', type: 'line', source: 'gpx', filter: is('route', 'rec'), layout: round, paint: { 'line-color': '#fff', 'line-opacity': 0.9, 'line-width': 9 } });
+    map.addLayer({ id: 'gpx-line', type: 'line', source: 'gpx', filter: is('route', 'rec'), layout: round, paint: { 'line-color': color, 'line-width': 5.5 } });
+    map.addLayer({ id: 'gpx-dash', type: 'line', source: 'gpx', filter: is('gap', 'lead'), layout: { 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': 4, 'line-dasharray': [1.5, 1.5] } });
+    map.addLayer({ id: 'gpx-arrow', type: 'symbol', source: 'gpx', minzoom: 11, filter: ['==', ['get', 'arrow'], 1],
+      layout: { 'symbol-placement': 'line', 'symbol-spacing': 110, 'icon-image': 'gpx-arrow', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
+    const text = { 'text-field': ['get', 't'], 'text-font': ['sans-serif'], 'text-size': 14, 'text-max-width': 10 };
+    map.addLayer({ id: 'gpx-wpt', type: 'symbol', source: 'gpx', minzoom: 12, filter: is('wpt'), layout: { ...text, 'text-anchor': 'bottom', 'text-offset': [0, -0.3] },
+      paint: { 'text-color': color, 'text-halo-color': '#fff', 'text-halo-width': 2 } });
+    map.addLayer({ id: 'gpx-end', type: 'symbol', source: 'gpx', filter: is('end'), layout: { ...text, 'text-anchor': 'bottom', 'text-offset': [0, -0.5], 'text-allow-overlap': true, 'text-ignore-placement': true },
+      paint: { 'text-color': '#fff', 'text-halo-color': color, 'text-halo-width': 4 } });
+  }
+  // 重ねる図・道・川より上、文字と記号より下
+  const layers = map.getStyle().layers, top = layers.find(l => l.type === 'symbol'), at = layers.indexOf(top);
+  if (MAP3D_ROUTE_LINES.some((id, i) => !layers[at - 3 + i] || layers[at - 3 + i].id !== id)) MAP3D_ROUTE_LINES.forEach(id => map.moveLayer(id, top.id));
 }
 function toggleMap3dOv(id) {
   const o = map3dState.ov[id] || { on: false, op: map3dOvOpacity(id) };
