@@ -20531,7 +20531,7 @@ function panoFame(list, areas, meta) {
 }
 
 // 近い方角に並んだときに名前を出す順：有名・標高・見かけの高さ・近さ（12km まで。低い丘は控えめに）。手前の地形からほとんど出ていない山は下げる
-// 隠れた山（透かしているときだけ入る）は先に置く。見たくて押しているのに、遠い名山に場所を取られる（朝日岳 → 白毛門・v4.215.0）
+// 隠れた山（透かしているときだけ入る）は先に置く。見たくて押しているのに、遠い名山に場所を取られる（朝日岳 → 白毛門・v4.215.0）。12km より先は、遠いほど控える（v4.221.0）
 // ⚠ 見下ろす山を下げない。稜線の上では、隣の山ほど見下ろす角度が大きく、遠い高い山に名前の場所を取られる（v4.214.0）
 const panoRank = p => p.fame + p.ele / 1200 + Math.min(20, Math.max(0, p.a)) * 0.2 + Math.max(0, 1 - p.d / 12000) * 5 * Math.min(1, p.ele / 1500) - (p.over < 0.1 ? 0.5 : 0) + (p.hid ? 5 - Math.min(3.5, Math.max(0, p.d - 12000) / 18000 * 3.5) : 0);
 
@@ -20713,7 +20713,7 @@ function panoHidden(g, v, i0, m, color, proj, px) {
 const panoNames = () => panoState.xray ? panoState.peaks.concat(panoState.hidden) : panoState.peaks;
 function panoXray() { panoState.xray = !panoState.xray; if (!panoState.xray && panoState.pick && panoState.pick.hid) panoState.pick = null; panoPaint(); panoDraw(); }
 const panoName = p => p.ele === 3776 ? '富士山' : p.group ? `${p.name}（${p.group}）` : p.name;
-// 札を置く横の位置。空いていなければ null。近くの山（12km まで）は、横に少しずらしてでも置く（v4.214.0）
+// 札を置く横の位置。空いていなければ null。近くの山（12km まで）と、透かした山（30km まで・v4.221.0）は、横に少しずらしてでも置く（v4.214.0）
 function panoSlot(used, x, p, gap) {
   for (let s = 0; s <= (p.d < 12000 || p.hid ? gap + 5 : 0); s++) for (const c of [x - s, x + s]) if (used.every(u => Math.abs(u - c) >= gap)) return c;
   return null;
