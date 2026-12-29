@@ -743,6 +743,7 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `panoCam` / `panoCamToggle` / `panoCamStart` / `panoCamStop` | カメラの映像に重ねる。入切・許可・止める |
 | `panoCamPose` / `panoCamOrient` / `panoProject` / `panoDrawCam` / `panoLabel` | 3つの角度→方位・仰角・傾き（純関数）／北との差を足す／中心投影（純関数）／稜線と山名を描く／山名の札（眺めと共有） |
 | `panoRidges` / `panoHidden` | 尾根の線を描く（眺めとカメラで共通）／隠れた尾根の点線（透かす） |
+| `panoBadge` | 山名の札に付ける百名山の印 |
 | `panoXray` / `panoNames` | 「透かす」の入切・名前を出す山（透かしている間は隠れた山も） |
 | `panoRank` / `panoSlot` | 名前を出す優先・札を置く横の位置（近くの山はずらしてでも置く） |
 | `panoFame` / `PANO_MIN_DEG` | `areas.json` の山に加点し、低い丘を落とす（名前を出す優先） |

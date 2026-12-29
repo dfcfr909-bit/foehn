@@ -94,6 +94,11 @@ ok(await page.evaluate(() => { const b = panoState.busy; document.getElementById
 ok(await page.evaluate(() => panoState.eye === 0 && panoState.view.eye === 1002) && /＋2m.*目の高さ/.test(await page.textContent('#pano-eye')), '★★1回押すと＋2m に戻る（計算中に押しても）');
 o = await page.evaluate(() => panoFame([{ name: '低い丘', lat: 35.7, lon: 139.8, ele: 21, d: 93000 }, { name: '有名', lat: 36.5, lon: 139.5, ele: 100, d: 90000 }, { name: '隣の峰', lat: 36.5005, lon: 139.495, ele: 60, d: 5000 }], { areas: [{ peaks: [{ name: '別名', lat: 36.5, lon: 139.5, elev: 105, hyakumeizan: true }] }] }).map(p => p.name + p.fame));
 ok(o.join() === '有名3,隣の峰0', '★★低い丘は出さず、有名な山は残して優先する', o);
+// 百名山の印（v4.219.0）：areas.json の百名山だけに付き、札の右端に橙の丸が描かれる。印の所を押しても選べる
+o = await page.evaluate(() => { const keep = panoState.peaks, fam = { areas: [{ peaks: [{ lat: 36.5, lon: 139.5, elev: 1900, hyakumeizan: true }, { lat: 37.5, lon: 139.5, elev: 1900 }] }] }, c = document.getElementById('pano-cv');
+  const run = lat => { panoState.az = 0; panoState.peaks = panoFame([{ name: 'い', lat, lon: 139.5, ele: 1900, d: 5000, az: 0, a: 0, over: 5 }], fam); panoDrawNow(); const h = panoState.hits[0], k = c.width / c.clientWidth, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, near = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 226) < 3 && Math.abs(d[i + 1] - 112) < 3 && Math.abs(d[i + 2] - 58) < 3) { n++; if (Math.hypot((i / 4 % c.width) / k - h.b[0], Math.floor(i / 4 / c.width) / k - h.b[1]) < 20) near++; } return [panoState.peaks[0].hyaku, n, near]; };
+  const r = [run(36.5), run(37.5)]; panoState.peaks = keep; panoDrawNow(); return r; });
+ok(o[0][0] && o[0][1] > 40 && o[0][2] === o[0][1] && !o[1][0] && o[1][1] === 0, '★★百名山だけ、札の端に印を付ける', o);
 ok(await page.evaluate(() => getComputedStyle(document.body).backgroundColor === getComputedStyle(document.getElementById('pano-foot')).backgroundColor), '★画面の下に別の色の帯を出さない');
 // 名前の優先：近い方角では高い山が勝つ（低い隣の峰に押し出されない）
 o = await page.evaluate(async () => { const keep = panoState.peaks; panoState.peaks = [{ name: '低い隣', ele: 2011, d: 39000, az: 1, a: 2.6, over: .51, fame: 0 }, { name: '高い峰', ele: 2483, d: 41000, az: 0, a: 3.1, over: .24, fame: 0 }]; panoDrawNow(); const s = panoState.shown; panoState.peaks = keep; return s; });
