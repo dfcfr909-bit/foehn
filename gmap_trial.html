@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Google 地図の試作 – ナギナビ</title>
+<!--
+  Google 地図の試作（#210）。本体（sotoki_v4.html）とは別のページで、本体のコードは変えない（Service Worker と localStorage は同じ場所なので共有する）。
+  ⚠ API キーをこのファイルにもリポジトリにも書かない。使う人が入れたキーを、その端末の localStorage にだけ置く。
+  ⚠ 「地図を開く」を押すまで Google へは何も取りに行かない（デモキーは1日100回まで・開くごとに1回と数える）。
+  ⚠ Google の地図は Maps JavaScript API の中だけで使う。タイルを取り出して Leaflet に載せない・控えない（規約）。
+  ⚠ Google のロゴと出典（地図の下の端）に、こちらの部品を重ねない → 操作は地図の外の帯に置く。
+-->
+<style>
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; color: #1d2a33; background: #fff; }
+body { display: flex; flex-direction: column; }
+button, input[type=password] { min-height: 44px; font: inherit; border-radius: 10px; border: 1px solid #c9c4b8; background: #fff; color: inherit; }
+button { padding: 0 14px; font-weight: 700; cursor: pointer; }
+button[aria-pressed=true], .main { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+#start { max-width: 520px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top)) 18px 24px; line-height: 1.7; font-size: 14px; overflow-y: auto; }
+#start h1 { font-size: 20px; margin-bottom: 8px; }
+#start label { display: block; margin: 16px 0 4px; font-weight: 700; }
+#start input { width: 100%; padding: 0 12px; }
+#start .row { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+#start ul { padding-left: 1.3em; }
+#app { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.bar { display: flex; gap: 6px; padding: 6px 8px; overflow-x: auto; flex-shrink: 0; align-items: center; }
+.bar button { white-space: nowrap; font-size: 13px; padding: 0 12px; flex: 0 0 auto; }
+#top { padding-top: calc(6px + env(safe-area-inset-top)); }
+#map { flex: 1; min-height: 0; background: #e8e6e0; }
+#bottom { padding-bottom: 2px; }
+#op { flex: 1 1 90px; min-width: 90px; height: 44px; }
+#note { padding: 0 10px calc(6px + env(safe-area-inset-bottom)); font-size: 11px; line-height: 1.5; color: #555; flex-shrink: 0; }
+#msg { padding: 8px 12px; background: #fff3cd; font-size: 13px; line-height: 1.6; flex-shrink: 0; }
+#go { display: flex; align-items: center; justify-content: center; margin: 4px 8px 6px; flex-shrink: 0; min-height: 44px; padding: 0 14px; border-radius: 10px; background: #1a73e8; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="msg" role="status" hidden></div>
+<main id="start">
+  <h1>Google 地図の試作</h1>
+  <p>Google の地図の上に、傾斜の色分けや CS立体図を重ねて試すページです。ナギナビの本体の画面は変わりません。</p>
+  <label for="key">Google の API キー（デモキー）</label>
+  <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…">
+  <div class="row">
+    <button id="open" class="main">地図を開く</button>
+    <button id="forget">キーを消す</button>
+  </div>
+  <p id="count"></p>
+  <ul>
+    <li>キーは<a href="https://mapsplatform.google.com/maps-demo-key/" target="_blank" rel="noopener">デモキーのページ</a>で作れます（カードの登録は不要）</li>
+    <li>キーはこの端末の中にだけ保存します。Google の地図を読み込むとき以外には使いません</li>
+    <li>デモキーは試作専用で、1日100回までです。超えるとその日は止まり、請求はされません</li>
+    <li>「地図を開く」を押すと1回と数えます。開いた後に動かす・拡大するのは数えません</li>
+    <li>押した後は、見ている場所が Google に伝わります。圏外では出ません</li>
+  </ul>
+</main>
+<div id="app" hidden>
+  <div class="bar" id="top">
+    <button data-type="roadmap" aria-pressed="true">地図</button>
+    <button data-type="hybrid" aria-pressed="false">航空写真</button>
+    <button data-type="terrain" aria-pressed="false">地形</button>
+    <button id="traffic" aria-pressed="false">混み具合</button>
+    <button id="here">現在地</button>
+  </div>
+  <div id="map"></div>
+  <div class="bar" id="bottom">
+    <button data-ov="slope" aria-pressed="false">傾斜</button>
+    <button data-ov="cs" aria-pressed="false">CS（栃木）</button>
+    <input id="op" type="range" min="10" max="100" step="5" value="60" aria-label="重ねた図の濃さ">
+  </div>
+  <a id="go" target="_blank" rel="noopener" hidden>🚗 ここへナビ（Google マップを開く）</a>
+  <div id="note"></div>
+</div>
+<script>
+'use strict';
+const KEY_LS = 'gmapTrial.key', COUNT_LS = 'gmapTrial.count', DEMO_LIMIT = 100;
+const $ = id => document.getElementById(id);
+// 重ねる図。URL・縮尺・範囲は本体の MAP_OVERLAYS と同じ（試作なので書き写している。ずれは smoke_gmaptrial が見る）
+// ⚠ 地理院の標準地図など、それ自体が1枚の地図になるものは足さない（規約 3.2.3(e)：Google 以外の地図と一緒に・近くで使わない）
+const OVERLAYS = {
+  slope: { name: '傾斜', url: 'https://cyberjapandata.gsi.go.jp/xyz/slopemap/{z}/{x}/{y}.png', min: 3, max: 15, credit: '地理院タイル（傾斜量図）', link: 'https://maps.gsi.go.jp/development/ichiran.html' },
+  cs:    { name: 'CS（栃木）', url: 'https://rinya-tochigi.geospatial.jp/2023/rinya/tile/csmap/{z}/{x}/{y}.png', min: 8, max: 18, credit: '栃木県森林資源データ（2021〜2022年度計測）を加工して作成',
+           bounds: [36.15, 139.28, 37.20, 140.34] },
+};
+const read = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
+const write = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* 覚えないだけ */ } };
+const say = t => { $('msg').textContent = t || ''; $('msg').hidden = !t; };
+// デモキーの1日の区切りは太平洋時間の0時（Google の説明）
+const day = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Los_Angeles' });
+function countToday() { try { const o = JSON.parse(read(COUNT_LS, '{}')); return o.day === day() ? o.n || 0 : 0; } catch (e) { return 0; } }
+function paintCount() { $('count').textContent = `この端末で今日開いた回数：${countToday()}回（デモキーは1日${DEMO_LIMIT}回まで。区切りは日本時間の夕方、夏は16時・冬は17時。ほかの端末の分は入りません）`; }
+
+// 図の1枚の URL。範囲の外・配信の無い縮尺は取りに行かない（null）
+function tileUrl(o, x, y, z) {
+  const n = 2 ** z;
+  if (z < o.min || z > o.max || y < 0 || y >= n) return null;
+  x = ((x % n) + n) % n;
+  if (o.bounds) {
+    const lon = v => v / n * 360 - 180, lat = v => Math.atan(Math.sinh(Math.PI * (1 - 2 * v / n))) * 180 / Math.PI;
+    if (lon(x + 1) < o.bounds[1] || lon(x) > o.bounds[3] || lat(y) < o.bounds[0] || lat(y + 1) > o.bounds[2]) return null;
+  }
+  return o.url.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+}
+const navUrl = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}&travelmode=driving`;
+// 本体で最後に見ていた地点（同じ端末・同じブラウザのとき）。無ければ那須
+function startPos() {
+  try { const o = JSON.parse(read('sotoki_last', 'null')); if (o && isFinite(o.lat) && isFinite(o.lon)) return { lat: +o.lat, lng: +o.lon }; } catch (e) { /* 既定へ */ }
+  return { lat: 37.1247, lng: 139.963 };
+}
+
+let map = null, traffic = null, pin = null, me = null;
+const on = [];   // 重ねている図の id（下から順）
+function paintNote() {
+  const z = map ? map.getZoom() : 0;
+  const out = on.map(id => OVERLAYS[id]).filter(o => z < o.min || z > o.max).map(o => `「${o.name}」はこの縮尺では出ません`);
+  const credits = on.map(id => { const o = OVERLAYS[id]; if (!o.link) return o.credit;
+    const a = document.createElement('a'); a.href = o.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = o.credit; return a; });
+  $('note').replaceChildren(...[...out, ...credits, '地図を押すと、そこへのナビを Google マップで開けます'].flatMap((x, i) => (i ? ['・', x] : [x])));
+}
+function syncOverlays() {
+  map.overlayMapTypes.clear();
+  for (const id of on) {
+    const o = OVERLAYS[id];
+    map.overlayMapTypes.push(new google.maps.ImageMapType({ name: o.name, tileSize: new google.maps.Size(256, 256), minZoom: o.min, maxZoom: o.max,
+      opacity: $('op').value / 100, getTileUrl: (c, z) => tileUrl(o, c.x, c.y, z) }));
+  }
+  paintNote();
+}
+function setPin(latLng) {
+  if (!pin) pin = new google.maps.Marker({ map });
+  pin.setPosition(latLng);
+  $('go').href = navUrl(latLng.lat(), latLng.lng()); $('go').hidden = false;
+}
+// Google の読み込みが終わると呼ばれる
+window.gmapReady = () => {
+  say(''); $('start').hidden = true; $('app').hidden = false;
+  map = new google.maps.Map($('map'), { center: startPos(), zoom: 13, mapTypeId: 'roadmap', gestureHandling: 'greedy', mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
+  map.addListener('click', e => { if (e.latLng) setPin(e.latLng); });
+  map.addListener('zoom_changed', paintNote);
+  paintNote();
+};
+// キーが違う・使えないとき Google が呼ぶ
+window.gm_authFailure = () => { $('app').hidden = true; $('start').hidden = false; say('Google がキーを受け付けませんでした。キーの写し間違いか、このキーで使えない設定です。直して「地図を開く」を押すと画面を読み直すので、もう一度押してください'); reloadNext = true; $('open').disabled = false; };
+let reloadNext = false;   // Google の部品は1ページで1回しか読めないので、失敗の後は読み直してから開く
+function openMap() {
+  const key = $('key').value.trim();
+  if (!/^[\w-]{20,}$/.test(key)) { say('API キーを入れてください'); return; }
+  write(KEY_LS, key);
+  if (reloadNext) { location.reload(); return; }
+  if (navigator.onLine === false) { say('圏外です。Google の地図は電波のある所でだけ使えます'); return; }
+  if (countToday() >= DEMO_LIMIT) { say(`今日はもう${DEMO_LIMIT}回開いています。デモキーの上限なので、日本時間の夕方（夏は16時・冬は17時）を過ぎてから開いてください`); return; }
+  write(COUNT_LS, JSON.stringify({ day: day(), n: countToday() + 1 })); paintCount();
+  $('open').disabled = true; say('読み込み中…');
+  const s = document.createElement('script');
+  s.src = 'https://maps.googleapis.com/maps/api/js?' + new URLSearchParams({ key, v: 'weekly', loading: 'async', language: 'ja', region: 'JP', callback: 'gmapReady' });
+  s.async = true;
+  s.onerror = () => { s.remove(); $('open').disabled = false; say('Google の地図を読み込めませんでした。電波を確かめて、もう一度押してください'); };
+  document.head.appendChild(s);
+}
+$('open').onclick = openMap;
+$('forget').onclick = () => { write(KEY_LS, null); $('key').value = ''; say('この端末からキーを消しました'); };
+document.querySelectorAll('[data-type]').forEach(b => b.onclick = () => {
+  map.setMapTypeId(b.dataset.type);
+  document.querySelectorAll('[data-type]').forEach(q => q.setAttribute('aria-pressed', String(q === b)));
+});
+document.querySelectorAll('[data-ov]').forEach(b => b.onclick = () => {
+  const i = on.indexOf(b.dataset.ov);
+  if (i < 0) on.push(b.dataset.ov); else on.splice(i, 1);
+  b.setAttribute('aria-pressed', String(i < 0)); syncOverlays();
+});
+$('op').oninput = () => { if (map) map.overlayMapTypes.forEach(t => t.setOpacity($('op').value / 100)); };
+$('traffic').onclick = () => {
+  if (!traffic) traffic = new google.maps.TrafficLayer();
+  const show = !traffic.getMap(); traffic.setMap(show ? map : null); $('traffic').setAttribute('aria-pressed', String(show));
+};
+$('here').onclick = () => {
+  if (!navigator.geolocation) { say('この端末では現在地を使えません'); return; }
+  navigator.geolocation.getCurrentPosition(p => {
+    const c = { lat: p.coords.latitude, lng: p.coords.longitude }; say('');
+    if (!me) me = new google.maps.Circle({ map, fillColor: '#1a73e8', fillOpacity: 0.2, strokeColor: '#1a73e8', strokeWeight: 2, clickable: false });
+    me.setCenter(c); me.setRadius(Math.max(10, p.coords.accuracy)); map.setCenter(c); map.setZoom(Math.max(15, map.getZoom()));
+  }, () => say('現在地を取得できませんでした。位置情報の許可を確かめてください'), { enableHighAccuracy: true, timeout: 15000 });
+};
+$('key').value = read(KEY_LS, '');
+paintCount();
+</script>
+</body>
+</html>
