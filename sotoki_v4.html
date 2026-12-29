@@ -15429,7 +15429,7 @@ const TRIP_CAR_V = 8;                       // m/s。記録だけのとき、こ
 const TRIP_TILES_MAX = 6000;                // 1回に頼む上限（長いルート）
 const TRIP_WAIT_MS = 60000, TRIP_WAIT_MAX_MS = 600000;
 const TRIP_KB = { std: 20, hill: 40, slope: 40, gsi5a: 80, gsi10b: 80 };   // 見込みの容量（目安・確認の文だけに使う）
-const tripState = { tiles: null, loadP: null, active: new Set(), running: false, text: '', seq: 0, wait: 0, timer: null, live: null, last: null, route: null, checked: false };
+const tripState = { tiles: null, loadP: null, active: new Set(), running: false, text: '', seq: 0, wait: 0, timer: null, live: null, last: null, route: null, checked: false, refused: false, retryAt: 0, mute: new Set() };
 
 function loadTrips() {
   try { const a = JSON.parse(localStorage.getItem(TRIP_LS) || '[]'); return Array.isArray(a) ? a.filter(x => x && typeof x.id === 'string') : []; }
@@ -15447,6 +15447,14 @@ function tripSetAuto(on) {
 }
 
 /* ---- 台帳 ---- */
+/* 台帳と箱を変える処理（足す・取る・消す）を1つずつ通す。
+   ⚠ 消している途中（SW の返事待ち）に同じタイルが頼まれると、「もうある」と数えたまま箱から消える */
+let tripTurnP = Promise.resolve();
+function tripTurn(fn) {
+  const p = tripTurnP.then(fn);
+  tripTurnP = p.catch(() => {});
+  return p;
+}
 let tripDbP = null;
 function tripDb() {
   if (tripDbP) return tripDbP;
@@ -15485,12 +15493,14 @@ function tripLoad() {
   return tripState.loadP;
 }
 /* 箱と台帳を合わせる（起動して最初に取りに行く前に1回）。箱だけ消えていることがある（古い版の SW に戻した・端末が消した）
-   ⚠ 箱が正。無いものは「欲しい」に戻して取り直す */
+   ⚠ 箱が正。無いものは「欲しい」に戻して取り直す。箱にだけあるもの（台帳に書く前に落ちた分）は消す（数えられず、画面からも消せないため） */
 async function tripCheckBox() {
   if (tripState.checked) return;
   const have = new Set((await (await caches.open(TRIP_CACHE_NAME)).keys()).map(r => r.url)), fix = [];
   tripState.tiles.forEach(r => { if (r.st === 1 && !have.has(r.url)) { r.st = 0; r.size = 0; fix.push(r); } });
   await tripWrite(fix);
+  const stray = [...have].filter(u => !tripState.tiles.has(u));
+  if (stray.length) await swMessage({ type: 'trip-delete', urls: stray }, AREA_FETCH_TIMEOUT_MS);
   tripState.checked = true;
   if (fix.length) loadTrips().forEach(t => tripSum(t.id));
 }
@@ -15552,6 +15562,11 @@ function tripAhead(a, b) {
 // この山行で欲しいタイルを台帳に書き、取りに行く。新しく頼んだものほど先に取る（o が小さい順）
 async function tripWant(id, name, tiles) {
   await tripLoad();
+  await tripTurn(() => tripAdd(id, name, tiles));
+  tripState.active.add(id);
+  tripRun();
+}
+async function tripAdd(id, name, tiles) {
   const list = loadTrips();
   let t = list.find(x => x.id === id);
   if (!t) { t = { id, name, at: 0, miss: [] }; list.push(t); }
@@ -15566,8 +15581,21 @@ async function tripWant(id, name, tiles) {
   });
   await tripWrite(puts);
   tripSum(id);
-  tripState.active.add(id);
-  tripRun();
+}
+// 1束を取って台帳に書く（tripTurn の中で呼ぶ）
+async function tripFetchBatch(batch, tried) {
+  if (!batch.length) return { res: [], ok: 1, refused: false };
+  const res = await swMessage({ type: 'trip-fetch', urls: batch.map(r => r.url) }, AREA_FETCH_TIMEOUT_MS), m5 = [];
+  let ok = 0, refused = false;
+  (res || []).forEach((v, i) => {
+    const r = batch[i];
+    if (v.status >= 200 && v.status < 300) { r.st = 1; r.size = v.size || 0; ok++; }
+    else if (v.status === 404) { r.st = 2; ok++; if (r.src === 'gsi5a') m5.push(ciTileKey(r.z, r.x, r.y, r.src)); }
+    else { tried.add(r.url); if (v.status === 403 || v.status === 429) refused = true; }
+  });
+  if (ok) await tripWrite(batch.filter(r => r.st));
+  if (m5.length) csMissMark(m5);
+  return { res, ok, refused };
 }
 /* 取る。1本だけ走る。いまの山行を先に
    失敗したものは後回しにし、ほかを取り終えたらやり直す。1枚も進まない・403 や 429 なら、間をあける（1分→最大10分） */
@@ -15576,7 +15604,7 @@ async function tripRun() {
   tripState.running = true;
   let tried = new Set(), got = 0;
   const giveUp = (id, text, long) => {
-    tripState.text = text;
+    tripState.text = text; tripState.refused = long;
     // やり直すのは記録・案内の間だけ。ボタンで始めた分は止めて、押してもらう
     const live = tripAutoOn() && tripLiveNow();
     [...tripState.active].forEach(a => { if (!live || a !== live.id) tripState.active.delete(a); });
@@ -15586,13 +15614,13 @@ async function tripRun() {
     }
   };
   try {
-    await tripLoad(); await tripCheckBox();
+    await tripLoad(); await tripTurn(tripCheckBox);
     while (tripState.active.size) {
       const id = tripState.active.has(tripState.live) ? tripState.live : tripState.active.values().next().value;
       const left = [...tripState.tiles.values()].filter(r => !r.st && r.trips.includes(id));
-      const batch = left.filter(r => !tried.has(r.url)).sort((a, b) => a.o - b.o).slice(0, AREA_BATCH);
+      const next = () => [...tripState.tiles.values()].filter(r => !r.st && r.trips.includes(id) && !tried.has(r.url)).sort((a, b) => a.o - b.o).slice(0, AREA_BATCH);
       if (!left.length) { tripState.active.delete(id); tripSum(id); tripState.text = '保存しました'; tripPaint(); continue; }
-      if (!batch.length) {
+      if (!next().length) {
         if (got) { tried = new Set(); got = 0; continue; }
         giveUp(id, '取れなかった地図があります', false); break;
       }
@@ -15600,21 +15628,8 @@ async function tripRun() {
       if (room) { giveUp(id, room, true); break; }
       await areaPace();
       if (!tripState.active.has(id)) continue;
-      const res = await swMessage({ type: 'trip-fetch', urls: batch.map(r => r.url) }, AREA_FETCH_TIMEOUT_MS);
+      const { res, ok, refused } = await tripTurn(() => tripFetchBatch(next(), tried));
       if (!res) { giveUp(id, 'いまは保存できません（アプリを開き直すと直ることがあります）', false); break; }
-      const m5 = [];
-      let ok = 0, refused = false;
-      res.forEach((v, i) => {
-        const r = batch[i];
-        if (v.status >= 200 && v.status < 300) { r.st = 1; r.size = v.size || 0; ok++; }
-        else if (v.status === 404) { r.st = 2; ok++; if (r.src === 'gsi5a') m5.push(ciTileKey(r.z, r.x, r.y, r.src)); }
-        else { tried.add(r.url); if (v.status === 403 || v.status === 429) refused = true; }
-      });
-      // 取っている間に山行が消されたものは書き戻さない（箱からも消す）
-      const gone = batch.filter(r => !r.trips.length);
-      if (gone.length) { gone.forEach(r => { if (tripState.tiles.get(r.url) === r) tripState.tiles.delete(r.url); }); await swMessage({ type: 'trip-delete', urls: gone.map(r => r.url) }, AREA_FETCH_TIMEOUT_MS); }
-      await tripWrite(batch.filter(r => r.trips.length));
-      if (m5.length) csMissMark(m5);
       got += ok;
       if (ok) tripState.wait = 0;
       const t = tripSum(id);
@@ -15650,9 +15665,12 @@ async function tripRoom(id) {
 async function tripDrop(id) {
   await tripLoad();
   tripState.active.delete(id);
+  return tripTurn(() => tripRemove(id));
+}
+async function tripRemove(id) {
   const mine = [...tripState.tiles.values()].filter(r => r.trips.includes(id)), only = mine.filter(r => r.trips.length === 1);
   const urls = only.map(r => r.url);
-  if (only.some(r => r.st === 1) && !await swMessage({ type: 'trip-delete', urls }, AREA_FETCH_TIMEOUT_MS)) return false;
+  if (urls.length && !await swMessage({ type: 'trip-delete', urls }, AREA_FETCH_TIMEOUT_MS)) return false;
   mine.forEach(r => { r.trips = r.trips.filter(x => x !== id); });
   only.forEach(r => tripState.tiles.delete(r.url));
   await tripWrite(mine.filter(r => r.trips.length), urls);
@@ -15668,13 +15686,18 @@ function tripLiveNow() {
 function tripOnFix(lat, lon, acc) {
   const live = tripAutoOn() ? tripLiveNow() : null;
   if (!live) { tripState.live = null; return; }
-  if (!(acc <= 50)) return;
+  if (!(acc <= 50) || tripState.mute.has(live.id) || Date.now() < tripState.retryAt) return;
   const now = Date.now(), first = tripState.live !== live.id, cur = [lat, lon], last = first ? null : tripState.last;
   const route = gpxNav.on ? gpxNav.id : null, newRoute = route && (first || tripState.route !== route);
   const d = last ? gpxCore.dist(last.lat, last.lon, lat, lon) : 0;
   if (last && !newRoute && d < TRIP_MOVE_M) return;
   tripState.live = live.id; tripState.route = route; tripState.last = { lat, lon, t: now };
   if (last && !route && d / Math.max(1, (now - last.t) / 1000) > TRIP_CAR_V) return;
+  // 失敗したら、1分おいて最初から（残りのルート・それまでの点も）頼み直す
+  const again = e => { console.error(e); tripState.text = '地図を保存できません（端末の保存領域を開けません）'; tripState.live = tripState.last = null; tripState.retryAt = Date.now() + TRIP_WAIT_MS; };
+  try { tripWant(live.id, live.name, tripPlan(tripPoints(cur, last, newRoute, route, first))).catch(again); } catch (e) { again(e); }
+}
+function tripPoints(cur, last, newRoute, route, first) {
   const pts = [cur];
   if (newRoute) {
     const l = gpxNav.tr.line, s = gpxNav.tr.s || 0, rest = [];
@@ -15683,9 +15706,10 @@ function tripOnFix(lat, lon, acc) {
   }
   if (!route && last) pts.push(...tripAhead([last.lat, last.lon], cur));
   if (first && recState.running) pts.push(...tripPath(recState.pts.map(p => [p.lat, p.lon]).reverse(), false));
-  tripWant(live.id, live.name, tripPlan(pts)).catch(e => { console.error(e); tripState.text = '地図を保存できません（端末の保存領域を開けません）'; if (tripState.live === live.id) tripState.last = null; });
+  return pts;
 }
-window.addEventListener('online', () => { if (tripState.timer) { clearTimeout(tripState.timer); tripState.timer = null; tripState.wait = 0; tripRun(); } });
+// ⚠ 断られた（403・429）・上限・空き不足で待っているときは起こさない
+window.addEventListener('online', () => { if (tripState.timer && !tripState.refused) { clearTimeout(tripState.timer); tripState.timer = null; tripState.wait = 0; tripRun(); } });
 
 /* ---- ルートの「地図を保存」とパネル ---- */
 function tripBtnText(id) {
@@ -15707,7 +15731,7 @@ function tripStatusText() {
 async function tripRouteTap(rid) {
   const r = gpxFind(rid), id = 'route:' + rid;
   if (!r) return;
-  if (tripState.active.has(id)) { tripState.active.delete(id); tripState.text = 'やめました（そこまでは保存しました）'; tripPaint(); return; }
+  if (tripState.active.has(id)) { tripState.active.delete(id); tripState.mute.add(id); tripState.text = 'やめました（そこまでは保存しました）'; tripPaint(); return; }
   if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) { alert('いまは保存できません（アプリを一度開き直してください）'); return; }
   try { await tripLoad(); } catch (e) { alert('端末の保存領域を開けません。アプリを開き直してください'); return; }
   const l = gpxLineOf(r), tiles = tripPlan(tripPath(Array.from(l.lat, (la, i) => [la, l.lon[i]]), true));
@@ -15722,7 +15746,7 @@ async function tripRouteTap(rid) {
 // 押して始める（ルートの沿線・続き）。間をあけて待っている途中なら、すぐ始める
 async function tripStart(id, name, tiles, full) {
   if (tripState.timer) { clearTimeout(tripState.timer); tripState.timer = null; }
-  tripState.wait = 0; tripState.text = '保存中…';
+  tripState.wait = 0; tripState.mute.delete(id); tripState.text = '保存中…';
   try {
     await tripWant(id, name, tiles);
     if (full) { const list = loadTrips(), t = list.find(x => x.id === id); if (t) { t.full = true; storeTrips(list); } }      // ルート全体を頼んだ印（案内の途中からの分だけなら付けない）
@@ -15734,7 +15758,7 @@ async function renderTripPanel() {
   if (!box) return;
   try {
     await tripLoad();
-    if (!tripState.checked && tripState.tiles.size && !await caches.has(TRIP_CACHE_NAME)) await tripCheckBox();     // 箱ごと消えていたら「保存済み」と出さない
+    if (!tripState.checked && tripState.tiles.size && !await caches.has(TRIP_CACHE_NAME)) await tripTurn(tripCheckBox);     // 箱ごと消えていたら「保存済み」と出さない
   } catch (e) { box.textContent = '端末の保存領域を開けません'; return; }
   box.innerHTML = '';
   const mk = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = text; return el; };

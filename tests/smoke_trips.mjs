@@ -50,12 +50,12 @@ async function newPage() {
           return { url, status: st, size: st === 200 ? s.size : 0 };
         }));
       }
-      if (msg.type === 'trip-delete') { s.del++; for (const u of msg.urls) await cache.delete(u); return { deleted: msg.urls.length }; }
+      if (msg.type === 'trip-delete') { s.del++; if (s.slow) await new Promise(r => setTimeout(r, s.slow)); for (const u of msg.urls) await cache.delete(u); return { deleted: msg.urls.length }; }
       return null;
     };
     window.idle = async () => { await new Promise(r => setTimeout(r, 150)); for (let i = 0; i < 600; i++) { if (!tripState.running && (!tripState.active.size || tripState.timer)) return; await new Promise(r => setTimeout(r, 20)); } throw new Error('終わらない'); };
     window.at = (km, x = 0) => [36.8 + km / 111.32, 138.9 + x / 89.1];
-    window.reset = async () => { for (const t of loadTrips()) await tripDrop(t.id); tripState.live = tripState.last = null; tripState.wait = 0; clearTimeout(tripState.timer); tripState.timer = null; __sw.calls = []; __sw.mode = 'ok'; __sw.status = {}; };
+    window.reset = async () => { for (const t of loadTrips()) await tripDrop(t.id); tripState.live = tripState.last = null; tripState.wait = 0; clearTimeout(tripState.timer); tripState.timer = null; tripState.retryAt = 0; tripState.refused = false; tripState.mute.clear(); __sw.calls = []; __sw.mode = 'ok'; __sw.status = {}; };
     window.line = km => Array.from({ length: km + 1 }, (_, i) => at(i));
     window.mkRoute = (id, km) => ({ id, at: 1, name: 'ルート' + id, lat: Float64Array.from(line(km), p => p[0]), lon: Float64Array.from(line(km), p => p[1]), ele: Float32Array.from(line(km), () => 1000), seg: [0], wpts: [], rev: false, show: true, color: '#0288d1' });
   });
@@ -125,6 +125,9 @@ const net = await page.evaluate(async () => {
   const w2 = tripState.wait;
   __sw.mode = 403; clearTimeout(tripState.timer); tripState.timer = null; await tripRun();
   const w3 = tripState.wait, none = [...tripState.tiles.values()].filter(r => r.st === 2).length, calls3 = __sw.calls.length;
+  __sw.mode = 'ok'; window.dispatchEvent(new Event('online')); await new Promise(r => setTimeout(r, 50));
+  const woke = __sw.calls.length - calls3;                                       // 断られた後は online で起きない
+  __sw.mode = 'fail'; clearTimeout(tripState.timer); tripState.timer = null; await tripRun();
   __sw.mode = 'ok'; window.dispatchEvent(new Event('online')); await new Promise(r => setTimeout(r, 50)); await idle();
   const left = loadTrips()[0].left;
   // 一部だけ失敗：ほかを取ってからやり直す
@@ -132,10 +135,10 @@ const net = await page.evaluate(async () => {
   tripOnFix(...at(0), 5); await new Promise(r => setTimeout(r, 200)); await idle();
   const part = loadTrips()[0].left, partCalls = __sw.calls.length;
   delete __sw.status[u]; window.dispatchEvent(new Event('online')); await new Promise(r => setTimeout(r, 50)); await idle();
-  return { w1, calls1, txt, timer1, w2, w3, none, calls3, left, part, partCalls, left2: loadTrips()[0].left };
+  return { woke, w1, calls1, txt, timer1, w2, w3, none, calls3, left, part, partCalls, left2: loadTrips()[0].left };
 });
 ok(net.w1 === 60000 && net.calls1 === 1 && net.timer1 && net.w2 === 120000 && /通信できません/.test(net.txt), '★★通信できなければ1分・2分…と間をあける（叩き続けない）', net);
-ok(net.w3 === 600000 && net.none === 0 && net.calls3 === 3, '★★★403 は「無い」と覚えず、10分あける', net);
+ok(net.w3 === 600000 && net.none === 0 && net.calls3 === 3 && net.woke === 0, '★★★403 は「無い」と覚えず、10分あける（電波の出入りで起こさない）', net);
 ok(net.left === 0, '★★電波が戻ったら続きを取る', net);
 ok(net.part === 1 && net.left2 === 0 && net.partCalls < 40, '一部の失敗は後で取り直す（同じものを続けて頼まない）', net);
 
@@ -149,6 +152,14 @@ const nav = await page.evaluate(async () => {
   const out = { end: has(at(6)), start: has(at(0.3)), ids: loadTrips().map(t => t.id) };
   recState.running = false; await reset(); tripOnFix(...at(3), 5); await new Promise(z => setTimeout(z, 200)); await idle();
   out.navOnly = loadTrips().map(t => t.id); out.btn = tripBtnText('route:a');
+  __sw.mode = 'fail'; await reset(); __sw.mode = 'fail'; tripOnFix(...at(3), 5); await new Promise(z => setTimeout(z, 200)); await idle();
+  tripState.active.add('route:a'); await tripRouteTap('a'); __sw.mode = 'ok'; const c0 = __sw.calls.length;
+  tripOnFix(...at(4), 5); await new Promise(z => setTimeout(z, 100)); out.muted = __sw.calls.length - c0;
+  // 最初の保存に失敗しても、1分後に残りのルート全体を頼み直す
+  await reset(); const real = window.tripAdd; window.tripAdd = async () => { throw new Error('わざと'); };
+  tripOnFix(...at(3), 5); await new Promise(z => setTimeout(z, 100)); window.tripAdd = real;
+  tripOnFix(...at(3), 5); await new Promise(z => setTimeout(z, 100)); out.tooSoon = __sw.calls.length;
+  tripState.retryAt = 0; tripOnFix(...at(3), 5); await new Promise(z => setTimeout(z, 100)); await idle(); out.end2 = has(at(6));
   tripSetAuto(false); await reset(); tripOnFix(...at(3), 5); await new Promise(z => setTimeout(z, 100)); out.off = __sw.calls.length; tripSetAuto(true);
   Object.assign(gpxNav, { on: false, id: null, route: null, tr: null });
   await reset(); tripOnFix(...at(3), 5); await new Promise(z => setTimeout(z, 100)); out.idle = __sw.calls.length;
@@ -156,6 +167,8 @@ const nav = await page.evaluate(async () => {
 });
 ok(nav.end && !nav.start && nav.ids.join() === 'rec:r1', '★★案内中は残りのルート全体（通り過ぎた所は取らない）・記録と同時なら記録の1件', nav);
 ok(nav.navOnly.join() === 'route:a' && nav.btn === '地図を保存', '案内だけのときはルートの1件（全体を頼むまで「保存済み」と出さない）', nav);
+ok(nav.muted === 0, '★「やめる」を押した山行には、歩いても足さない', nav);
+ok(nav.tooSoon === 0 && nav.end2, '★★★最初の保存に失敗しても、間をおいて残りのルート全体を頼み直す', nav);
 ok(nav.off === 0 && nav.idle === 0, '★★自動保存が切・記録も案内もしていないときは、何も取りに行かない', nav);
 
 /* ============ 6. ルートの「地図を保存」・404 の扱い ============ */
@@ -182,9 +195,18 @@ const share = await page.evaluate(async () => {
   await tripWant('t:a', 'A', A); await idle(); await tripWant('t:b', 'B', B); await idle();
   const sharedN = A.filter(t => ub.has(t.url)).length, total = tripBytes();
   await tripDrop('t:a'); const left = await box();
-  return { sharedN, total, uniq: new Set([...A, ...B].map(t => t.url)).size * 1000, kept: B.every(t => left.has(t.url)), gone: A.filter(t => !ub.has(t.url)).every(t => !left.has(t.url)), n: left.size, map: tripState.tiles.size };
+  // 消している途中（SW の返事待ち）に、重なる範囲を頼む
+  await reset(); await tripWant('t:a', 'A', A); await idle();
+  __sw.slow = 300; const d = tripDrop('t:a'); await new Promise(r => setTimeout(r, 50)); await tripWant('t:b', 'B', B); await d; __sw.slow = 0; await idle();
+  const now = await box(), hole = [...tripState.tiles.values()].filter(r => r.st === 1 && !now.has(r.url)).length, all = B.every(t => now.has(t.url)), same = now.size === tripState.tiles.size;
+  // 箱にだけある残り（台帳に書く前に落ちた分）は、次の確かめで消える
+  await (await caches.open(TRIP_CACHE_NAME)).put('https://cyberjapandata.gsi.go.jp/xyz/std/9/1/1.png', new Response('x'));
+  tripState.checked = false; await tripStart('t:b', 'B', []); await idle(); const stray = (await box()).has('https://cyberjapandata.gsi.go.jp/xyz/std/9/1/1.png');
+  return { hole, all, same, stray, sharedN, total, uniq: new Set([...A, ...B].map(t => t.url)).size * 1000, kept: B.every(t => left.has(t.url)), gone: A.filter(t => !ub.has(t.url)).every(t => !left.has(t.url)), n: left.size, map: tripState.tiles.size };
 });
 ok(share.sharedN > 0 && share.kept && share.gone && share.n === share.map, '★★★消すとき、ほかの山行と重なるタイルは残す', share);
+ok(share.hole === 0 && share.all && share.same, '★★★消している途中に重なる範囲を頼んでも、穴があかない・台帳と箱が合う', share);
+ok(!share.stray, '★★箱にだけ残ったタイルを片付ける', share);
 ok(share.total === share.uniq, '★重なるタイルの容量を二重に数えない', share);
 const cap = await page.evaluate(async () => {
   await reset(); __sw.size = 100 * 1048576 / tripPlan([at(0)]).length;          // 1か所 約100MB
