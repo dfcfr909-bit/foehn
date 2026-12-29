@@ -373,7 +373,9 @@ const MAP_HINT_WAIT = 5200;   // sotoki_v4.html の MAP_HINT_MS(4500) より少�
   await page.click('#btn-map');
   await page.waitForTimeout(700);
   await page.click('#btn-layers');
-  await page.waitForTimeout(400);
+  /* ⚠ パネルが止まってから測る（v4.216.0 からバネで動く）。遅い CI では 0.4 秒で止まりきらず、
+     小数の位置のせいで 44px のボタンが 43.9999px と出た */
+  await page.waitForFunction(() => { const p = document.getElementById('layer-panel'); return p.classList.contains('open') && !p.style.transform; }, null, { timeout: 10000 });
 
   const init = await page.evaluate(() => {
     const baseBtns = [...document.querySelectorAll('.layer-base')];

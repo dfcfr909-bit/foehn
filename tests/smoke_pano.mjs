@@ -57,6 +57,13 @@ const v6 = P.newView(LAT, LON, 2, 360); for (let i = 0; i < 360; i++) P.ray(v6, 
 const n6 = i => (v6.h.at[i + 1] - v6.h.at[i]) / 5, b6 = n6(14); P.onlyPeaks(v6, P.peaks(v6, [[36.972, 139.2, 600, '壁の裏の高い山']], true));
 ok(b6 > 0 && n6(9) === 1 && n6(351) === 1 && n6(14) === 0 && n6(346) === 0, '★★山頂から標高で 350m 下がった所で止める', [b6, n6(9), n6(351), n6(14), n6(346)]);
 P.onlyPeaks(v5, []); ok(v5.h.seg.length === 0 && v5.h.at[360] === 0, '★隠れた山が無ければ、点線も無い');
+// 登山道（v4.220.0）：壁の向こう（5〜9km）は切り、手前・壁の上・遮るものの無い南は残す
+const tr = (...pts) => { const out = []; P.trail(v, pts, wall, 9000, out); return out; }, ds = o => o.filter((_, i) => i % 3 === 2 && o[i] === o[i]);
+const tn = tr([36.905, 139.2], [36.975, 139.2]), ts = tr([36.895, 139.2], [36.83, 139.2]);
+ok(Math.min(...ds(tn)) < 600 && Math.max(...ds(tn)) > 4900 && Math.max(...ds(tn)) < 5500, '★★登山道は、手前と壁の上は出し、壁の向こうは出さない', [Math.min(...ds(tn)), Math.max(...ds(tn))]);
+ok(Math.max(...ds(ts)) > 7500 && ts.every(x => x === x) && Math.abs(ts[0] - 180) < 0.1, '★★遮るものが無ければ、途切れず先まで出す（1.5km・5km の先も標高を読める縮尺で読む）', [Math.max(...ds(ts)), ts.length]);
+ok(ds(tr([36.8, 139.2], [36.7, 139.2])).length === 0, '★決めた距離より先は出さない');
+const zs = new Set(); P.trail(v, [[36.895, 139.2], [36.83, 139.2]], (z, x, y) => { zs.add(z); return 0; }, 9000, []); ok([...zs].sort().join() === '12,13,14', '★標高は、地形と同じ縮尺のタイルから読む', [...zs]);
 const vn = P.newView(LAT, LON, 2, 4); P.ray(vn, 0, () => NaN);
 ok(vn.top.every(a => a[0] === -90), '★欠けた標高は飛ばす（0m の海にしない）');
 ok(Number.isNaN(P.sampler(new Map())(13, 1.5, 1.5)) && P.sampler(new Map([['13/1/1', null]]))(13, 1.5, 1.5) === 0, '★★取れなかった所は欠け・404 は海（0m）');
@@ -67,7 +74,13 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, ha
 const page = await ctx.newPage(), errors = [], dem = []; page.on('pageerror', x => errors.push(x.message));
 await page.setContent('<canvas id="c" width="256" height="256"></canvas>');
 const png = Buffer.from(await page.evaluate(() => { const c = document.getElementById('c'), g = c.getContext('2d'); g.fillStyle = 'rgb(1,134,160)'; g.fillRect(0, 0, 256, 256); return c.toDataURL().split(',')[1]; }), 'base64');   // 1000m
-let mode = 'ok';
+let mode = 'ok', ofmMode = 'ok'; const ofm = [];
+// 作り物のベクトルタイル：登山道2本（2本目は1つの地物に線が2つ）と、出さないもの（自転車道・トンネル・林道・車道）
+const vi = n => { const a = []; while (n > 127) { a.push((n & 127) | 128); n = Math.floor(n / 128); } a.push(n); return Buffer.from(a); }, fld = (no, b) => Buffer.concat([vi(no * 8 + 2), vi(b.length), b]), nm = (no, n) => Buffer.concat([vi(no * 8), vi(n)]), zg = n => n < 0 ? -n * 2 - 1 : n * 2;
+const KEYS = ['class', 'subclass', 'brunnel', 'level'], VALS = ['path', 'cycleway', 'tunnel', 'track', 'minor'];
+const road = (tags, lines) => { let x = 0, y = 0; const g = []; for (const l of lines) l.forEach(([a, b], i) => { if (i === 0) g.push(9); if (i === 1) g.push((l.length - 1) * 8 + 2); g.push(zg(a - x), zg(b - y)); x = a; y = b; }); return fld(2, Buffer.concat([fld(2, Buffer.concat(tags.flat().map(vi))), nm(3, 2), fld(4, Buffer.concat(g.map(vi)))])); };
+const layer = (name, fs2) => fld(3, Buffer.concat([nm(15, 2), fld(1, Buffer.from(name)), ...fs2, ...KEYS.map(k => fld(3, Buffer.from(k))), ...VALS.map(t => fld(4, fld(1, Buffer.from(t)))), fld(4, nm(5, 3)), nm(5, 4096)]));
+const L1 = [[0, 0], [2048, 2048], [4100, -10]], ROADS = Buffer.concat([layer('water', [road([[0, 0], [1, 0]], [L1])]), layer('transportation', [road([[0, 0], [1, 0], [3, 5]], [L1]), road([[0, 0], [1, 0]], [[[10, 10], [20, 30]], [[100, 100], [90, 80], [70, 60]]]), road([[0, 0], [1, 1]], [L1]), road([[0, 0], [1, 0], [2, 2]], [L1]), road([[0, 3]], [L1]), road([[0, 4]], [L1])])]);
 const file = (r, f, t) => r.fulfill({ contentType: t, body: fs.readFileSync(f) });
 await page.route('**/*', async r => { const u = r.request().url();
   if (u === 'https://sotoki.test/') return r.fulfill({ contentType: 'text/html', body: HTML });
@@ -75,6 +88,7 @@ await page.route('**/*', async r => { const u = r.request().url();
   if (/vendor\/leaflet\/leaflet\.js/.test(u)) return file(r, NM + '/leaflet/dist/leaflet.js', 'application/javascript');
   if (u.endsWith('/data/peaks.json')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ items: [[37.0, 139.2, 2500, '北の<b>山'], [36.9, 139.5, 2500, '東の山'], [36.945, 139.2, 900, '隠れた山']] }) });
   if (/xyz\/dem_png\//.test(u)) { dem.push(u); return mode === 'off' || (mode === 'foot' && u.includes('/dem_png/14/')) || (mode === 'part' && dem.length % 5 === 0) ? r.fulfill({ status: 504, body: '' }) : r.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: png }); }
+  if (u.includes('openfreemap')) { ofm.push(u); if (ofmMode === 'slow') await new Promise(z => setTimeout(z, 1500)); return ofmMode !== 'off' ? r.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, body: /\/14\/14527\/6382\.pbf/.test(u) ? ROADS : Buffer.alloc(0) }) : r.abort(); }
   if (u.includes('api.open-meteo')) return r.fulfill({ contentType: 'application/json', body: '{}' });
   return r.fulfill({ status: 404, body: '' }); });
 await page.goto('https://sotoki.test/'); await page.waitForTimeout(300);
@@ -209,16 +223,41 @@ ok(o.on === true && o.off === false, '★★眺めの追従の入れ外しは 3D
 ok(o.lat === 36.92, '★★計算中に動いた分を捨てない', o);
 // 横向きで重ならない・閉じる・取れないとき
 await page.evaluate(() => { panoState.pick = { name: 'とても長い名前の山'.repeat(4), ele: 1, lat: 0, lon: 0 }; panoState.trail = [{ name: '長い名前の地点'.repeat(5) }]; panoState.follow = true; panoState.turn = false; panoPaint(); });
-for (const [w, hh] of [[390, 800], [800, 390], [568, 320]]) { await page.setViewportSize({ width: w, height: hh }); await page.waitForTimeout(150);
+// 登山道（v4.220.0）
+o = await page.evaluate(b => { const n = 16384, r = panoReadRoads(new Uint8Array(b).buffer, 14, 14527, 6382); return { n: r.map(l => l.length), a: r[0][0], x: r[0][1][1], want: [Math.atan(Math.sinh(Math.PI * (1 - 2 * 6382 / n))) * 180 / Math.PI, 14527 / n * 360 - 180, 14527.5 / n * 360 - 180], bad: (() => { try { panoReadRoads(new Uint8Array([26, 200, 1, 10]).buffer, 14, 0, 0); return 'ok'; } catch (e) { return 'err'; } })() }; }, [...ROADS]);
+ok(o.n.join() === '3,2,3' && Math.abs(o.a[0] - o.want[0]) < 1e-9 && Math.abs(o.a[1] - o.want[1]) < 1e-9 && Math.abs(o.x - o.want[2]) < 1e-9, '★★登山道だけを読み、自転車道・トンネル・林道・車道は捨てる', o);
+ok(o.bad === 'err', '★途中で切れたタイルは、読めなかったことにする（空の道にしない）', o.bad);
+ok(ofm.length === 0 && await page.evaluate(() => document.getElementById('pano-trail-credit').hidden), '★★「登山道」を押すまで、配信元へ取りに行かない', ofm.length);
+const trailDone = () => page.waitForFunction(() => panoState.view && !panoState.busy && panoState.view.trail && !panoState.view.trailBusy, null, { timeout: 40000 });
+const red = () => page.evaluate(() => { panoDrawNow(); const c = document.getElementById('pano-cv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 45 && d[i + 2] < 55) n++; return n; });
+const inView = () => page.evaluate(() => { const t = panoState.view.trail.filter((_, i) => i % 3 === 0 && panoState.view.trail[i] === panoState.view.trail[i]); panoState.az = t[Math.floor(t.length / 2)]; panoState.fov = 100; panoState.tilt = 0; return t.length; });
+await page.evaluate(() => panoCompute()); await page.waitForFunction(() => !panoState.busy);   // 追従で少し動いた場所をそろえる
+await page.click('#pano-trail'); await trailDone(); await inView();
+o = { n: await red(), t: await page.textContent('#pano-tip'), c: await page.evaluate(() => !document.getElementById('pano-trail-credit').hidden && document.querySelectorAll('#pano-trail-credit a').length), up: await page.getAttribute('#pano-trail', 'aria-pressed') };
+ok(o.n > 50 && /登山道/.test(o.t) && o.c === 3 && o.up === 'true', '★★押すと赤い線と、出典のリンク・通れない道もあることを出す', o);
+ok(ofm.length > 20 && ofm.length < 70 && ofm.every(u => /planet\/latest\/14\//.test(u)), '★取るのは 6km 圏の分だけ', ofm.length);
+o = await page.evaluate(() => { const v = panoState.view; panoEye(1); return v.eye; }); const n0 = ofm.length; await trailDone();
+ok(await page.evaluate(e => panoState.view.eye !== e && panoState.view.trail.length > 0, o) && ofm.length === n0, '★★目の高さを変えると隠れ方だけ計算し直し、道は取り直さない', [n0, ofm.length]);
+await page.click('#pano-trail'); ok(await red() === 0 && await page.evaluate(() => document.getElementById('pano-trail-credit').hidden), '★★もう一度押すと消える');
+ofmMode = 'off'; await page.evaluate(() => { panoRoads.clear(); panoState.view.trail = null; panoTrailToggle(); }); await trailDone();
+ok(/取得できませんでした/.test(await page.textContent('#pano-tip')) && await red() === 0, '★★圏外なら、取れなかったと出す', await page.textContent('#pano-tip'));
+ofmMode = 'ok'; await page.click('#pano-trail'); await page.click('#pano-trail'); await trailDone(); await inView(); ok(await red() > 50, '★押し直すと取り直す');
+await page.evaluate(() => { panoRoads.clear(); panoState.view.trail = null; panoTrails(); panoTrailToggle(); panoTrailToggle(); }); await trailDone(); ok(await page.evaluate(() => panoState.trails && panoState.view.trail.length > 0), '★取っている途中で切って入れ直しても出る');
+for (const long of [false, true]) for (const [w, hh] of [[390, 800], [375, 667], [320, 568], [800, 390], [568, 320]]) { await page.setViewportSize({ width: w, height: hh }); await page.evaluate(l => { if (panoState.xray !== l) panoXray(); if (!panoState.trails) panoTrailToggle(); document.getElementById('pano-cam-note').hidden = !l; panoState.view.trailMiss = l ? 12 : 0; if (l) document.getElementById('pano-tip').textContent = panoTrailTip() + '点線と薄い名前は、手前の地形に隠れて見えない山です（12km まで）。'; panoDrawNow(); }, long); await page.waitForTimeout(150);
 ok(await page.evaluate(() => { const r = [...document.querySelectorAll('#pano-overlay button')].filter(b => b.offsetParent).map(b => b.getBoundingClientRect());
   const ft = document.getElementById('pano-foot').getBoundingClientRect().top;
-  return r.every(a => a.bottom <= ft + 1) && r.every((a, i) => a.top >= 0 && a.bottom <= innerHeight && r.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); }), '★★縦でも横向きでも、ボタンが全部出ていて重ならず画面の中', [w, hh]); }
+  return r.every(a => a.bottom <= ft + 1) && r.every((a, i) => a.top >= 0 && a.bottom <= innerHeight && r.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); }), '★★縦でも横向きでも、足元の文が長くても、ボタンが全部出ていて重ならず画面の中', [w, hh, long]); }
+await page.evaluate(() => { if (panoState.xray) panoXray(); });
 await page.evaluate(() => { panoForget(); panoState.follow = false; panoPaint(); });
+// 登山道を取っている途中で山頂へ移り、移る先の地形が取れずに元の眺めへ残っても、読み込み中のまま止まらない
+ofmMode = 'slow'; mode = 'off'; await page.evaluate(() => { panoState.trails = true; panoRoads.clear(); panoState.view.trail = null; panoTrails(); panoTiles.clear(); panoState.pick = { name: '遠くの山', lat: 37.6, lon: 139.9, ele: 1500 }; panoGo(); });
+await trailDone(); ok(await page.evaluate(() => panoState.view.lat < 37.1 && !/読み込んでいます/.test(document.getElementById('pano-tip').textContent)), '★★移る先が取れず元に残っても、登山道は出る');
+ofmMode = mode = 'ok';
 await page.evaluate(() => { panoXray(); closePano(); });
 ok(await page.evaluate(() => !document.getElementById('pano-overlay').classList.contains('open') && panoTiles.size === 0 && !panoState.view && !panoState.hidden.length && !document.documentElement.classList.contains('pano-on')), '★閉じたら標高の配列を捨てる');
-mode = 'ok'; await open(); ok(await page.evaluate(() => !panoState.xray), '★開き直すと、透かさない状態から始まる'); await page.evaluate(() => closePano());
+mode = 'ok'; await open(); ok(await page.evaluate(() => !panoState.xray && !panoState.trails && panoRoads.size === 0), '★開き直すと、透かさず・登山道も出さない状態から始まる'); await page.evaluate(() => closePano());
 mode = 'off'; await open(); ok(/取得できませんでした/.test(await msg()) && await page.evaluate(() => !panoState.view), '★★全部取れなければ、そう出す（平らな眺めを見せない）', await msg());
-await page.evaluate(() => closePano()); mode = 'foot'; await open(); ok(/足元の標高が分からない/.test(await msg()) && await page.evaluate(() => !panoState.view), '★★足元の標高が無ければ 0m で計算しない', await msg());
+await page.evaluate(() => closePano()); mode = 'foot'; await open(); await page.evaluate(() => panoTrailToggle()); ok(!/読み込んでいます/.test(await page.textContent('#pano-tip')), '★眺めが出せないときに、登山道を読み込み中と出さない'); ok(/足元の標高が分からない/.test(await msg()) && await page.evaluate(() => !panoState.view), '★★足元の標高が無ければ 0m で計算しない', await msg());
 await page.evaluate(() => closePano()); mode = 'part'; dem.length = 0; await open(); ok(/地形の一部（\d+枚）/.test(await msg()), '★★一部だけ取れなければ、抜けうることを出す', await msg());
 ok(errors.length === 0, 'ページのエラーが無い', errors);
 await browser.close();
