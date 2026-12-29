@@ -745,6 +745,7 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `panoRidges` / `panoHidden` | 尾根の線を描く（眺めとカメラで共通）／隠れた尾根の点線（透かす） |
 | `panoTrailToggle` / `panoTrails` / `panoReadRoads` | 登山道：入切／取って見える所だけの線にする／ベクトルタイルから道を読む |
 | `panoDrawTrail` / `panoTrailTip` / `panoTrailKeys` | 赤い線を描く／足元の文／要るタイル |
+| `panoGroups` / `PANO_GROUPS` | 主峰の札に添える総称（那須岳・高原山など） |
 | `panoBadge` | 山名の札に付ける百名山の印 |
 | `panoXray` / `panoNames` | 「透かす」の入切・名前を出す山（透かしている間は隠れた山も） |
 | `panoRank` / `panoSlot` | 名前を出す優先・札を置く横の位置（近くの山はずらしてでも置く） |

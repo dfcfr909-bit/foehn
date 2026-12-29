@@ -42,8 +42,8 @@ const v4 = P.newView(LAT, LON, 2, 360); for (let i = 0; i < 360; i++) P.ray(v4, 
 const n8 = Math.atan((300 - 2 - 4.4) / 8000) * 180 / Math.PI, hs = i => v4.h.at[i + 1] - v4.h.at[i];
 ok(v4.hid[0].length === 1 && Math.abs(v4.hid[0][0][0] - n8) < 0.1 && hs(0) === 5 && v4.ridge[0].length === 1, '★★壁の向こうの尾根を、隠れた線として拾う', [v4.hid[0], n8, hs(0), v4.ridge[0]]);
 ok(v4.hid[180].length === 0 && hs(180) === 0 && v4.ridge[180].length === 1, '★★見えている尾根を、隠れた線に入れない', [v4.hid[180], v4.ridge[180]]);
-const PK = [[36.972, 139.2, 300, '壁の裏'], [37.0, 139.2, 3000, '越える山'], [36.828, 139.2, 300, '南の山'], [37.1, 139.2, 1000, '12kmより先']], nm4 = h => P.peaks(v4, PK, h).map(p => p.name + p.hid).join();
-ok(nm4(true) === '壁の裏true' && nm4(false) === '越える山false,南の山false', '★★隠れた近くの山だけを返し、見える山・遠い山は混ぜない', [nm4(true), nm4(false)]);
+const PK = [[36.972, 139.2, 300, '壁の裏'], [37.0, 139.2, 3000, '越える山'], [36.828, 139.2, 300, '南の山'], [37.0855, 139.2, 1000, '20kmの山'], [37.2, 139.2, 1000, '30kmより先']], nm4 = h => P.peaks(v4, PK, h).map(p => p.name + p.hid).join();
+ok(nm4(true) === '壁の裏true,20kmの山true' && nm4(false) === '越える山false,南の山false', '★★隠れた近くの山だけを返し、見える山・遠い山は混ぜない', [nm4(true), nm4(false)]);
 // 山頂につながる稜線だけを残す（v4.217.0）：壁の裏に、名前の付いた山の尾根（8km）と、名前の無い尾根（10.5km）を置く
 const two = (z, x, y) => { const [la, lo] = llOf(z, x, y); return Math.max(veil(z, x, y), 250 - Math.abs(P.bearing(LAT, LON, la, lo).d - 10500) * 0.5); };
 const v5 = P.newView(LAT, LON, 2, 360); for (let i = 0; i < 360; i++) P.ray(v5, i, two); P.link(v5);
@@ -108,6 +108,14 @@ ok(await page.evaluate(() => { const b = panoState.busy; document.getElementById
 ok(await page.evaluate(() => panoState.eye === 0 && panoState.view.eye === 1002) && /＋2m.*目の高さ/.test(await page.textContent('#pano-eye')), '★★1回押すと＋2m に戻る（計算中に押しても）');
 o = await page.evaluate(() => panoFame([{ name: '低い丘', lat: 35.7, lon: 139.8, ele: 21, d: 93000 }, { name: '有名', lat: 36.5, lon: 139.5, ele: 100, d: 90000 }, { name: '隣の峰', lat: 36.5005, lon: 139.495, ele: 60, d: 5000 }], { areas: [{ peaks: [{ name: '別名', lat: 36.5, lon: 139.5, elev: 105, hyakumeizan: true }] }] }).map(p => p.name + p.fame));
 ok(o.join() === '有名3,隣の峰0', '★★低い丘は出さず、有名な山は残して優先する', o);
+// 透かす範囲を 30km に（v4.221.0）：12km より先の隠れた山は、大きく見えるものだけ。見えている山はこの線で落とさない
+o = await page.evaluate(() => { const q = (name, ele, d, hid) => ({ name, lat: 36.5, lon: 139.5, ele, d, hid, a: 1, over: 1 }); return panoFame([q('奥の高い山', 1627, 19000, true), q('奥の低い山', 900, 19000, true), q('近くの低い山', 500, 9000, true), q('見える低い山', 900, 19000, false)], null).map(p => p.name); });
+ok(o.join() === '奥の高い山,近くの低い山,見える低い山', '★★12km より先の隠れた山は、大きく見えるものだけ出す', o);
+// 総称（v4.221.0）：本物の areas.json・peak_meta.json で、主峰の札にだけ添える。同じ名前・総称を含む名前には足さない
+o = await page.evaluate(([areas, meta]) => { const all = areas.areas.flatMap(a => a.peaks), at = n => { const p = all.find(q => q.name === n); return { name: n, lat: p.lat, lon: p.lon, ele: p.elev, d: 5000 }; };
+  const l = panoFame([at('茶臼岳'), at('三本槍岳'), at('燧ヶ岳'), { name: '釈迦ケ岳', lat: 36.9, lon: 139.77676, ele: 1795, d: 18000 }, { name: '鶏頂山', lat: 36.90093, lon: 139.76296, ele: 1765, d: 18000 }], areas, meta); return { n: l.map(panoName).join(), h: l.map(p => +p.hyaku).join(''), no: panoFame([at('茶臼岳')], areas, null).map(panoName).join() }; }, ['areas.json', 'data/peak_meta.json'].map(f => JSON.parse(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'))));
+ok(o.n === '茶臼岳（那須岳）,三本槍岳,燧ヶ岳,釈迦ケ岳（高原山）,鶏頂山' && o.h === '10100', '★★主峰の札に総称を添える（高原山は百名山ではないので印は付けない）', o);
+ok(o.no === '茶臼岳', '★総称のデータが読めないときは、山名だけで出す', o.no);
 // 百名山の印（v4.219.0）：areas.json の百名山だけに付き、札の右端に橙の丸が描かれる。印の所を押しても選べる
 o = await page.evaluate(() => { const keep = panoState.peaks, fam = { areas: [{ peaks: [{ lat: 36.5, lon: 139.5, elev: 1900, hyakumeizan: true }, { lat: 37.5, lon: 139.5, elev: 1900 }] }] }, c = document.getElementById('pano-cv');
   const run = lat => { panoState.az = 0; panoState.peaks = panoFame([{ name: 'い', lat, lon: 139.5, ele: 1900, d: 5000, az: 0, a: 0, over: 5 }], fam); panoDrawNow(); const h = panoState.hits[0], k = c.width / c.clientWidth, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, near = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 226) < 3 && Math.abs(d[i + 1] - 112) < 3 && Math.abs(d[i + 2] - 58) < 3) { n++; if (Math.hypot((i / 4 % c.width) / k - h.b[0], Math.floor(i / 4 / c.width) / k - h.b[1]) < 20) near++; } return [panoState.peaks[0].hyaku, n, near]; };

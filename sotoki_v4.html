@@ -2932,7 +2932,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.220.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.221.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -20255,7 +20255,7 @@ function setMap3dExag(v) {
    ・ABC 評価とは関係しない
    ============================================================ */
 const panoCore = (() => {
-  const RE = 6371000, REFR = 0.13, RAD = Math.PI / 180, FAR = 200000, NEAR = 40, HID = 12000, HID_DROP = 350, HID_SIDE = 2500, BANDS = 26;   // REFR：大気の屈折（標準の値）
+  const RE = 6371000, REFR = 0.13, RAD = Math.PI / 180, FAR = 200000, NEAR = 40, HID = 30000, HID_DROP = 350, HID_SIDE = 2500, BANDS = 26;   // REFR：大気の屈折（標準の値）
   const LEVELS = [[1500, 14], [5000, 13], [13000, 12], [30000, 11], [70000, 10], [130000, 9], [Infinity, 8]];   // [ここまでの距離, タイルの縮尺]
   const drop = d => d * d * (1 - REFR) / (2 * RE);
   const angle = (h, eye, d) => Math.atan((h - eye - drop(d)) / d) / RAD;
@@ -20489,11 +20489,11 @@ async function panoCompute() {
     try { items = (await loadOsmPeaks()).items; } catch (e) { /* 稜線だけでも出す */ }
     panoCore.link(v);
     // 有名な山の優先に使うだけなので、弱い電波で眺めを待たせない（1.5秒で諦め、次の計算で使う）
-    const areas = await Promise.race([loadAreas().catch(() => null), new Promise(r => setTimeout(r, 1500, null))]);
+    const wait = p => Promise.race([p.catch(() => null), new Promise(r => setTimeout(r, 1500, null))]), [areas, meta] = await Promise.all([wait(loadAreas()), wait(panoMeta || (panoMeta = loadPeakMeta().then(m => { if (!m) panoMeta = null; return m; })))]);
     if (!ok()) return;
     v.mine = panoState.follow && !!myPos;
     if (jump === panoState.jumping) panoState.jumping = null;
-    Object.assign(panoState, { view: v, ground, miss, name: at.name, peaks: items ? panoFame(panoCore.peaks(v, items), areas) : [], hidden: items ? panoFame(panoCore.peaks(v, items, true), areas) : [] });
+    Object.assign(panoState, { view: v, ground, miss, name: at.name, peaks: items ? panoFame(panoCore.peaks(v, items), areas, meta) : [], hidden: items ? panoFame(panoCore.peaks(v, items, true), areas, meta) : [] });
     if (items) panoCore.onlyPeaks(v, panoState.hidden);   // 山名が取れなかったときは絞りようがないので、全部描く
     v.run = v.ridge = v.hid = null;                  // 計算にしか使わない大きな表（約18MB）を残さない
     if (panoTiles.size > PANO_KEEP) { const keep = new Set(keys); for (const k of panoTiles.keys()) if (!keep.has(k)) panoTiles.delete(k); }
@@ -20504,21 +20504,36 @@ async function panoCompute() {
 }
 
 /* 名前を出す優先。fame：areas.json の山（百名山は 3・ほかは 0.3＝隣のもっと高い山を押しのけない程度）。同じ山かは位置（400m）と標高（15m）で見る（富士山の最高点は名前が違う）。
-   低い丘は落とす：見かけの大きさ（標高÷距離）が 0.2° 未満のもの（93km 先の標高 21m など）。有名な山は落とさない */
-const PANO_MIN_DEG = 0.2;
-function panoFame(list, areas) {
-  const fam = ((areas && areas.areas) || []).flatMap(a => a.peaks || []);
+   低い丘は落とす：見かけの大きさ（標高÷距離）が 0.2° 未満のもの（93km 先の標高 21m など）。隠れた山は、12km より先では 3° 未満も落とす。有名な山は落とさない */
+const PANO_MIN_DEG = 0.2, PANO_FAR_HID_DEG = 3;
+/* 総称（v4.221.0）：主峰の札に「茶臼岳（那須岳）」のように添える。対応は山の検索と同じ peak_meta.json の groups（主峰）。
+   areas.json に無い山塊だけ、ここに主峰の位置で足す（⚠ 高原山は日本百名山ではないので、百名山の印は付かない） */
+let panoMeta = null;
+const PANO_GROUPS = [['高原山', 36.9, 139.77676]];
+function panoGroups(areas, meta) {
+  const out = PANO_GROUPS.slice();
+  for (const a of (areas && areas.areas) || []) for (const p of a.peaks || []) {
+    const m = meta && meta.peaks && meta.peaks[a.id + '/' + p.name], g = m && m.group && meta.groups && meta.groups[m.group];
+    if (g && g.main === (m.summit || p.name)) out.push([m.group, p.lat, p.lon, p.elev]);
+  }
+  return out;
+}
+function panoFame(list, areas, meta) {
+  const groups = panoGroups(areas, meta), fam = ((areas && areas.areas) || []).flatMap(a => a.peaks || []);
   for (const p of list) {
     const f = fam.find(q => Math.abs(q.lat - p.lat) < 0.01 && Math.abs(q.lon - p.lon) < 0.01 && Math.abs(q.elev - p.ele) <= 15 && panoCore.bearing(p.lat, p.lon, q.lat, q.lon).d < 400);
     p.fame = f ? (f.hyakumeizan ? 3 : 0.3) : 0; p.hyaku = !!(f && f.hyakumeizan);
+    const g = groups.find(([, la, lo, el]) => Math.abs(la - p.lat) < 0.01 && Math.abs(lo - p.lon) < 0.01 && (el == null || Math.abs(el - p.ele) <= 15) && panoCore.bearing(p.lat, p.lon, la, lo).d < 400);
+    p.group = g && !p.name.includes(g[0]) ? g[0] : '';
   }
-  return list.filter(p => p.fame || Math.atan(p.ele / p.d) * 180 / Math.PI >= PANO_MIN_DEG);
+  // 隠れた山は、12km より先では大きく見える山だけ（低い山まで出すと埋もれる）
+  return list.filter(p => p.fame || Math.atan(p.ele / p.d) * 180 / Math.PI >= (p.hid && p.d > 12000 ? PANO_FAR_HID_DEG : PANO_MIN_DEG));
 }
 
 // 近い方角に並んだときに名前を出す順：有名・標高・見かけの高さ・近さ（12km まで。低い丘は控えめに）。手前の地形からほとんど出ていない山は下げる
 // 隠れた山（透かしているときだけ入る）は先に置く。見たくて押しているのに、遠い名山に場所を取られる（朝日岳 → 白毛門・v4.215.0）
 // ⚠ 見下ろす山を下げない。稜線の上では、隣の山ほど見下ろす角度が大きく、遠い高い山に名前の場所を取られる（v4.214.0）
-const panoRank = p => p.fame + p.ele / 1200 + Math.min(20, Math.max(0, p.a)) * 0.2 + Math.max(0, 1 - p.d / 12000) * 5 * Math.min(1, p.ele / 1500) - (p.over < 0.1 ? 0.5 : 0) + (p.hid ? 5 : 0);
+const panoRank = p => p.fame + p.ele / 1200 + Math.min(20, Math.max(0, p.a)) * 0.2 + Math.max(0, 1 - p.d / 12000) * 5 * Math.min(1, p.ele / 1500) - (p.over < 0.1 ? 0.5 : 0) + (p.hid ? 5 - Math.min(3.5, Math.max(0, p.d - 12000) / 18000 * 3.5) : 0);
 
 /* ---- 描く ---- */
 function panoDraw() { if (panoState.open && !panoState.raf) panoState.raf = requestAnimationFrame(panoDrawNow); }
@@ -20697,10 +20712,10 @@ function panoHidden(g, v, i0, m, color, proj, px) {
 }
 const panoNames = () => panoState.xray ? panoState.peaks.concat(panoState.hidden) : panoState.peaks;
 function panoXray() { panoState.xray = !panoState.xray; if (!panoState.xray && panoState.pick && panoState.pick.hid) panoState.pick = null; panoPaint(); panoDraw(); }
-const panoName = p => p.ele === 3776 ? '富士山' : p.name;
+const panoName = p => p.ele === 3776 ? '富士山' : p.group ? `${p.name}（${p.group}）` : p.name;
 // 札を置く横の位置。空いていなければ null。近くの山（12km まで）は、横に少しずらしてでも置く（v4.214.0）
 function panoSlot(used, x, p, gap) {
-  for (let s = 0; s <= (p.d < 12000 ? gap + 5 : 0); s++) for (const c of [x - s, x + s]) if (used.every(u => Math.abs(u - c) >= gap)) return c;
+  for (let s = 0; s <= (p.d < 12000 || p.hid ? gap + 5 : 0); s++) for (const c of [x - s, x + s]) if (used.every(u => Math.abs(u - c) >= gap)) return c;
   return null;
 }
 const panoSame = (p, q) => !!q && p.lat === q.lat && p.lon === q.lon;
@@ -20857,7 +20872,7 @@ function panoPaint() {
   const cam = panoCam.on, x = panoState.xray;
   $('pano-xray').classList.toggle('up', x); $('pano-xray').setAttribute('aria-pressed', String(x));
   const tr = panoState.trails; $('pano-trail').classList.toggle('up', tr); $('pano-trail').setAttribute('aria-pressed', String(tr)); $('pano-trail-credit').hidden = !tr;
-  $('pano-tip').textContent = panoTrailTip() + (tr && !x ? '' : x ? '点線と薄い名前は、手前の地形に隠れて見えない山です（12km まで）。' : '山名を押すと、その山頂へ移れます。橙の印は日本百名山。');
+  $('pano-tip').textContent = panoTrailTip() + (tr && !x ? '' : x ? '点線と薄い名前は、手前の地形に隠れて見えない山です（30km まで）。' : '山名を押すと、その山頂へ移れます。橙の印は日本百名山。');
   $('pano-overlay').classList.toggle('cam', cam); $('pano-cam').classList.toggle('up', cam); $('pano-cam').setAttribute('aria-pressed', String(cam)); $('pano-cam-note').hidden = !cam;
   $('pano-turn').textContent = cam ? 'ずれを戻す' : '向きに合わせる';
   $('pano-turn').hidden = cam ? !(panoCam.adjAz || panoCam.adjAlt) : !(panoState.follow && !panoState.turn && headingKnown);
