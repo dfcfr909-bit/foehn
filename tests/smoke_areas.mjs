@@ -69,23 +69,27 @@ const plan = await page.evaluate(() => {
   const std = p.std[0];
   const hi = areaPlan(44.07, 145.12);   // 北の山域（タイルが細かい＝枚数が多い）
   const m10 = areaTiles10b(['gsi5a/15/29000/12900', 'gsi5a/13/7250/3225']);
+  const ten = new Set(p.dem.filter(t => t.src === 'gsi10b').map(t => t.key));
+  const tenAll = p.dem.filter(t => t.src === 'gsi5a').every(t => { const sh = Math.max(0, t.z - 14); return ten.has(ciTileKey(t.z - sh, t.x >> sh, t.y >> sh, 'gsi10b')); });
   const z17 = p.dem.filter(t => t.z === 17), c = areaTileRange(36.7655, 139.4908, 2.5, 17);
   const cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2;
   return {
-    dem: p.dem.length, std: p.std.length, byz,
+    dem: p.dem.length, std: p.std.length, byz, tenAll, uncut: areaPlan(44.07, 145.12, [], Infinity).dem.length,
     url1a: sample.url === DEM_SRC.gsi1a.url.replace('{z}', 17).replace('{x}', sample.x).replace('{y}', sample.y),
     key1a: sample.key === ciTileKey(17, sample.x, sample.y, 'gsi1a'),
     stdUrl: std.url === findBase('std').url.replace('{z}', std.z).replace('{x}', std.x).replace('{y}', std.y),
-    hiDem: hi.dem.length, hiStd: hi.std.length, hiZ17: hi.dem.filter(t => t.z === 17).length,
+    hiDem: hi.dem.length, hiTen: hi.dem.filter(t => t.src === 'gsi10b').length, hiStd: hi.std.length, hiZ17: hi.dem.filter(t => t.z === 17).length,
     nearFirst: Math.hypot(z17[0].x - cx, z17[0].y - cy) <= Math.hypot(z17[z17.length - 1].x - cx, z17[z17.length - 1].y - cy),
     m10: m10.map(t => t.key), m10n: m10.length,
   };
 });
 ok(plan.byz['gsi5a/15'] > 100 && plan.byz['gsi1a/16'] > 400 && plan.byz['gsi1a/17'] > 400 && !plan.byz['gsi5a/16'],
   '★★5A は z13〜15（10km 四方）・1A は z16（10km）と z17（5km）', plan.byz);
-ok(plan.dem <= 1100 && plan.std <= 750 && plan.std > 550, '★★上限：標高 1,100・標準地図 750（10km 四方 z12〜16）', plan);
+ok(plan.dem - plan.byz['gsi10b/13'] - plan.byz['gsi10b/14'] <= 1100 && plan.std <= 750 && plan.std > 550, '★★上限：標高 1,100（＋5A の範囲の 10B）・標準地図 750（10km 四方 z12〜16）', plan);
 ok(plan.url1a && plan.key1a && plan.stdUrl, '★★★保存する URL と鍵は本体が取りに行くものと同じ式', plan);
-ok(plan.hiDem === 1100 && plan.hiStd <= 750 && plan.hiZ17 < 552, '★北の山域は上限で z17 の外側を削る', plan);
+ok(plan.hiDem === 1100 + plan.hiTen && plan.hiStd <= 750 && plan.hiZ17 < 552, '★北の山域は上限で z17 の外側を削る', plan);
+ok(plan.tenAll, '★★★5A の範囲の 10B をいつも入れる（5A の中の欠けを圏外でも補う・ADR-0030）', plan.byz);
+ok(plan.uncut > plan.hiDem, '★削除に使う集合は上限で切らない', plan.uncut);
 ok(plan.nearFirst, 'z17 は中心から近い順（削るのは外側）');
 ok(plan.m10.includes('gsi10b/14/14500/6450') && plan.m10.includes('gsi10b/13/7250/3225') && plan.m10n === 18, '★5A が 404 の所は 10B（z15 は z14 の親）と周り1枚', plan.m10);
 
@@ -96,7 +100,7 @@ await page.evaluate(() => {
   const real = areaPlan;
   window.areaPlan = (lat, lon, miss = []) => {
     const p = real(lat, lon, miss);
-    return { dem: [...p.dem.filter(t => t.src === 'gsi5a').slice(0, 6), ...p.dem.filter(t => t.src === 'gsi10b'), ...p.dem.filter(t => t.src === 'gsi1a').slice(0, 14)], std: p.std.slice(0, 4) };
+    return { dem: [...p.dem.filter(t => t.src === 'gsi5a').slice(0, 6), ...p.dem.filter(t => t.src === 'gsi10b').slice(0, 4), ...p.dem.filter(t => t.src === 'gsi1a').slice(0, 14)], std: p.std.slice(0, 4) };
   };
   window.__sw = { calls: [], mode: 'ok', status404: new Set() };
   window.swMessage = async (msg) => {
@@ -227,9 +231,14 @@ const ui = await page.evaluate(() => {
   renderAreaPanel();
   const box = document.getElementById('layer-areas');
   return { rows: box.querySelectorAll('.area-row').length, text: box.textContent, note: document.getElementById('layer-areas-note').textContent,
-    clearMsg: clearTileCache.toString().includes('保存した山域は消えません') };
+    clearMsg: /山域の保存.*山行の地図.*消えません/.test(clearTileCache.toString()) };
 });
 ok(/隣の山/.test(ui.text) && /削除/.test(ui.text) && /この山域を保存|続きを保存/.test(ui.text), '★保存した山域（削除）とお気に入り（保存）が並ぶ', ui.text);
+const old = await page.evaluate(() => {
+  const l = loadSavedAreas(); l[0].v = undefined; l[0].complete = true; storeSavedAreas(l); renderAreaPanel(); const a = document.getElementById('layer-areas').textContent;
+  l[0].v = AREA_VER; storeSavedAreas(l); renderAreaPanel(); return [a, document.getElementById('layer-areas').textContent];
+});
+ok(/追加分を保存/.test(old[0]) && !/追加分を保存/.test(old[1]), '★前の版で保存した山域には「追加分を保存」を出す', old);
 ok(/z16 まで/.test(ui.note), '圏外の下地は z16 までと書く', ui.note);
 ok(ui.clearMsg, '★見た範囲の削除の確認に「保存した山域は消えません」と書く');
 

@@ -1726,7 +1726,8 @@ html, body {
 .area-name { font-weight: 700; flex-shrink: 0; }
 .area-meta { color: var(--muted, #888); font-size: 11px; flex: 1; }
 .area-btn { margin-left: auto; padding: 4px 10px; font: inherit; font-size: 12px; border-radius: 6px; }
-#layer-areas-note { font-size: 11px; color: var(--muted, #888); margin: 4px 0 8px; }
+#layer-trips .area-btn { min-height: 44px; }
+#layer-areas-note, #layer-trips-note { font-size: 11px; color: var(--muted, #888); margin: 4px 0 8px; }
 #btn-cache-clear {
   min-height: 44px; padding: 0 14px;
   border: 2px solid var(--c-col); border-radius: 10px;
@@ -2954,7 +2955,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.227.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.228.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -3154,6 +3155,10 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
           <div id="layer-areas"></div>
           <div id="layer-areas-note">お気に入りの地点を中心に、地形（CS立体図風・風の当たり方の元）と標準地図を前もって保存する。自動では消えない。電波のよい所で。
             ⚠ 圏外の下地は標準地図の z16 まで（それより寄ると下地が出ないことがある）。淡色地図・写真は保存しない。</div>
+          <div class="layer-section-title">山行の地図（圏外用）</div>
+          <div id="layer-trips"></div>
+          <div id="layer-trips-note">ルートの「地図を保存」で、沿線の左右約1km を端末に保存する。「自動保存」を入にすると、記録中・案内中に、いる所とこの先（案内中は残りのルート）も自動で保存する。⚠ 保存が増えると、圏外での起動が遅くなるおそれがある（確認中）。標準地図（z12〜16）・赤色立体図風・CS立体図風と地形。
+            上限 300MB で、超えると最後に使ったのが古い山行から消える。⚠ 圏外で出る下地は標準地図だけ（淡色地図・写真・OSM は見た範囲だけ）。</div>
           <div class="layer-section-title">起動の内訳（この端末）</div>
           <div id="layer-boot">
             <div id="layer-boot-view">—</div>
@@ -13979,6 +13984,7 @@ function toggleLayerPanel() {
     renderLayerPanel();
     refreshTileCacheUsage();
     renderAreaPanel();
+    renderTripPanel();
     refreshMapOpensView();
     refreshBootLogView();
     layerSheet.sync();              // ⚠ 中身を描いた後（高さが決まってから動かす）
@@ -15177,7 +15183,7 @@ async function runCacheDiag() {
 }
 async function clearTileCache() {
   // 破壊的操作なので必ず確認を挟む
-  if (!confirm('見た範囲の地図タイル（自動の控え）をすべて削除します。\n圏外では削除した範囲の地図が表示できなくなります。\n「山域の保存」で保存した山域は消えません。\n削除しますか？')) return;
+  if (!confirm('見た範囲の地図タイル（自動の控え）をすべて削除します。\n圏外では削除した範囲の地図が表示できなくなります。\n「山域の保存」と「山行の地図」は消えません。\n削除しますか？')) return;
   await swMessage({ type: 'tiles-clear' });
   await refreshTileCacheUsage();
 }
@@ -15186,14 +15192,23 @@ async function clearTileCache() {
    お気に入りの地点を中心に、地形（標高タイル）と標準地図を前もって Service Worker の別の箱（AREA_CACHE）へ入れる。
    ・取るのは SW（ページが数枚ずつ頼む）。SW 自身の fetch は LRU に入らない。間隔はページが管理（毎秒4枚まで）
    ・範囲：5A z13〜15（10km 四方）→ 5A が 404 の所の 10B（z13〜14・周り1枚）→ 1A z16（10km 四方）→ 1A z17（中心5km 四方・中心から近い順）。
-     標高は合わせて AREA_DEM_MAX 枚まで（超える分は z17 の外側から削る）。標準地図 std は z12〜16 の 10km 四方（#229 の半径約5km）で AREA_STD_MAX 枚まで
+     標高は合わせて AREA_DEM_MAX 枚まで（超える分は z17 の外側から削る。5A の範囲の 10B＝60枚ほどは別に足す）。標準地図 std は z12〜16 の 10km 四方（#229 の半径約5km）で AREA_STD_MAX 枚まで
    ・どこまで保存したかの正は箱そのもの。続き・やり直しは「箱に無く、404 でもない」ものを取る。山域の記録（sotoki.areas）は表示用
    ・404 は保存しない。山域の miss（鍵）は期限切れにならない「無い」の根拠（areaMissHas。csMissAny の 30 日とは別）
    ⚠ 地理院の回答（decisions 2026-10-22）：端末の中で私的に使うなら申請不要。サーバーの負荷は別なので控えめに取る */
 const AREA_LS = 'sotoki.areas', AREA_CACHE_NAME = 'sotoki-areas-v1';
 const AREA_DEM_MAX = 1100, AREA_STD_MAX = 750, AREA_BATCH = 8, AREA_BATCH_MS = 2000;   // 8 枚を 2 秒ごと＝毎秒 4 枚
 const AREA_FETCH_TIMEOUT_MS = 60000, AREA_MIN_FREE_BYTES = 120 * 1024 * 1024;
-const AREA_STD_URL = 'https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png';   // MAP_BASES の std と同じ
+// ⚠ 地図（MAP_BASES・MAP_OVERLAYS）の URL と同じ（違うと圏外で引けない）
+const AREA_PNG_URL = Object.fromEntries([['std', 'std'], ['hill', 'hillshademap'], ['slope', 'slopemap']].map(([k, d]) => [k, `https://cyberjapandata.gsi.go.jp/xyz/${d}/{z}/{x}/{y}.png`]));
+const AREA_VER = 2;       // 保存する中身の版。2＝5A の範囲の 10B をいつも入れる（v4.228.0）。古い山域には「追加分を保存」を出す
+// 取りに行く順番待ち。山域の保存と山行の地図を合わせて毎秒4枚まで
+let areaNextAt = 0;
+function areaPace() {
+  const now = Date.now(), at = Math.max(now, areaNextAt);
+  areaNextAt = at + AREA_BATCH_MS;
+  return new Promise(r => setTimeout(r, at - now));
+}
 // 中心から half km 四方の半分のタイルの範囲（XYZ）
 function areaTileRange(lat, lon, halfKm, z) {
   const n = 2 ** z, dLat = halfKm / 111.32, dLon = halfKm / (111.32 * Math.cos(lat * Math.PI / 180));
@@ -15201,11 +15216,11 @@ function areaTileRange(lat, lon, halfKm, z) {
   const ty = la => { const r = la * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); };
   return { x0: tx(lon - dLon), x1: tx(lon + dLon), y0: Math.max(0, ty(lat + dLat)), y1: Math.min(n - 1, ty(lat - dLat)) };
 }
-// 1 枚の URL と鍵。⚠ URL は demFetchBlob と同じ式（DEM_SRC の url・x の折り返し）。鍵は ciTileKey と同じ（std は 'std/z/x/y'）
+// 1 枚の URL と鍵。⚠ URL は demFetchBlob と同じ式（DEM_SRC の url・x の折り返し）。鍵は ciTileKey と同じ（std・hill・slope は 'std/z/x/y' の形）
 function areaTile(src, z, x, y) {
   const n = 2 ** z; x = ((x % n) + n) % n;
-  const tpl = src === 'std' ? AREA_STD_URL : DEM_SRC[src].url;
-  return { src, z, x, y, url: tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y), key: src === 'std' ? `std/${z}/${x}/${y}` : ciTileKey(z, x, y, src) };
+  const png = AREA_PNG_URL[src], tpl = png || DEM_SRC[src].url;
+  return { src, z, x, y, url: tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y), key: png ? `${src}/${z}/${x}/${y}` : ciTileKey(z, x, y, src) };
 }
 function areaTilesIn(src, lat, lon, halfKm, z, nearFirst) {
   const r = areaTileRange(lat, lon, halfKm, z), out = [];
@@ -15231,14 +15246,17 @@ function areaTiles10b(missKeys) {
   return out;
 }
 /* 山域の取る順と上限。missKeys（その山域で 404 だった鍵）から 10B を足す。
-   → { dem: [...], std: [...] }（どちらも上限で切った後）。保存・削除の両方がこれで同じ集合を作る */
-function areaPlan(lat, lon, missKeys = []) {
+   10B は 5A の範囲ぶんをいつも入れる（5A は配信のあるタイルの中でも欠ける。無いと圏外の 3D に崖が残る・ADR-0030）
+   → { dem: [...], std: [...] }（どちらも上限で切った後）
+   ⚠ 削除は max を Infinity にして、切らない集合で行う（取る順を変えると、前に入れた端のタイルが集合から外れて残るため） */
+function areaPlan(lat, lon, missKeys = [], max = AREA_DEM_MAX) {
+  const ten = [13, 14].flatMap(z => areaTilesIn('gsi10b', lat, lon, 5, z)), has = new Set(ten.map(t => t.key));
   const dem = [
     ...[13, 14, 15].flatMap(z => areaTilesIn('gsi5a', lat, lon, 5, z)),
-    ...areaTiles10b(missKeys),
+    ...ten, ...areaTiles10b(missKeys).filter(t => !has.has(t.key)),
     ...areaTilesIn('gsi1a', lat, lon, 5, 16),
     ...areaTilesIn('gsi1a', lat, lon, 2.5, 17, true),
-  ].slice(0, AREA_DEM_MAX);
+  ].slice(0, max + ten.length);      // 10B の分（60枚ほど）で 1A を削らない
   const std = [12, 13, 14, 15, 16].flatMap(z => areaTilesIn('std', lat, lon, 5, z)).slice(0, AREA_STD_MAX);
   return { dem, std };
 }
@@ -15251,9 +15269,9 @@ function storeSavedAreas(list) {
   try { localStorage.setItem(AREA_LS, JSON.stringify(list)); } catch (e) { /* 入らなければ表示が古いだけ（箱が正） */ }
   areaMissSet = null;
 }
-// 鍵のどれかが、保存した山域で 404 だったか（期限切れにならない。消すのは山域の削除だけ）
+// 鍵のどれかが、保存した山域・山行の地図で 404 だったか（期限切れにならない。消すのは山域・山行の地図の削除だけ）
 function areaMissHas(keys) {
-  if (!areaMissSet) { areaMissSet = new Set(); loadSavedAreas().forEach(a => (a.miss || []).forEach(k => areaMissSet.add(k))); }
+  if (!areaMissSet) { areaMissSet = new Set(); [...loadSavedAreas(), ...loadTrips()].forEach(a => (a.miss || []).forEach(k => areaMissSet.add(k))); }
   for (const k of keys) if (areaMissSet.has(k)) return true;
   return false;
 }
@@ -15263,7 +15281,7 @@ async function saveArea(fav) {
   if (areaJob.running) return;
   if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) { alert('いまは保存できません（アプリを一度開き直してください）'); return; }
   const plan0 = areaPlan(fav.lat, fav.lon);
-  if (!confirm(`「${fav.name}」のまわりの地形（標高 最大${AREA_DEM_MAX}枚・約90MB）と標準地図（最大${AREA_STD_MAX}枚・約15MB）を保存します。\n` +
+  if (!confirm(`「${fav.name}」のまわりの地形（標高 最大${plan0.dem.length}枚・約90MB）と標準地図（最大${AREA_STD_MAX}枚・約15MB）を保存します。\n` +
     `合わせて 約100MB 前後（1A の無い山域は少なくなります）。電波のよい所で行ってください（毎秒4枚ずつ取ります。途中でやめても、そこまでは残ります）。\n` +
     `保存した地図は端末の中で見るためのものです（公開などするときは「判定とデータ」の注意を見てください）。\n始めますか？`)) return;
   // ⚠ 確認の直後（await の前）に走行中にする。後に置くと、persist を待つ間にもう一度押せて2本走る
@@ -15302,7 +15320,8 @@ async function saveArea(fav) {
       for (const t of phase()) { seen++; if (miss.has(t.key)) continue; if (await cache.match(t.url)) skipped++; else todo.push(t); }
       for (let i = 0; i < todo.length && !stopped; i += AREA_BATCH) {
         if (areaJob.cancel) { stopped = 'やめました（そこまでは保存しました）'; break; }
-        const t0 = Date.now(), batch = todo.slice(i, i + AREA_BATCH);
+        const batch = todo.slice(i, i + AREA_BATCH);
+        await areaPace();
         const res = await swMessage({ type: 'area-fetch', urls: batch.map(t => t.url) }, AREA_FETCH_TIMEOUT_MS);
         if (!res) { stopped = '応答がありません。もう一度押すと続きから取ります'; break; }
         let fails = 0;
@@ -15321,13 +15340,11 @@ async function saveArea(fav) {
         if (fails === batch.length) { stopped = '通信できません。電波のよい所で、もう一度押すと続きから取ります'; break; }
         areaJob.text = `保存中…（${Math.min(seen, total)} / ${total} 枚の範囲・${formatBytes(area.bytes)}）`;
         renderAreaPanel();
-        const wait = AREA_BATCH_MS - (Date.now() - t0);
-        if (wait > 0) await new Promise(r => setTimeout(r, wait));
       }
       if (stopped) break;
     }
     area.done += skipped; put();
-    if (!stopped) { area.complete = true; area.at = Date.now(); put(); }
+    if (!stopped) { area.complete = true; area.v = AREA_VER; area.at = Date.now(); put(); }
   } catch (e) {
     stopped = '保存できませんでした（' + (e && e.message || e) + '）';
   } finally {
@@ -15341,7 +15358,7 @@ async function deleteArea(id) {
   const list = loadSavedAreas(), area = list.find(a => a.id === id);
   if (!area || areaJob.running) return;
   if (!confirm(`「${area.name}」の保存を削除します。圏外ではこの山域の細かい地図が出なくなります。削除しますか？`)) return;
-  const urlsOf = a => { const p = areaPlan(a.lat, a.lon, a.miss || []); return [...p.dem, ...p.std].map(t => t.url); };
+  const urlsOf = a => { const p = areaPlan(a.lat, a.lon, a.miss || [], Infinity); return [...p.dem, ...p.std].map(t => t.url); };
   const keep = new Set(list.filter(a => a.id !== id).flatMap(urlsOf));
   const urls = urlsOf(area).filter(u => !keep.has(u));
   const res = await swMessage({ type: 'area-delete', urls }, AREA_FETCH_TIMEOUT_MS);
@@ -15369,10 +15386,11 @@ function renderAreaPanel() {
   });
   favs.filter(f => typeof f.lat === 'number' && typeof f.lon === 'number').forEach(f => {
     const id = areaIdOf(f.lat, f.lon), a = areas.find(x => x.id === id);
-    if (a && a.complete) return;
+    const old = a && a.complete && a.v !== AREA_VER;       // 前の版で保存した山域
+    if (a && a.complete && !old) return;
     const row = mk('div', 'area-row');
     row.append(mk('span', 'area-name', f.name));
-    const b = mk('button', 'area-btn', a ? '続きを保存' : 'この山域を保存');
+    const b = mk('button', 'area-btn', old ? '追加分を保存' : a ? '続きを保存' : 'この山域を保存');
     b.disabled = !!areaJob.running;
     b.onclick = () => saveArea(f);
     row.append(b);
@@ -15387,6 +15405,381 @@ function renderAreaPanel() {
     row.append(c);
     box.append(row);
   } else if (areaJob.text) box.append(mk('div', 'area-meta', areaJob.text));
+}
+
+/* ------ 山行の地図の保存（#307 第2段・ADR-0031） ------
+   記録中・案内中に、いる所とこの先の地図を自動で入れる。ルートの「地図を保存」も同じ仕組み（出発前に沿線を入れる）。
+   ・範囲（左右約1km）：記録中＝今の位置と、進む向きの先2km（始めたときは、それまでの点のまわりも）／案内中＝残りのルート全体と今の位置
+   ・中身：標準地図 z12〜16・陰影起伏図と傾斜量図 z12〜15（赤色立体図風の素材）・5A z12〜15 と 10B z12〜14（周り1枚つき。CS立体図風は隣の8枚が要る）
+   ・箱は SW の TRIP_CACHE（sw.js）。台帳は IndexedDB「foehn-trips」：1枚1件 { url, src, z, x, y, trips, size, st, o }。
+     st：0＝欲しい・1＝保存した・2＝404。**欲しいと決めた時点で書く**ので、途中で終わっても続きから取れ、箱に入って台帳に無いものができない
+   ・同じタイルを使う山行は trips に並べる。消すのは、使う山行が無くなったときだけ
+   ・上限 TRIP_MAX_BYTES。超えたら at（最後に使った時）が古い山行から消す。いまの山行と案内中のルートは消さない
+   ⚠ 記録・案内の処理を待たせない・止めない（DB も記録と分ける。失敗は tripState.text に出すだけ）
+   ⚠ OSM と栃木県のタイルは入れない（まとめて取ってよいと確かめられていない）
+   ⚠ 403・429 は「無い」と覚えない（配信元に止められているかもしれない）。間をあけてやり直す */
+const TRIP_LS = 'foehn.trips', TRIP_AUTO_LS = 'foehn.tripAuto', TRIP_CACHE_NAME = 'sotoki-trips-v1', TRIP_DB = 'foehn-trips';
+const TRIP_MAX_BYTES = 300 * 1024 * 1024, TRIP_ROOM_BYTES = 3 * 1024 * 1024;   // 3MB＝次の8枚ぶんの余裕
+const TRIP_SIDE_KM = 1, TRIP_AHEAD_M = 2000, TRIP_STEP_M = 250, TRIP_MOVE_M = 300;
+const TRIP_CAR_V = 8;                       // m/s。記録だけのとき、これより速ければ（車）足さない
+const TRIP_TILES_MAX = 6000;                // 1回に頼む上限（長いルート）
+const TRIP_WAIT_MS = 60000, TRIP_WAIT_MAX_MS = 600000;
+const TRIP_KB = { std: 20, hill: 40, slope: 40, gsi5a: 80, gsi10b: 80 };   // 見込みの容量（目安・確認の文だけに使う）
+const tripState = { tiles: null, loadP: null, active: new Set(), running: false, text: '', seq: 0, wait: 0, timer: null, live: null, last: null, route: null, checked: false, refused: false, retryAt: 0, mute: new Set() };
+
+function loadTrips() {
+  try { const a = JSON.parse(localStorage.getItem(TRIP_LS) || '[]'); return Array.isArray(a) ? a.filter(x => x && typeof x.id === 'string') : []; }
+  catch (e) { return []; }
+}
+function storeTrips(list) {
+  try { localStorage.setItem(TRIP_LS, JSON.stringify(list)); } catch (e) { /* 表示が古いだけ（台帳が正） */ }
+  areaMissSet = null;
+}
+// 既定は切（利用者の決定 2026-12-29）。iPhone の圏外の起動は約12秒が「控えを開く」時間で、控えが増えると延びるおそれがある（#312・ADR-0031）
+function tripAutoOn() { try { return localStorage.getItem(TRIP_AUTO_LS) === '1'; } catch (e) { return false; } }
+function tripSetAuto(on) {
+  try { localStorage.setItem(TRIP_AUTO_LS, on ? '1' : '0'); } catch (e) { /* 覚えられない端末 */ }
+  if (!on && tripState.live) { tripState.active.delete(tripState.live); tripState.live = null; }
+  renderTripPanel();
+}
+
+/* ---- 台帳 ---- */
+/* 台帳と箱を変える処理（足す・取る・消す）を1つずつ通す。
+   ⚠ 消している途中（SW の返事待ち）に同じタイルが頼まれると、「もうある」と数えたまま箱から消える */
+let tripTurnP = Promise.resolve();
+function tripTurn(fn) {
+  const p = tripTurnP.then(fn);
+  tripTurnP = p.catch(() => {});
+  return p;
+}
+let tripDbP = null;
+function tripDb() {
+  if (tripDbP) return tripDbP;
+  tripDbP = new Promise((resolve, reject) => {
+    const req = indexedDB.open(TRIP_DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('tiles', { keyPath: 'url' });
+    req.onsuccess = () => { const db = req.result; db.onclose = () => { tripDbP = null; }; db.onversionchange = () => { db.close(); tripDbP = null; }; resolve(db); };
+    req.onerror = () => reject(req.error);
+  });
+  tripDbP.catch(() => { tripDbP = null; });
+  return tripDbP;
+}
+async function tripWrite(puts, dels = []) {
+  if (!puts.length && !dels.length) return;
+  const db = await tripDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('tiles', 'readwrite'), st = tx.objectStore('tiles');
+    puts.forEach(r => st.put(r)); dels.forEach(u => st.delete(u));
+    tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error || new Error('台帳に書けませんでした'));
+  });
+}
+function tripLoad() {
+  if (!tripState.loadP) {
+    tripState.loadP = (async () => {
+      const db = await tripDb(), m = new Map();
+      (await wxReq(db.transaction('tiles').objectStore('tiles').getAll())).forEach(r => m.set(r.url, r));
+      tripState.tiles = m;
+      // 見出し（localStorage）だけ消えていたら作り直す（消せない残りにしない）
+      const list = loadTrips(), ids = new Set(list.map(t => t.id)), lost = new Set();
+      m.forEach(r => r.trips.forEach(id => { if (!ids.has(id)) lost.add(id); }));
+      if (lost.size) { lost.forEach(id => list.push({ id, name: '（名前なし）', at: 0, miss: [] })); storeTrips(list); lost.forEach(tripSum); }
+      return m;
+    })();
+    tripState.loadP.catch(() => { tripState.loadP = null; });
+  }
+  return tripState.loadP;
+}
+/* 箱と台帳を合わせる（起動して最初に取りに行く前に1回）。箱だけ消えていることがある（古い版の SW に戻した・端末が消した）
+   ⚠ 箱が正。無いものは「欲しい」に戻して取り直す。箱にだけあるもの（台帳に書く前に落ちた分）は消す（数えられず、画面からも消せないため） */
+async function tripCheckBox() {
+  if (tripState.checked) return;
+  const have = new Set((await (await caches.open(TRIP_CACHE_NAME)).keys()).map(r => r.url)), fix = [];
+  tripState.tiles.forEach(r => { if (r.st === 1 && !have.has(r.url)) { r.st = 0; r.size = 0; fix.push(r); } });
+  await tripWrite(fix);
+  const stray = [...have].filter(u => !tripState.tiles.has(u));
+  if (stray.length) await swMessage({ type: 'trip-delete', urls: stray }, AREA_FETCH_TIMEOUT_MS);
+  tripState.checked = true;
+  if (fix.length) loadTrips().forEach(t => tripSum(t.id));
+}
+const tripBytes = () => { let n = 0; if (tripState.tiles) tripState.tiles.forEach(r => { n += r.size || 0; }); return n; };
+// 見出しの枚数・容量・404 を台帳から数え直す
+function tripSum(id) {
+  const list = loadTrips(), t = list.find(x => x.id === id);
+  if (!t || !tripState.tiles) return null;
+  Object.assign(t, { all: 0, done: 0, bytes: 0, left: 0, miss: [] });
+  tripState.tiles.forEach(r => {
+    if (!r.trips.includes(id)) return;
+    t.all++; t.bytes += r.size || 0;
+    if (r.st === 1) t.done++; else if (r.st === 2) { if (r.src === 'gsi5a') t.miss.push(ciTileKey(r.z, r.x, r.y, r.src)); } else t.left++;
+  });
+  storeTrips(list);
+  return t;
+}
+
+/* ---- 範囲 ---- */
+// 線（[lat, lon] の列）を約250mごとの点にする。join：間を直線で埋める（ルートの点は粗いことがある）
+function tripPath(line, join) {
+  const out = [];
+  let p = null;
+  for (const q of line) {
+    if (!p) { out.push(q); p = q; continue; }
+    const d = gpxCore.dist(p[0], p[1], q[0], q[1]);
+    if (d < TRIP_STEP_M) continue;
+    if (join) for (let k = Math.floor(d / TRIP_STEP_M), i = 1; i < k; i++) out.push([p[0] + (q[0] - p[0]) * i / k, p[1] + (q[1] - p[1]) * i / k]);
+    out.push(q); p = q;
+  }
+  if (line.length > 1) out.push(line[line.length - 1]);
+  return out;
+}
+// 点のまわりのタイル。地図 → 地形 → 赤色立体図風の素材の順、それぞれ点の順
+function tripPlan(points) {
+  const seen = new Set(), out = [];
+  const add = (src, zs, ring) => points.forEach(([lat, lon]) => zs.forEach(z => {
+    const r = areaTileRange(lat, lon, TRIP_SIDE_KM, z), n = 2 ** z;
+    for (let y = Math.max(0, r.y0 - ring); y <= Math.min(n - 1, r.y1 + ring); y++) for (let x = r.x0 - ring; x <= r.x1 + ring; x++) {
+      const id = `${src}/${z}/${x}/${y}`;
+      if (!seen.has(id)) { seen.add(id); out.push(areaTile(src, z, x, y)); }
+    }
+  }));
+  add('std', [12, 13, 14, 15, 16], 0);
+  add('gsi5a', [12, 13, 14, 15], 1);
+  add('gsi10b', [12, 13, 14], 1);
+  add('hill', [12, 13, 14, 15], 0);
+  add('slope', [12, 13, 14, 15], 0);
+  return out.slice(0, TRIP_TILES_MAX);
+}
+// 進む先（a から b へ向かう向きに、b から2km）
+function tripAhead(a, b) {
+  const d = gpxCore.dist(a[0], a[1], b[0], b[1]);
+  if (d < 50) return [];
+  return Array.from({ length: Math.round(TRIP_AHEAD_M / TRIP_STEP_M) }, (_, i) => { const k = TRIP_STEP_M * (i + 1) / d; return [b[0] + (b[0] - a[0]) * k, b[1] + (b[1] - a[1]) * k]; });
+}
+
+/* ---- 頼む ---- */
+// この山行で欲しいタイルを台帳に書き、取りに行く。新しく頼んだものほど先に取る（o が小さい順）
+async function tripWant(id, name, tiles) {
+  await tripLoad();
+  await tripTurn(() => tripAdd(id, name, tiles));
+  tripState.active.add(id);
+  tripRun();
+}
+async function tripAdd(id, name, tiles) {
+  const list = loadTrips();
+  let t = list.find(x => x.id === id);
+  if (!t) { t = { id, name, at: 0, miss: [] }; list.push(t); }
+  t.at = Date.now(); t.name = name;
+  storeTrips(list);
+  const base = -(Date.now() / 1000 - 1.7e9) * 1e5, puts = [];
+  tiles.forEach((w, i) => {
+    const r = tripState.tiles.get(w.url);
+    if (r && r.trips.includes(id)) return;
+    if (r) { r.trips.push(id); puts.push(r); }
+    else { const n = { url: w.url, src: w.src, z: w.z, x: w.x, y: w.y, trips: [id], size: 0, st: 0, o: base + i }; tripState.tiles.set(w.url, n); puts.push(n); }
+  });
+  await tripWrite(puts);
+  tripSum(id);
+}
+// 1束を取って台帳に書く（tripTurn の中で呼ぶ）
+async function tripFetchBatch(batch, tried) {
+  if (!batch.length) return { res: [], ok: 1, refused: false };
+  const res = await swMessage({ type: 'trip-fetch', urls: batch.map(r => r.url) }, AREA_FETCH_TIMEOUT_MS), m5 = [];
+  let ok = 0, refused = false;
+  (res || []).forEach((v, i) => {
+    const r = batch[i];
+    if (v.status >= 200 && v.status < 300) { r.st = 1; r.size = v.size || 0; ok++; }
+    else if (v.status === 404) { r.st = 2; ok++; if (r.src === 'gsi5a') m5.push(ciTileKey(r.z, r.x, r.y, r.src)); }
+    else { tried.add(r.url); if (v.status === 403 || v.status === 429) refused = true; }
+  });
+  if (ok) await tripWrite(batch.filter(r => r.st));
+  if (m5.length) csMissMark(m5);
+  return { res, ok, refused };
+}
+/* 取る。1本だけ走る。いまの山行を先に
+   失敗したものは後回しにし、ほかを取り終えたらやり直す。1枚も進まない・403 や 429 なら、間をあける（1分→最大10分） */
+async function tripRun() {
+  if (tripState.running || tripState.timer) return;
+  tripState.running = true;
+  let tried = new Set(), got = 0;
+  const giveUp = (id, text, long) => {
+    tripState.text = text; tripState.refused = long;
+    // やり直すのは記録・案内の間だけ。ボタンで始めた分は止めて、押してもらう
+    const live = tripAutoOn() && tripLiveNow();
+    [...tripState.active].forEach(a => { if (!live || a !== live.id) tripState.active.delete(a); });
+    if (tripState.active.size) {
+      tripState.wait = long ? TRIP_WAIT_MAX_MS : Math.min(TRIP_WAIT_MAX_MS, tripState.wait ? tripState.wait * 2 : TRIP_WAIT_MS);
+      tripState.timer = setTimeout(() => { tripState.timer = null; tripRun(); }, tripState.wait);
+    }
+  };
+  try {
+    await tripLoad(); await tripTurn(tripCheckBox);
+    while (tripState.active.size) {
+      const id = tripState.active.has(tripState.live) ? tripState.live : tripState.active.values().next().value;
+      const left = [...tripState.tiles.values()].filter(r => !r.st && r.trips.includes(id));
+      const next = () => [...tripState.tiles.values()].filter(r => !r.st && r.trips.includes(id) && !tried.has(r.url)).sort((a, b) => a.o - b.o).slice(0, AREA_BATCH);
+      if (!left.length) { tripState.active.delete(id); tripSum(id); tripState.text = '保存しました'; tripPaint(); continue; }
+      if (!next().length) {
+        if (got) { tried = new Set(); got = 0; continue; }
+        giveUp(id, '取れなかった地図があります', false); break;
+      }
+      const room = await tripRoom(id);
+      if (room) { giveUp(id, room, true); break; }
+      await areaPace();
+      if (!tripState.active.has(id)) continue;
+      const { res, ok, refused } = await tripTurn(() => tripFetchBatch(next(), tried));
+      if (!res) { giveUp(id, 'いまは保存できません（アプリを開き直すと直ることがあります）', false); break; }
+      got += ok;
+      if (ok) tripState.wait = 0;
+      const t = tripSum(id);
+      tripState.text = t ? `保存中…（${t.all - t.left} / ${t.all} 枚）` : '';
+      if (refused) { giveUp(id, '配信元が混み合っています。時間をおいてやり直します', true); break; }
+      if (!ok) { giveUp(id, '通信できません。電波が戻ったら続きを取ります', false); break; }
+      tripPaint();
+    }
+  } catch (e) {
+    console.error(e);
+    giveUp(null, '保存できませんでした（端末の保存領域を開けません）', false);
+  }
+  tripState.running = false;
+  tripPaint(); renderTripPanel();
+}
+// 次の束を入れる余裕を作る。→ 止める理由（空文字なら続ける）
+async function tripRoom(id) {
+  if (tripBytes() + TRIP_ROOM_BYTES > TRIP_MAX_BYTES) {
+    const keep = new Set([id, tripState.live, gpxNav.on ? 'route:' + gpxNav.id : null]);
+    for (const t of loadTrips().filter(x => !keep.has(x.id) && !tripState.active.has(x.id)).sort((a, b) => a.at - b.at)) {
+      if (!await tripDrop(t.id)) return '古い山行の地図を消せませんでした';
+      if (tripBytes() + TRIP_ROOM_BYTES <= TRIP_MAX_BYTES) break;
+    }
+    if (tripBytes() + TRIP_ROOM_BYTES > TRIP_MAX_BYTES) return `上限（${TRIP_MAX_BYTES / 1048576}MB）に達したので止めました`;
+  }
+  try {
+    const est = navigator.storage && navigator.storage.estimate && await navigator.storage.estimate();
+    if (est && est.quota && est.quota - (est.usage || 0) < AREA_MIN_FREE_BYTES) return '端末の空きが足りないため止めました';
+  } catch (e) { /* 分からなければ進める */ }
+  return '';
+}
+// 山行の地図を消す。箱 → 台帳 → 見出しの順（途中で落ちても、台帳に残っていれば次に直せる）
+async function tripDrop(id) {
+  await tripLoad();
+  tripState.active.delete(id);
+  return tripTurn(() => tripRemove(id));
+}
+async function tripRemove(id) {
+  const mine = [...tripState.tiles.values()].filter(r => r.trips.includes(id)), only = mine.filter(r => r.trips.length === 1);
+  const urls = only.map(r => r.url);
+  if (urls.length && !await swMessage({ type: 'trip-delete', urls }, AREA_FETCH_TIMEOUT_MS)) return false;
+  mine.forEach(r => { r.trips = r.trips.filter(x => x !== id); });
+  only.forEach(r => tripState.tiles.delete(r.url));
+  await tripWrite(mine.filter(r => r.trips.length), urls);
+  storeTrips(loadTrips().filter(t => t.id !== id));
+  return true;
+}
+
+/* ---- 記録中・案内中（測位のたびに gpxOnPosition から） ---- */
+function tripLiveNow() {
+  if (recState.running && recState.cur) return { id: 'rec:' + recState.cur.id, name: recState.cur.name };     // 記録と案内が同時なら、記録の1件にまとめる
+  return gpxNav.on && gpxNav.route ? { id: 'route:' + gpxNav.id, name: gpxNav.route.name } : null;
+}
+function tripOnFix(lat, lon, acc) {
+  const live = tripAutoOn() ? tripLiveNow() : null;
+  if (!live) { tripState.live = null; return; }
+  if (!(acc <= 50) || tripState.mute.has(live.id) || Date.now() < tripState.retryAt) return;
+  const now = Date.now(), first = tripState.live !== live.id, cur = [lat, lon], last = first ? null : tripState.last;
+  const route = gpxNav.on ? gpxNav.id : null, newRoute = route && (first || tripState.route !== route);
+  const d = last ? gpxCore.dist(last.lat, last.lon, lat, lon) : 0;
+  if (last && !newRoute && d < TRIP_MOVE_M) return;
+  tripState.live = live.id; tripState.route = route; tripState.last = { lat, lon, t: now };
+  if (last && !route && d / Math.max(1, (now - last.t) / 1000) > TRIP_CAR_V) return;
+  // 失敗したら、1分おいて最初から（残りのルート・それまでの点も）頼み直す
+  const again = e => { console.error(e); tripState.text = '地図を保存できません（端末の保存領域を開けません）'; tripState.live = tripState.last = null; tripState.retryAt = Date.now() + TRIP_WAIT_MS; };
+  try { tripWant(live.id, live.name, tripPlan(tripPoints(cur, last, newRoute, route, first))).catch(again); } catch (e) { again(e); }
+}
+function tripPoints(cur, last, newRoute, route, first) {
+  const pts = [cur];
+  if (newRoute) {
+    const l = gpxNav.tr.line, s = gpxNav.tr.s || 0, rest = [];
+    for (let i = 0; i < l.n; i++) if (l.d[i] >= s) rest.push([l.lat[i], l.lon[i]]);
+    pts.push(...tripPath(rest, true));
+  }
+  if (!route && last) pts.push(...tripAhead([last.lat, last.lon], cur));
+  if (first && recState.running) pts.push(...tripPath(recState.pts.map(p => [p.lat, p.lon]).reverse(), false));
+  return pts;
+}
+// ⚠ 断られた（403・429）・上限・空き不足で待っているときは起こさない
+window.addEventListener('online', () => { if (tripState.timer && !tripState.refused) { clearTimeout(tripState.timer); tripState.timer = null; tripState.wait = 0; tripRun(); } });
+
+/* ---- ルートの「地図を保存」とパネル ---- */
+function tripBtnText(id) {
+  const t = loadTrips().find(x => x.id === id);
+  if (tripState.active.has(id)) return t && t.all ? `地図を保存中 ${Math.floor((t.all - t.left) / t.all * 100)}%（やめる）` : '地図を保存中（やめる）';
+  if (!t || !t.full && !t.left) return '地図を保存';
+  return t.left ? '地図の続きを保存' : '地図 保存済み';
+}
+// ⚠ 中身を作り直さず文字だけ替える（指の下でボタンが作り直されると、タップが届かない）
+function tripPaint() {
+  document.querySelectorAll('[data-trip]').forEach(b => { b.textContent = tripBtnText(b.dataset.trip); });
+  const st = document.getElementById('trip-status');
+  if (st) st.textContent = tripStatusText();
+}
+function tripStatusText() {
+  const n = tripBytes();
+  return `使用 ${formatBytes(n)} / ${TRIP_MAX_BYTES / 1048576} MB${tripState.text ? '・' + tripState.text : ''}`;
+}
+async function tripRouteTap(rid) {
+  const r = gpxFind(rid), id = 'route:' + rid;
+  if (!r) return;
+  if (tripState.active.has(id)) { tripState.active.delete(id); tripState.mute.add(id); tripState.text = 'やめました（そこまでは保存しました）'; tripPaint(); return; }
+  if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) { alert('いまは保存できません（アプリを一度開き直してください）'); return; }
+  try { await tripLoad(); } catch (e) { alert('端末の保存領域を開けません。アプリを開き直してください'); return; }
+  const l = gpxLineOf(r), tiles = tripPlan(tripPath(Array.from(l.lat, (la, i) => [la, l.lon[i]]), true));
+  const todo = tiles.filter(t => { const h = tripState.tiles.get(t.url); return !h || !h.st; });
+  const mb = Math.ceil(todo.reduce((s, t) => s + TRIP_KB[t.src], 0) / 1024);
+  if (todo.length && !confirm(`「${r.name}」の沿線（左右 約1km）の地図を保存します。\n${todo.length}枚・およそ ${mb}MB・${Math.max(1, Math.ceil(todo.length / 240))}分ほど（毎秒4枚ずつ取ります）。\n` +
+    `${tiles.length >= TRIP_TILES_MAX ? `⚠ ルートが長いので、${TRIP_TILES_MAX}枚までで止めます（全部は入りません）。\n` : ''}` +
+    `標準地図・赤色立体図風・CS立体図風と地形が、圏外でも出ます（下地は「標準地図」にしてください）。\n上限 300MB を超えると、最後に使ったのが古い山行の地図から消えます。\n始めますか？`)) return;
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* 無い端末 */ }
+  await tripStart(id, r.name, tiles, true);
+}
+// 押して始める（ルートの沿線・続き）。間をあけて待っている途中なら、すぐ始める
+async function tripStart(id, name, tiles, full) {
+  if (tripState.timer) { clearTimeout(tripState.timer); tripState.timer = null; }
+  tripState.wait = 0; tripState.mute.delete(id); tripState.text = '保存中…';
+  try {
+    await tripWant(id, name, tiles);
+    if (full) { const list = loadTrips(), t = list.find(x => x.id === id); if (t) { t.full = true; storeTrips(list); } }      // ルート全体を頼んだ印（案内の途中からの分だけなら付けない）
+  } catch (e) { console.error(e); tripState.text = '保存できませんでした（端末の保存領域を開けません）'; }
+  tripPaint(); renderTripPanel();
+}
+async function renderTripPanel() {
+  const box = document.getElementById('layer-trips');
+  if (!box) return;
+  try {
+    await tripLoad();
+    if (!tripState.checked && tripState.tiles.size && !await caches.has(TRIP_CACHE_NAME)) await tripTurn(tripCheckBox);     // 箱ごと消えていたら「保存済み」と出さない
+  } catch (e) { box.textContent = '端末の保存領域を開けません'; return; }
+  box.innerHTML = '';
+  const mk = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = text; return el; };
+  const head = mk('div', 'area-row'), st = mk('span', 'area-meta', tripStatusText()), on = tripAutoOn();
+  st.id = 'trip-status';
+  const auto = mk('button', 'area-btn', on ? '自動保存 入' : '自動保存 切');
+  auto.id = 'trip-auto'; auto.setAttribute('aria-pressed', String(on));
+  auto.onclick = () => tripSetAuto(!tripAutoOn());
+  head.append(st, auto); box.append(head);
+  loadTrips().sort((a, b) => b.at - a.at).forEach(t => {
+    const row = mk('div', 'area-row'), d = new Date(t.at);
+    row.append(mk('span', 'area-name', t.name),
+      mk('span', 'area-meta', `${t.at ? `${d.getMonth() + 1}/${d.getDate()}・` : ''}${formatBytes(t.bytes)}・${t.done || 0}枚${t.left ? '（途中）' : ''}`));
+    if (t.left && !tripState.active.has(t.id)) { const c = mk('button', 'area-btn', '続き'); c.onclick = () => tripStart(t.id, t.name, []); row.append(c); }
+    const del = mk('button', 'area-btn', '削除');
+    del.onclick = async () => {
+      if (!confirm(`「${t.name}」の地図を端末から消します。圏外ではこの範囲の地図が出なくなります（記録・ルートは消えません）。消しますか？`)) return;
+      if (t.id === tripState.live) tripState.last = null;
+      const ok = await tripDrop(t.id).catch(() => false);
+      if (!ok) alert('消せませんでした（アプリを開き直してから、もう一度）');
+      tripPaint(); renderTripPanel();
+    };
+    row.append(del); box.append(row);
+  });
 }
 
 /* ------ 地名検索（Nominatim） ------ */
@@ -18940,6 +19333,7 @@ function gpxOnPosition(pos) {
   // 片方の失敗で、もう片方を止めない
   try { recOnFix({ lat: c.latitude, lon: c.longitude, ele: c.altitude, acc: c.accuracy, t: Date.now(), ts: pos.timestamp }); } catch (e) { console.error(e); recState.err = '記録の処理で問題が起きています'; }
   gpxOnFix(pos);
+  try { tripOnFix(c.latitude, c.longitude, c.accuracy); } catch (e) { console.error(e); }     // 地図の自動保存（失敗しても記録・案内は続ける）
 }
 function gpxOnFix(pos) {
   if (!gpxNav.on) return;
@@ -19062,7 +19456,7 @@ function renderGpxPanel() {
         <span class="layer-ov-box">${r.show ? '✓' : ''}</span><i style="background:${r.color}"></i>
         <span class="gpx-name">${escapeHtml(r.name)}<small>${info}${r.rev ? '・逆向き' : ''}</small></span></button>
       <div class="gpx-btns">${nav ? '<button type="button" class="go" onclick="gpxAskStop()">案内を終わる</button>'
-        : `${l ? `<button type="button" class="go" onclick="gpxStartNav('${r.id}')">案内を始める</button><button type="button" onclick="gpxReverse('${r.id}')">逆向きに</button>` : ''}`}
+        : `${l ? `<button type="button" class="go" onclick="gpxStartNav('${r.id}')">案内を始める</button><button type="button" onclick="gpxReverse('${r.id}')">逆向きに</button>` : ''}`}${l ? `<button type="button" data-trip="route:${r.id}" onclick="tripRouteTap('${r.id}')">${tripBtnText('route:' + r.id)}</button>` : ''}
         <button type="button" onclick="gpxFit('${r.id}');closeGpxPanel()">全体</button><button type="button" onclick="gpxRename('${r.id}')">名前</button>${nav ? '' : `<button type="button" onclick="gpxDelete('${r.id}')">削除</button>`}</div></div>`;
   };
   el.innerHTML = `
@@ -19076,7 +19470,7 @@ function renderGpxPanel() {
       <button type="button" class="${cfg.sound ? 'sel' : ''}" aria-pressed="${cfg.sound}" onclick="gpxSaveSetting('sound', ${!cfg.sound})">音 ${cfg.sound ? 'あり' : 'なし'}</button><button type="button" onclick="gpxTestSound()">音を試す</button></div>
     <div class="gpx-help">GPS の誤差を引いてもこの距離より離れ、15秒以上続いたら知らせます。GPX の線が実際の道から数十m ずれていることもあります。
       <b>画面を消す・別のアプリを開くと、案内と知らせは止まります</b>（iPhone の Web アプリの制約）。
-      ルートはこの端末の中だけに保存し、外へは送りません。圏外で使う日は、地図も前もって表示するか「レイヤー」→「山域の保存」で保存してください。</div>`;
+      ルートはこの端末の中だけに保存し、外へは送りません。圏外で使う日は、出発前に「地図を保存」を押してください（ルートの左右約1km）。案内中・記録中は、この先の地図を自動で保存します（「レイヤー」→「山行の地図」で切れます）。</div>`;
 }
 // 地図の用意ができたとき（openMap）。保存したルートを描き、案内の途中なら追従を戻す
 async function gpxOnMapReady() {

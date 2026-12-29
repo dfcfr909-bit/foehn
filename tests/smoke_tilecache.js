@@ -299,6 +299,34 @@ async function ask(sw, type) {
     ok(del && del.deleted === 1 && !sw.caches._store.get(A).has(urls[0]), 'area-delete で消える', del);
   }
 
+  /* ================= 8. 山行の地図（#307 第2段）：別の箱・端末にあるものは写す・自動では消えない ================= */
+  {
+    let netCalls = 0;
+    const sw = loadSw({ fetchImpl: async u => {
+      netCalls++;
+      const r = makeResponse('net:' + u, 1000); r.status = String(u).includes('/404/') ? 404 : 200; r.ok = r.status === 200; return r;
+    } });
+    const T = sw.get('TRIP_CACHE'), G = 'https://cyberjapandata.gsi.go.jp/xyz/std/';
+    const send = async (type, urls) => { let out; sw.handlers.message({ data: { type, urls }, ports: [{ postMessage: v => { out = v; } }], waitUntil: p => p }); await settle(120); return out; };
+    ok(T === 'sotoki-trips-v1' && T !== sw.get('TILE_CACHE') && T !== sw.get('AREA_CACHE'), '山行の箱は LRU・山域と別', T);
+    await runFetch(sw, G + '14/1/1.png'); await settle(20);      // 見た範囲（LRU）
+    await send('area-fetch', [G + '14/2/2.png']);                // 保存した山域
+    netCalls = 0;
+    const out = await send('trip-fetch', [G + '14/1/1.png', G + '14/2/2.png', G + '14/3/3.png', G + '14/404/1.png', 'https://api.open-meteo.com/v1/forecast?x=1']);
+    ok(netCalls === 2 && out && out.map(r => r.status).join() === '200,200,200,404,-1' && out[2].size === 1000, '★★★端末にあるもの（見た範囲・山域）は写し、無いものだけ取りに行く', { netCalls, out });
+    const box = () => sw.caches._store.get(T);
+    ok(box().size === 3 && sw.indexedDB._data.tiles.size === 1, '★★山行の箱にだけ入れ、LRU の索引は増やさない', [...box().keys()]);
+    netCalls = 0;
+    const again = await send('trip-fetch', [G + '14/3/3.png']);
+    const hit = await runFetch(sw, G + '14/3/3.png');
+    ok(netCalls === 0 && again[0].status === 200 && again[0].size === 1000 && hit.res && hit.res._body === 'net:' + G + '14/3/3.png', '★★★タイルの要求で山行の箱も引く（圏外で出る）・もうあるものは取り直さない', { netCalls, again });
+    await ask(sw, 'tiles-clear');
+    const waits = []; sw.handlers.activate({ waitUntil: p => waits.push(p) }); await Promise.allSettled(waits); await settle();
+    ok(box() && box().size === 3, '★★★見た範囲の削除・版の更新で消えない');
+    const del = await send('trip-delete', [G + '14/2/2.png']);
+    ok(del && del.deleted === 1 && !box().has(G + '14/2/2.png') && sw.caches._store.get(sw.get('AREA_CACHE')).has(G + '14/2/2.png'), '★trip-delete は山行の箱だけ（山域は残る）', del);
+  }
+
   if (fails.length) {
     console.log(`FAILED ${fails.length}件:`);
     for (const f of fails) console.log('  ✗ ' + f);
