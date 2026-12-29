@@ -432,6 +432,15 @@ AUTO／層の切り替えも共通（`mapPrefs.windMode`。どちらの行にも
 
 パネルは `toggleLayerPanel()` / `closeLayerPanel()` / `renderLayerPanel()`。
 
+### レイヤーパネルの動き（v4.216.0・試作）
+
+- **見出しを指でつかんで引き下げると閉じる**（`fluidSheet`）。離した所と速さから行き着く先を出し、パネルの高さの半分より下なら閉じる（`sheetShouldClose`）。上へ引くと重くなり、離すと戻る
+- 開閉の動きは自前のバネ（`sheetSpringStep`。弾ませない・0.3秒）。途中で反対の操作をしても、いまの位置と速さから引き返す。触れるとその場で止まる
+- **開閉の正は `.open`**（すぐ付け外しする）。動いている間だけ inline の `transform` を書き、止まったら消す。⚠ `#layer-panel` に CSS の `transition` を付けない（二重に動く）
+- ⚠ 開閉は必ず `toggleLayerPanel` / `closeLayerPanel` を通す（最後に `layerSheet.sync()` を呼ぶ）。`.open` だけを触ると、動かずに飛ぶ
+- ⚠ つかめるのは見出しだけ（`touch-action: none`）。中身のスクロールとスライダーは横取りしない。見出しの ✕・並べ替えは、8px 以上引いたら押したことにしない
+- 「視差効果を減らす」（`prefers-reduced-motion`）では動かさずに開閉する
+
 ### 下地の透過率（#211・v4.172.0）
 
 - ベースマップのボタン群の下に、**選んでいる下地**の透過率のスライダー（0〜100%）。下地ごとに覚える（`sotoki.map.baseOpacity`＝`{ id: 0〜1 }`）。既定は 100%（いまと同じ）、0%（下地なし）も許す

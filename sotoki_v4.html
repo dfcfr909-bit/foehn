@@ -1361,12 +1361,16 @@ html, body {
   border-top: 2px solid var(--border);
   border-radius: 16px 16px 0 0;
   box-shadow: 0 -3px 16px rgba(0,0,0,0.22);
-  transform: translateY(101%);
-  transition: transform 0.22s ease;
+  transform: translateY(101%);   /* 動いている間だけ fluidSheet が inline の transform で上書きする（v4.216.0。transition は付けない） */
 }
 #layer-panel.open { transform: translateY(0); }
+/* 上へ引いたとき・行き過ぎたときに、下に隙間を見せない（SHEET_PULL_MAX より長く） */
+#layer-panel::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 140px; background: var(--surface); }
+/* つかめる印。見出しは指で引き下げて閉じられる */
+#layer-panel-head::before { content: ''; position: absolute; left: 50%; top: 5px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--border); }
 #layer-panel-head {
-  display: flex; align-items: center;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  position: relative; display: flex; align-items: center;
   padding: 10px calc(14px + var(--sa-right)) 10px calc(14px + var(--sa-left));
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
@@ -2897,7 +2901,7 @@ html.pano-on, html.pano-on body { background: #4e6242; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.215.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.216.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -13892,6 +13896,7 @@ function toggleLayerPanel() {
     renderAreaPanel();
     refreshMapOpensView();
     refreshBootLogView();
+    layerSheet.sync();              // ⚠ 中身を描いた後（高さが決まってから動かす）
   }
 }
 function closeLayerPanel() {
@@ -13899,7 +13904,95 @@ function closeLayerPanel() {
   layerEditMode = false;          // 編集モードは覚えない（次に開いたら通常の一覧）
   const stage = document.getElementById('map-stage');
   if (stage) stage.classList.remove('panel-open');
+  layerSheet.sync();
 }
+
+/* ------ 指に付いてくるシート（v4.216.0・試作。いまはレイヤーパネルだけ） ------
+   開閉の正は今までどおり `.open`（すぐ付け外しする）。ここは見た目の位置だけを受け持つ。
+   動いている間だけ inline の transform を書き、止まったら消して CSS に任せる。
+   y：開いた位置から下へのずれ（px）　v：その速さ（px/秒） */
+const SHEET_RESPONSE = 0.3;      // バネの速さ（秒）。減衰比は 1（弾ませない）
+const SHEET_PULL_MAX = 120;      // 上へ引いたときに伸びる上限（px）
+const SHEET_SLOP_PX = 8;         // ここまでは「押した」とみなす（手袋の揺れ）
+// 臨界減衰のバネを dt 秒進める。式で解いているので、コマが飛んでも発散しない
+function sheetSpringStep(y, v, to, dt) {
+  const w = 2 * Math.PI / SHEET_RESPONSE, d = y - to, b = v + w * d, e = Math.exp(-w * dt);
+  return { y: to + (d + b * dt) * e, v: (v - w * b * dt) * e };
+}
+// 惰性で滑ったとしたら行き着く先を見積もり、半分より下なら閉じる（0.499＝減速率 0.998 / ms の距離。判定だけに使い、動きはバネ）
+function sheetShouldClose(y, v, height) { return y + v * 0.499 > height / 2; }
+// 上へ引いた分は、だんだん重くする。sheetUnpull はその逆（途中でつかみ直しても飛ばない）
+function sheetPull(raw) { return raw >= 0 ? raw : -SHEET_PULL_MAX * (1 - 1 / (1 - raw * 0.55 / SHEET_PULL_MAX)); }
+function sheetUnpull(y) { return y >= 0 ? y : y * SHEET_PULL_MAX / (0.55 * (SHEET_PULL_MAX + Math.max(y, 1 - SHEET_PULL_MAX))); }
+/* el：シート　head：つかむ所　setOpen(開くか)：開閉の本体（中で sync を呼ぶこと） */
+function fluidSheet(el, head, setOpen) {
+  const isOpen = () => el.classList.contains('open');
+  let y = null, v = 0, raf = 0, last = 0, drag = null, draggedAt = -1e9;     // y が null＝止まっている（CSS の位置）
+  const closedY = () => el.offsetHeight * 1.01;
+  const paint = () => { el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`; };
+  const halt = () => { if (raf) cancelAnimationFrame(raf); raf = 0; };
+  const rest = () => { halt(); y = null; v = 0; el.style.transform = ''; };
+  function frame(now) {
+    raf = 0;
+    const to = isOpen() ? 0 : closedY();
+    if (!el.offsetHeight) { rest(); return; }                  // 地図ごと閉じられた
+    ({ y, v } = sheetSpringStep(y, v, to, Math.min(0.1, Math.max(0, now - last) / 1000)));
+    last = now;
+    if (Math.abs(y - to) < 0.5 && Math.abs(v) < 20) { rest(); return; }
+    paint(); raf = requestAnimationFrame(frame);
+  }
+  function run() { halt(); last = performance.now(); paint(); raf = requestAnimationFrame(frame); }
+  let shown = false;                                          // 直前に sync したときの開閉
+  /* `.open` を変えたあとに呼ぶ。いまの位置と速さから、新しい行き先へ動かす */
+  function sync() {
+    const open = isOpen(), changed = open !== shown;
+    shown = open; drag = null;
+    if (!el.offsetHeight || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { rest(); return; }
+    if (y === null) { if (!changed) return; y = open ? closedY() : 0; v = 0; }
+    run();
+  }
+  const speed = t => {                                        // 直近 100ms の動きから。止めてから離したら 0
+    const p = drag.pts, a = p[0], b = p[p.length - 1];
+    return t - b.t > 80 || b.t - a.t < 8 ? 0 : Math.max(-4000, Math.min(4000, (b.y - a.y) / (b.t - a.t) * 1000));
+  };
+  head.addEventListener('pointerdown', e => {
+    draggedAt = -1e9;
+    if (drag || !e.isPrimary || e.button > 0) return;
+    halt();                                                   // 動いている途中でも、触れた所で止まる
+    drag = { id: e.pointerId, y0: e.clientY, from: sheetUnpull(y === null ? 0 : y), on: false, pts: [] };
+  });
+  head.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dy = e.clientY - drag.y0;
+    if (!drag.on) {
+      if (Math.abs(dy) < SHEET_SLOP_PX) return;
+      drag.on = true; drag.y0 = e.clientY;                    // しきい値の分だけ飛ばさない
+      try { head.setPointerCapture(e.pointerId); } catch (err) { /* もう離れている */ }
+    }
+    y = sheetPull(drag.from + e.clientY - drag.y0);
+    drag.pts.push({ y, t: e.timeStamp });
+    while (drag.pts.length > 2 && e.timeStamp - drag.pts[0].t > 100) drag.pts.shift();
+    paint();
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.on) { drag = null; if (y !== null) run(); return; }        // 触れただけ：元の行き先へ続ける
+    v = e.type === 'pointerup' ? speed(e.timeStamp) : 0;
+    if (y < 0) v = Math.max(0, v);                            // 上へ伸ばして離したら戻すだけ（下に隙間を見せない）
+    draggedAt = e.timeStamp;
+    const open = !sheetShouldClose(y, v, el.offsetHeight);
+    drag = null;
+    if (open === isOpen()) sync(); else setOpen(open);
+  };
+  head.addEventListener('pointerup', end);
+  head.addEventListener('pointercancel', end);
+  window.addEventListener('pointerup', end);                  // 見出しの外で離した・取り上げられたとき（つかんだままにしない）
+  window.addEventListener('pointercancel', end);
+  // 引いた直後の click で、見出しの ✕・並べ替えを押したことにしない
+  head.addEventListener('click', e => { if (e.timeStamp - draggedAt < 400) { e.preventDefault(); e.stopPropagation(); } }, true);
+  return { sync };
+}
+const layerSheet = fluidSheet(document.getElementById('layer-panel'), document.getElementById('layer-panel-head'), () => toggleLayerPanel());
 
 // アメダスで何を出すかの切り替え（気温／風／降水／積雪／湿度）
 function amedasElementChips() {
