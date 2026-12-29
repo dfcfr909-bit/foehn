@@ -108,8 +108,12 @@ const band = () => page.evaluate(() => {
 /* ============ 2. ⚠⚠ 下地が落ちたら地図の上に出る ============ */
 {
   baseFails = true;
-  await page.evaluate(() => applyBaseLayer());     // 貼り直して取りに行かせる
+  const before = baseHits;
+  /* ⚠ **まだ読んでいない場所へ動かしてから貼り直す。** 同じ場所のままだと、新しい Chromium（159 で確認）は
+     読んだことのある画像を取りに行かず手持ちを使い回すので、「落ちた」状況が作れない */
+  await page.evaluate(() => { leafletMap.setView([37.4, 139.9], 10, { animate: false }); applyBaseLayer(); });
   await page.waitForTimeout(2600);                 // WX_FAIL_SETTLE_MS を越えて落ち着かせる
+  ok(baseHits - before >= 6, '★前提: 落とした下地を実際に取りに行っている（手持ちの画像で済ませていない）', [before, baseHits]);
   const b = await band();
   ok(b.shown, '★★★下地が取れないことを地図の上に出す（パネルを開かないと分からない状態をやめる）', b);
   ok(b.text.includes('取れていません'), '★★取れていないと言う', b.text);
