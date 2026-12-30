@@ -709,20 +709,22 @@ await page.evaluate(() => closeMap3d());
   await pl.evaluate(() => toggleMap3dPanel(true));
   await pl.evaluate(() => toggleMap3dPanel(false));
   const before = await bareOf(pl);
-  await pl.tap('#btn-map3d-bare'); await pl.waitForTimeout(600);
+  // 地図の canvas は、かぶせ画面の大きさが変わった後に MapLibre が合わせ直す。遅い機械では 0.6 秒で間に合わなかった（main と PR #318 の CI）ので、枠と同じ幅になるまで待つ。広がらなければ下の検査で落ちる
+  const fit = () => pl.waitForFunction(() => { const c = document.querySelector('#map3d-stage canvas'), s = document.getElementById('map3d-stage'); return c && Math.abs(c.getBoundingClientRect().width - s.getBoundingClientRect().width) < 1 && Math.abs(c.getBoundingClientRect().height - s.getBoundingClientRect().height) < 1; }, null, { timeout: 15000 }).catch(() => {});
+  await pl.tap('#btn-map3d-bare'); await pl.waitForTimeout(600); await fit();
   const bare = await bareOf(pl);
   await pl.screenshot({ path: path.join(ROOT, 'tests/smoke_map3d_bare.png') });
   ok(before.hit && before.left.length >= 7, '横向きで 👁 が押せる', before);
   ok(bare.left.length === 0 && bare.hit && bare.pressed === 'true', '★★★👁 で操作が全部消え、👁 は残る', bare);
   ok(bare.cv[0] <= 0 && bare.cv[1] <= 0 && bare.cv[2] >= bare.vw && bare.cv[3] >= bare.vh, '★★★隠すと地図が画面いっぱいに広がる', bare);
   ok(/地理院タイル/.test(bare.text) && bare.foot[3] <= bare.vh + 1 && bare.foot[1] >= bare.vh - 60 && bare.foot[2] <= bare.eye[0], '★★★出典は消さず、地図の下端に小さく出す（👁 と重ならない）', bare);
-  await pl.tap('#btn-map3d-bare'); await pl.waitForTimeout(400);
+  await pl.tap('#btn-map3d-bare'); await pl.waitForTimeout(400); await fit();
   const again = await bareOf(pl);
   ok(again.left.join() === before.left.join() && again.cv.join() === before.cv.join(), '★★もう一度押すと元どおり', { before, again });
   // 縦向き・出典がいちばん長いとき
   await pl.setViewportSize({ width: 393, height: 800 }); await pl.waitForTimeout(400);
   await pl.evaluate(() => { ['roads', 'ciMapTochigi', 'csmapTochigi', 'csLike', 'relief', 'slope'].forEach(id => { if (!map3dOvOn(id)) toggleMap3dOv(id); }); });
-  await pl.tap('#btn-map3d-bare'); await pl.waitForTimeout(500);
+  await pl.tap('#btn-map3d-bare'); await pl.waitForTimeout(500); await fit();
   const tall = await bareOf(pl);
   await pl.screenshot({ path: path.join(ROOT, 'tests/smoke_map3d_bare_p.png') });
   ok(tall.left.length === 0 && tall.hit && tall.cv[2] >= 393 && tall.cv[3] >= 800 && tall.foot[3] <= 801 && (tall.foot[2] <= tall.eye[0] || tall.foot[1] >= tall.eye[3]), '★★縦向きでも同じ（出典が長くても 👁 と重ならない）', tall);
