@@ -1186,8 +1186,8 @@ html, body {
 #map-attribution a { pointer-events: auto; color: inherit; text-decoration: underline; }
 /* 選択中の地点（名前＋標高）。地図を閉じずに選べるようにしたので常に出す */
 #map-picked {
-  max-width: 60%;
-  padding: 4px 9px;
+  max-width: 80%;
+  padding: 8px 9px;
   border-radius: 8px;
   font-size: 12px;
   color: var(--text);
@@ -1198,6 +1198,9 @@ html, body {
 #map-picked b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #map-elev { font-size: 11px; color: var(--text2); flex-shrink: 0; }
 #map-elev:empty { display: none; }
+/* Google マップで開く（#210・v4.231.0）。押せる範囲は札の高さ＋上下2pxまで。それより広げると、すぐ上の時刻のつまみを奪う（間は 4px）。
+   ⚠ 親の #map-foot は pointer-events: none（地図の操作を邪魔しない）。ここで auto に戻さないと、押しても地図に抜ける */
+#map-gmaps { pointer-events: auto; flex-shrink: 0; white-space: nowrap; font-size: 11px; font-weight: 700; color: #1a73e8; text-decoration: none; line-height: 16px; padding: 10px 9px; margin: -10px -9px -10px 0; }
 /* ⚠ 選んだ地点の緯度経度（#map-latlon・#13）は v4.117.0 で外した（利用者判断）。
    座標は地図の現在地から取る。山頂座標の検査は Actions「山頂座標の検査」（check/snap/search）で行う */
 /* 🏠＋円柱の器（#fav-bar）がグラフ画面から引っ越してくる。背景と影は #fav-bar 自身が持つ */
@@ -2976,7 +2979,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.230.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.231.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -3074,7 +3077,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
           <button id="map-time-now" class="mt-btn" type="button" onclick="mapTimeNow()">今</button>
         </div>
         <div id="map-foot">
-          <div id="map-picked"><b id="map-picked-name">—</b><span id="map-elev"></span></div>
+          <div id="map-picked"><b id="map-picked-name">—</b><span id="map-elev"></span><a id="map-gmaps" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" onclick="return openGmaps(this)" aria-label="選んでいる地点を Google マップで開く">Googleマップ↗</a></div>
         </div>
         <!-- ヘッダーのお気に入り円柱をここへ引っ越してくる（実体は1つだけ） -->
         <div id="map-fav-slot"></div>
@@ -15942,6 +15945,18 @@ function setPickedName(name) {
   if (el) el.textContent = name || '—';
 }
 
+/* 選んでいる地点を Google マップで開く（#210・v4.231.0。Google の公開している Maps URLs の形。キーは要らない）。
+   ⚠ 座標が Google に渡る。押したときだけ行き先を作る（href に前もって座標を入れない）
+   ⚠ Google マップが前に出ると、この画面は隠れて位置が届かない。記録中・案内中は確かめる */
+function gmapsUrl(lat, lon) { return `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lon.toFixed(6)}`; }
+function openGmaps(a) {
+  if ((recState.running || gpxNav.on) && !confirm(`Google マップを見ている間は、${recState.running ? '軌跡の記録' : 'ルートの案内'}が止まります（戻ると続きます）。開きますか？`)) return false;
+  const blank = 'https://www.google.com/maps';
+  a.href = gmapsUrl(state.lat, state.lon);
+  setTimeout(() => { a.href = blank; }, 500);      // 前の地点の座標を残さない（長押しのメニューなどで開かれる）
+  return true;
+}
+
 /* 一瞬でジャンプせず、なめらかに寄っていく。
    どこからどこへ動いたのかが分かるようにするため（v4.51.0）。 */
 function mapFlyTo(lat, lon, zoom) {
@@ -16585,6 +16600,7 @@ function pickPinPoint(lat, lng) {
   // 標高は非同期で取りに行き、地図描画も地点確定もブロックしない
   fetchPointElevation(lat, lng);
   reverseGeocode(lat, lng).then(name => {
+    if (state.lat !== lat || state.lon !== lng) return;   // 待つ間に別の地点を選んだ。前の地点の名前で上書きしない（v4.231.0）
     state.locationName = name;
     setPickedName(name);
     fetchWeather(lat, lng);      // 裏でメテオグラムを更新する。閉じたときに最新が見える

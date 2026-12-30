@@ -172,6 +172,12 @@ const lay = await page.evaluate(() => {
   return { tBottom: t.bottom, fTop: f.top, tLeft: t.left, tRight: t.right, w: innerWidth };
 });
 ok(lay.tBottom <= lay.fTop + 0.5 && lay.tLeft >= 0 && lay.tRight <= lay.w, '★地点名の行と重ならず、画面からはみ出さない', lay);
+// 「Googleマップ↗」の押せる範囲が、すぐ上の時刻のつまみを奪わない（押すと座標が外へ渡るので、誤って触れさせない・#210）
+const gm = await page.evaluate(() => {
+  const g = document.getElementById('map-gmaps').getBoundingClientRect(), t = document.getElementById('map-time').getBoundingClientRect(), f = document.getElementById('map-fav-slot').getBoundingClientRect();
+  return { gTop: g.top, gBottom: g.bottom, tBottom: t.bottom, fTop: f.top };
+});
+ok(gm.gTop >= gm.tBottom && gm.gBottom <= gm.fTop, '★★「Googleマップ」の押せる範囲が、上の時刻の帯・下の円柱にかぶらない', gm);
 
 ok(!errors.length, 'ページ内で例外が出ていない', errors);
 await browser.close();
