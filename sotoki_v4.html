@@ -2979,7 +2979,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.231.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.232.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -20160,7 +20160,7 @@ const MAP3D_BASES = Object.fromEntries(['std', 'pale', 'photo', 'esri'].map(id =
 MAP3D_BASES.osm = { name: 'OSM', vector: true, maxzoom: 14 };
 const map3dState = { map: null, lib: null, libP: null, base: 'std', exag: 1, demFail: 0, protocols: false, opening: false,
   follow: false, me: null, meDot: null, camAt: -Infinity, camBearing: null, zoomPending: false, zoomTarget: null, camTimer: null,
-  peaks: true, osm: false, ov: {}, ovFail: false, manualBearing: null, pitch: MAP3D_PITCH, userAt: -Infinity, asking: false };
+  peaks: true, osm: false, ov: {}, ovFail: false, manualBearing: null, pitch: MAP3D_PITCH, userAt: -Infinity, asking: false, parked: null };
 const map3dDemCache = new Map();             // 'z/x/y' → Promise<Float32Array>（地形と陰影の2つの源で共有・上限64）
 const MAP3D_DEM_CACHE_MAX = 64;
 
@@ -20890,16 +20890,35 @@ function toggleMap3dBare(on) {
   if (ov.classList.contains('open')) map3dFitFoot();
 }
 window.addEventListener('resize', () => { if (isMap3dOpen()) { map3dFitScreen(); map3dFitFoot(); } });
+/* 3D の地図だけを片付ける（かぶせ画面と設定は残す）。WebGL の文脈を返す（iOS は同時に持てる数が少ない。風の粒子の WebGL と取り合わない） */
+function map3dDropMap() {
+  if (map3dState.map) { try { map3dState.map.remove(); } catch (e) { /* 消えていれば良い */ } map3dState.map = null; }
+  if (map3dState.camTimer) { clearTimeout(map3dState.camTimer); map3dState.camTimer = null; }
+  for (const t of [map3dFadeTimer, map3dOsmTimer]) clearTimeout(t);
+  map3dFadeTimer = map3dOsmTimer = null; map3dFaded.clear(); map3dOsmCache.clear();
+  map3dState.me = map3dState.pin = map3dState.meDot = null; map3dState.camAt = -Infinity; map3dState.camBearing = null;
+}
+/* 山座同定のカメラを使う間は、裏の 3D を片付けておく（v4.232.0）。両方を持つと iPhone の記憶の上限に当たり、ページごと読み直されて
+   天気グラフに戻る（実機の報告からの見立て）。parked に見ていた位置を残し、山座同定を閉じたら openMap3d が同じ見え方で作り直す */
+function map3dPark() {
+  const map = map3dState.map; if (!map) return;
+  const c = map.getCenter();
+  if (map3dState.zoomTarget != null) { map3dState.zoomPending = true; map3dState.zoomTarget = null; }      // 寄せの途中だった
+  map3dState.parked = { base: map3dState.base, view: { center: [c.lng, c.lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() }, pitch: map3dState.pitch };
+  map3dDropMap(); map3dDemCache.clear();
+}
 async function openMap3d() {
   const ov = document.getElementById('map3d-overlay');
   map3dFitScreen(); document.documentElement.classList.add('map3d-on');
   if (map3dState.map) { ov.classList.add('open'); return; }
   // 読み込み中に閉じて押し直したとき：開いて待つ（読み込みが終われば下の続きで地図ができる）
   if (map3dState.opening) { ov.classList.add('open'); map3dMsg('読み込み中…'); return; }
+  const back = map3dState.parked; map3dState.parked = null;
   ov.classList.add('open');
   Object.assign(map3dState, map3dLoadPrefs());
   // 前に 3D で OSM を選んでいたら OSM。それ以外は 2D の下地（2D が OSM なら標準地図。保存した山域にあるのは std だけ・外の配信元へは 3D で選ぶまで取りに行かない）
   map3dState.base = map3dState.osm ? 'osm' : MAP3D_BASES[mapPrefs.base] && !MAP3D_BASES[mapPrefs.base].vector ? mapPrefs.base : 'std';
+  if (back && back.base) map3dState.base = back.base;
   map3dState.osmFail = map3dState.ovFail = false; map3dOsmHave.clear();
   map3dState.demFail = 0;
   map3dPaintControls();
@@ -20917,15 +20936,17 @@ async function openMap3d() {
   }
   map3dState.opening = false;
   if (!isMap3dOpen()) return;   // 読み込み中に閉じた
+  // 読み込みを待つ間に、山座同定のカメラを使い始めた：ここで作ると両方を持ってしまう。閉じたときに作る（v4.232.0）
+  if (panoCam.on || panoCam.asking) { if (!back) map3dSetFollow(locateMode === 'follow'); map3dState.parked = back || {}; return; }
   const c = leafletMap ? leafletMap.getCenter() : { lat: state.lat, lng: state.lon };
   const z = leafletMap ? leafletMap.getZoom() : 12;
   try {
     const map = new lib.Map({
       container: 'map3d-stage', style: map3dStyle(),
       center: [c.lng, c.lat], zoom: Math.max(0, z - 1),   // MapLibre は 512px の世界で数える＝Leaflet（256px）の −1 が同じ縮尺
-      pitch: MAP3D_PITCH, bearing: 0, maxPitch: 80, attributionControl: false,
+      pitch: MAP3D_PITCH, bearing: 0, maxPitch: 80, attributionControl: false, ...(back && back.view),
     });
-    map3dState.map = map; map3dState.pitch = MAP3D_PITCH;
+    map3dState.map = map; map3dState.pitch = back && back.pitch || MAP3D_PITCH;
     map.addControl(new lib.NavigationControl({ visualizePitch: true }), 'top-right');
     map3dDrawPin();
     map.on('click', map3dOnTap);
@@ -20939,7 +20960,8 @@ async function openMap3d() {
     map.on('pitch', e => { if (e && e.originalEvent) map3dState.pitch = map.getPitch(); });
     map.on('zoomstart', e => { if (e && e.originalEvent) map3dState.zoomTarget = null; });   // 指で縮尺を変えたら、追従の寄せで戻さない
     map3dDrawMe();
-    if (locateMode === 'follow') map3dSetFollow(true);   // 2D で追跡中なら最初から追従
+    if (back) { if (map3dState.follow) { map.touchZoomRotate.enable({ around: 'center' }); map3dSyncCamera(true); } }     // 片付ける前（山座同定の中で変えたなら、その後）の追従のまま
+    else if (locateMode === 'follow') map3dSetFollow(true);   // 2D で追跡中なら最初から追従
     map.on('error', e => { if (e && e.error && !e.error.network && e.error.name !== 'AbortError') console.warn('map3d', e.error); });
   } catch (e) {
     map3dState.map = null;
@@ -20947,16 +20969,13 @@ async function openMap3d() {
   }
 }
 function closeMap3d() {
+  map3dState.parked = null;                   // 山座同定ごと閉じるときに、3D を作り直さない
   if (panoState.open) closePano();
   toggleMap3dPanel(false); toggleMap3dBare(false);
   document.getElementById('map3d-overlay').classList.remove('open'); document.documentElement.classList.remove('map3d-on');
-  // WebGL の文脈を返す（iOS は同時に持てる数が少ない。風の粒子の WebGL と取り合わない）
-  if (map3dState.map) { try { map3dState.map.remove(); } catch (e) { /* 消えていれば良い */ } map3dState.map = null; }
+  map3dDropMap();
   // 3D の追従だけやめる。2D の追跡・ヘディングアップはそのまま
-  if (map3dState.camTimer) { clearTimeout(map3dState.camTimer); map3dState.camTimer = null; }
-  for (const t of [map3dFadeTimer, map3dOsmTimer]) clearTimeout(t);
-  map3dFadeTimer = map3dOsmTimer = null; map3dFaded.clear(); map3dOsmCache.clear();
-  map3dState.follow = false; map3dState.zoomPending = false; map3dState.zoomTarget = null; map3dState.me = null; map3dState.pin = null; map3dState.meDot = null; map3dState.camAt = -Infinity; map3dState.camBearing = null;
+  map3dState.follow = false; map3dState.zoomPending = false; map3dState.zoomTarget = null;
   map3dState.manualBearing = null; map3dState.userAt = -Infinity;
   map3dPaintFollow();
   map3dMsg('');
@@ -21461,7 +21480,22 @@ function openPano() {
   Object.assign(panoState, { open: true, follow: map3dState.follow && !!myPos, turn: map3dState.follow && mapHeadingUp, xray: false, trails: false, az: map ? (map.getBearing() + 360) % 360 : 0, tilt: 0 });
   document.getElementById('pano-overlay').classList.add('open'); document.documentElement.classList.add('pano-on');
   if (!panoState.view) panoMsg('地形を読み込んでいます…');
-  panoPaint(); panoDraw(); panoCompute();
+  panoPaint(); panoDraw(); return panoCompute();
+}
+/* カメラの途中でページごと読み直されたとき（iPhone の記憶の上限など）、天気グラフではなく山座同定に戻す（v4.232.0）。
+   目印は sessionStorage（読み直しでは残り、アプリを終わらせると消える）。カメラは勝手に点けない */
+const PANO_CAM_MARK = 'pano_cam_on.v1', PANO_CAM_MARK_MS = 2 * 3600 * 1000;
+function panoCamMark(on) { try { if (on) sessionStorage.setItem(PANO_CAM_MARK, String(Date.now())); else sessionStorage.removeItem(PANO_CAM_MARK); } catch (e) { /* 戻せないだけ */ } }
+async function panoResume() {
+  let t = 0;
+  try { t = Number(sessionStorage.getItem(PANO_CAM_MARK)); } catch (e) { /* 戻せないだけ */ }
+  panoCamMark(false);
+  if (!t || !(Math.abs(Date.now() - t) < PANO_CAM_MARK_MS)) return;
+  openMap(); map3dFitScreen();
+  map3dState.parked = {};                     // 3D の地図は、山座同定を閉じたときに作る
+  document.getElementById('map3d-overlay').classList.add('open'); document.documentElement.classList.add('map3d-on');
+  await openPano();
+  if (panoState.open && !panoCam.on && !document.getElementById('pano-msg').textContent) panoMsg('画面が読み直されたので、山座同定に戻しました。カメラを使うときは、もう一度「カメラ」を押してください');
 }
 function closePano() {
   panoCamStop(); panoForget();
@@ -21470,7 +21504,7 @@ function closePano() {
   panoRoads.clear();
   panoTiles.clear();                          // 20MB ほど持つので返す（通信の控えは sw.js に残る）
   document.getElementById('pano-overlay').classList.remove('open'); document.documentElement.classList.remove('pano-on');
-  if (map3dState.follow) map3dSyncCamera(true);
+  if (map3dState.parked) openMap3d(); else if (map3dState.follow) map3dSyncCamera(true);
 }
 async function panoLoadTiles(keys, run) {
   let done = 0, miss = 0;
@@ -21851,13 +21885,14 @@ async function panoCamToggle() {
   try {
     if (!panoState.follow) await panoToggleFollow();     // 現在地と方位の許可（iOS は押した流れの中で先に求める）
     if (panoCam.gen !== gen || !panoState.open) return;
+    map3dPark(); panoCamMark(true);
     if (!await panoCamStart(gen)) return;
     const f = Number(localStorage.getItem(PANO_CAM_KEY));
     Object.assign(panoCam, { on: true, off: null, sure: false, known: false, adjAz: 0, adjAlt: 0, fov: f >= 30 && f <= 110 ? f : PANO_CAM_FOV });
     for (const t of ['deviceorientation', 'deviceorientationabsolute']) window.addEventListener(t, panoCamOrient, true);
     panoPaint(); panoDraw();
     setTimeout(() => { if (panoCam.gen === gen && !panoCam.known) panoCamHint(); }, 2500);
-  } finally { panoCam.asking = false; }
+  } finally { panoCam.asking = false; if (!panoCam.on) panoCamMark(false); }
 }
 async function panoCamStart(gen) {
   let s = null;
@@ -21878,7 +21913,7 @@ function panoCamRelease() {
   panoCam.stream = null; document.getElementById('pano-video').srcObject = null;
 }
 function panoCamStop() {
-  panoCam.gen++; panoCamRelease();
+  panoCam.gen++; panoCamRelease(); panoCamMark(false);
   const was = panoCam.on; panoCam.on = false;
   for (const t of ['deviceorientation', 'deviceorientationabsolute']) window.removeEventListener(t, panoCamOrient, true);
   panoCamHint();
@@ -21957,7 +21992,7 @@ function panoRestart(undo) {
   panoMsg('地形を読み込んでいます…'); panoPaint(); panoDraw(); panoCompute();
 }
 const panoUndo = () => ({ spot: panoState.spot, trail: panoState.trail.slice(), follow: panoState.follow, az: panoState.az, fov: panoState.fov, tilt: panoCam.on ? 0 : panoState.tilt });
-function panoSetFollow(on) { panoState.follow = on && locateMode === 'follow'; panoState.turn = false; if (map3dState.map && map3dState.follow !== panoState.follow) map3dSetFollow(panoState.follow); }
+function panoSetFollow(on) { panoState.follow = on && locateMode === 'follow'; panoState.turn = false; if ((map3dState.map || map3dState.parked) && map3dState.follow !== panoState.follow) map3dSetFollow(panoState.follow); }
 function panoGo() {
   const p = panoState.pick; if (!p) return;
   const undo = panoUndo();
@@ -21991,7 +22026,7 @@ async function panoToggleFollow() {
   }
   if (!myPos && panoState.jumping) { panoState.run++; panoState.busy = panoState.again = false; }     // 移る途中なら、やめて現在地を待つ
   panoForget(); panoState.follow = panoState.turn = true;
-  if (map3dState.map && !map3dState.follow) map3dSetFollow(true);      // 閉じて 3D に戻っても追従が続くように揃える
+  if ((map3dState.map || map3dState.parked) && !map3dState.follow) map3dSetFollow(true);      // 閉じて 3D に戻っても追従が続くように揃える
   if (!myPos) panoMsg('現在地を待っています…');
   panoPaint(); panoDraw(); if (myPos) panoCompute();
 }
@@ -22225,8 +22260,10 @@ const BOOT_GEO_WAIT_MS = 8000;
     state.lon = last.lon;
     state.locationName = last.name;
     fetchWeather(state.lat, state.lon);
+    panoResume();
     return;
   }
+  panoCamMark(false);     // 戻す先の地点が無い。目印を残すと、後の起動で勝手に開く
   // 前回地点なし → GPS試行 → 失敗時・時間切れはデフォルト地点
   if (navigator.geolocation) {
     showLoading('GPS取得中…');
