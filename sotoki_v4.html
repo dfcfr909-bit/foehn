@@ -2311,7 +2311,7 @@ html, body {
 .gpx-arrow path { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* 店の印つきの地図（Google・ADR-0033）。画面いっぱい（#app の幅にしばられないよう fixed）。
-   ⚠ 3D のように下へ伸ばさない（--map3d-gap）：伸ばした所は端末に切られることがあり、下の端にある Google のロゴと出典が隠れる */
+   下の余りへは 24px を残して伸ばす（ADR-0034・下の iframe の行） */
 #gmap-overlay { position: fixed; inset: 0; z-index: 110; background: #cfd8cf; display: none; }
 #gmap-overlay.open { display: block; }
 /* iPhone のホーム画面アプリの下の余り（3D と同じ --map3d-gap・実機で描けることを確認ずみ）へ伸ばす。⚠ 下端から 24px は残す：画面の角の丸みで Google のロゴが欠けないように（隠すと規約違反） */
