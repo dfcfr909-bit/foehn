@@ -621,7 +621,8 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `pickMapPoint(lat, lon, name, elev, zoom)` | **名前つきの地点確定**（検索結果・百名山の△）。`mapFlyTo` で飛ぶ。`zoom` は検索の結果が `SEARCH_GO_ZOOM`(16) を渡す。省くと 11（△・v4.186.0） | 約 6002 |
 | `pickPinPoint(lat, lng)` | **長押しのピン**。逆ジオコーディングで名前を引く。⚠ 上と混ぜない | 約 6481 |
 | `setPickedName(name)` | 地点名の表示 | 約 5901 |
-| `openGmaps(a)` / `gmapsUrl(lat, lon)` | 地点名の札の「Googleマップ↗」（`setPickedName` の下・#210） | — |
+| `openGmaps(a)` / `gmapsUrl(lat, lon)` / `gmapsLeaveOk()` | 地点名の札の「Googleマップ↗」（`setPickedName` の下・#210）／記録中・案内中に外へ出る前の確かめ（🏪 と共通） | — |
+| `openGmapView()` / `closeGmapView()` / `dropGmapView()` / `window.gmapHost` | 🏪 店の印つきの地図（ADR-0033）：iframe で開く／隠す（残す）／捨てる／中のページ（`gmap_trial.html` の `gmapSync`）へ渡す窓口 | — |
 | `mapFlyTo(lat, lon, zoom)` | `flyTo` 0.8s（`setView` の瞬間移動は使わない） | 約 5908 |
 | `updatePinVisibility()` | 追跡中は選択地点のピンを出さない | 約 5941 |
 | `updateMapToolButtons()` | 右上3ボタンの状態 | 約 5948 |

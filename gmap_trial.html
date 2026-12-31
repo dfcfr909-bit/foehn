@@ -7,9 +7,10 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Google 地図の試作 – ナギナビ</title>
 <!--
-  Google 地図の試作（#210）。本体（sotoki_v4.html）とは別のページで、本体のコードは変えない（Service Worker と localStorage は同じ場所なので共有する）。
+  Google の地図（店の印つき・#210）。本体（sotoki_v4.html）の地図の画面の 🏪 から、同じサイトの iframe で開く（v4.234.0・ADR-0033）。単独でも開ける。
+  本体とのやりとりは window.gmapHost（本体が作る。無ければ単独）と gmapSync（本体が、開き直すたびに呼ぶ）だけ。
   ⚠ API キーをこのファイルにもリポジトリにも書かない。使う人が入れたキーを、その端末の localStorage にだけ置く。
-  ⚠ 「地図を開く」を押すまで Google へは何も取りに行かない（デモキーは1日100回まで・開くごとに1回と数える）。
+  ⚠ 「地図を開く」（本体からは 🏪）を押すまで Google へは何も取りに行かない（デモキーは1日100回まで・開くごとに1回と数える）。
   ⚠ Google の地図は Maps JavaScript API の中だけで使う。タイルを取り出して Leaflet に載せない・控えない（規約）。
   ⚠ 地図は画面いっぱい。操作は地図の上に透かして載せ、白い帯を作らない（CLAUDE.md「地図の画面」・利用者の指定 2026-12-31）。
   ⚠ ただし Google のロゴと出典（地図の下の端・LOGO の高さ）には何も重ねない（Google の決まり）。
@@ -22,7 +23,7 @@ body { display: flex; flex-direction: column; }
 button, input[type=password] { min-height: 44px; font: inherit; border-radius: 10px; border: 1px solid #c9c4b8; background: #fff; color: inherit; }
 button { padding: 0 14px; font-weight: 700; cursor: pointer; }
 button[aria-pressed=true], .main { background: #1a73e8; color: #fff; border-color: #1a73e8; }
-#start { max-width: 520px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top)) 18px 24px; line-height: 1.7; font-size: 14px; overflow-y: auto; }
+#start { max-width: 520px; margin: 0 auto; padding: calc(24px + max(env(safe-area-inset-top), var(--pt, 0px)) + var(--px, 0px)) 18px 24px; line-height: 1.7; font-size: 14px; overflow-y: auto; }
 #start h1 { font-size: 20px; margin-bottom: 8px; }
 #start label { display: block; margin: 16px 0 4px; font-weight: 700; }
 #start input { width: 100%; padding: 0 12px; font-size: 16px; }   /* 16px より小さいと、iPhone が入力のときに画面を拡大したままにする */
@@ -33,25 +34,29 @@ button[aria-pressed=true], .main { background: #1a73e8; color: #fff; border-colo
 /* 地図の上に載せる操作。器は触れない（下の地図を動かせる）。触れるのはボタンだけ */
 .over { position: absolute; left: 0; right: 0; z-index: 2; padding: 0 8px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
 .over a, .over button, .over input { pointer-events: auto; }
-#top { top: calc(6px + env(safe-area-inset-top)); }
-#bottom { bottom: var(--logo); }
+/* --pt などは本体が渡す画面の端の余白（iframe の中では env() が 0 になることがある）。--px は本体の ✕ のぶん */
+#top { top: calc(6px + max(env(safe-area-inset-top), var(--pt, 0px))); padding-left: calc(8px + var(--pl, 0px) + var(--px, 0px)); padding-right: calc(8px + var(--pr, 0px)); }
+#bottom { bottom: var(--logo); padding-left: calc(8px + var(--pl, 0px)); padding-right: calc(8px + var(--pr, 0px)); }
+/* 画面の中心の十字と、そこの標高（標高は本体の中で開いたときだけ） */
+#cross { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; z-index: 1; pointer-events: none; background: linear-gradient(#1d2a33, #1d2a33) 50% 50% / 26px 1.5px no-repeat, linear-gradient(#1d2a33, #1d2a33) 50% 50% / 1.5px 26px no-repeat; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+#elev { position: absolute; left: 50%; top: calc(50% + 14px); transform: translateX(-50%); z-index: 1; pointer-events: none; font-size: 12px; font-weight: 700; white-space: nowrap; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 4px #fff; }
 .bar { display: flex; gap: 6px; flex-wrap: wrap; }
-.bar button { white-space: nowrap; font-size: 13px; padding: 0 10px; background: rgba(255,255,255,.32); border-color: rgba(29,42,51,.28); text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; }
+.bar button { white-space: nowrap; font-size: 12px; padding: 0 8px; background: rgba(255,255,255,.32); border-color: rgba(29,42,51,.28); text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; }
 .bar button[aria-pressed=true] { background: rgba(26,115,232,.55); border-color: rgba(26,115,232,.8); color: #fff; text-shadow: 0 0 2px #0b3d91, 0 0 3px #0b3d91; }
 #op { width: 60%; height: 30px; opacity: .8; }
 #note { font-size: 10px; line-height: 1.35; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 4px #fff; }
 #note a { color: inherit; }
-#msg { position: relative; z-index: 3; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: #fff3cd; font-size: 13px; line-height: 1.6; flex-shrink: 0; }
+#msg { position: relative; z-index: 3; padding: calc(8px + max(env(safe-area-inset-top), var(--pt, 0px))) 12px 8px calc(12px + var(--px, 0px)); background: #fff3cd; font-size: 13px; line-height: 1.6; flex-shrink: 0; }
 /* 地図の画面では、知らせを上のボタンの下に透かして出す。触れない（ボタンや地図の邪魔をしない） */
-#msg:has(~ #app:not([hidden])) { position: fixed; top: calc(56px + env(safe-area-inset-top)); left: 8px; right: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(255,243,205,.8); pointer-events: none; }
-#go { align-self: flex-start; display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 10px; background: rgba(26,115,232,.72); color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; }
+#msg:has(~ #app:not([hidden])) { position: fixed; top: var(--msg-top, calc(56px + env(safe-area-inset-top))); left: 8px; right: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(255,243,205,.8); pointer-events: none; }
+.go { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; background: rgba(26,115,232,.72); color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; }
 </style>
 </head>
 <body>
 <div id="msg" role="status" hidden></div>
 <main id="start">
-  <h1>Google 地図の試作</h1>
-  <p>Google の地図の上に起伏や傾斜の図を重ね、店や駐車場の印が見えるかを試すページです。ナギナビの本体の画面は変わりません。</p>
+  <h1>店の印つきの地図（Google）</h1>
+  <p>Google の地図の上に起伏や傾斜の図を重ね、店や駐車場の印を見る画面です。</p>
   <label for="key">Google の API キー（デモキー）</label>
   <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…">
   <div class="row">
@@ -70,6 +75,8 @@ button[aria-pressed=true], .main { background: #1a73e8; color: #fff; border-colo
 </main>
 <div id="app" hidden>
   <div id="map"></div>
+  <div id="cross" aria-hidden="true"></div>
+  <div id="elev"></div>
   <div class="over" id="top"><div class="bar">
     <button data-type="roadmap" aria-pressed="true">地図</button>
     <button data-type="hybrid" aria-pressed="false">航空写真</button>
@@ -78,25 +85,32 @@ button[aria-pressed=true], .main { background: #1a73e8; color: #fff; border-colo
     <button id="here">現在地</button>
   </div></div>
   <div class="over" id="bottom">
-    <a id="go" target="_blank" rel="noopener" hidden>🚗 ここへナビ（Google マップを開く）</a>
+    <div class="bar" id="picked" hidden>
+      <a class="go" id="go" target="_blank" rel="noopener">🚗 ここへナビ</a>
+      <a class="go" id="see" target="_blank" rel="noopener">Google マップで開く</a>
+    </div>
     <input id="op" type="range" min="10" max="100" step="5" value="60" aria-label="重ねた図の濃さ">
     <div class="bar">
       <button id="labels" aria-pressed="true">印を上に</button>
-      <button data-ov="hill" aria-pressed="true">起伏</button>
+      <button data-ov="rrim" aria-pressed="true">立体</button>
+      <button data-ov="hill" aria-pressed="false">起伏</button>
       <button data-ov="relief" aria-pressed="false">標高</button>
       <button data-ov="slope" aria-pressed="false">傾斜</button>
       <button data-ov="cs" aria-pressed="false">CS栃木</button>
+      <button id="rekey">キー</button>
     </div>
     <div id="note"></div>
   </div>
 </div>
 <script>
 'use strict';
-const KEY_LS = 'gmapTrial.key', COUNT_LS = 'gmapTrial.count', DEMO_LIMIT = 100;
+const KEY_LS = 'gmapTrial.key', COUNT_LS = 'gmapTrial.count', BAD_LS = 'gmapTrial.bad', DEMO_LIMIT = 100;
 const $ = id => document.getElementById(id);
 // 重ねる図。URL・縮尺・範囲は本体の MAP_OVERLAYS と同じ（試作なので書き写している。ずれは smoke_gmaptrial が見る）
 // ⚠ 地理院の標準地図など、それ自体が1枚の地図になるものは足さない（規約 3.2.3(e)：Google 以外の地図と一緒に・近くで使わない）
 const OVERLAYS = {
+  // 赤色立体図風（本体の rrimLike）。陰影起伏図に傾斜量図を乗算する。縮尺は本体と同じく両方 15 まで
+  rrim:   { name: '赤色立体図風', parts: ['hill', 'slope'], min: 3, max: 15, credit: '地理院タイル（陰影起伏図・傾斜量図）', link: 'https://maps.gsi.go.jp/development/ichiran.html' },
   hill:   { name: '起伏', url: 'https://cyberjapandata.gsi.go.jp/xyz/hillshademap/{z}/{x}/{y}.png', min: 2, max: 16, credit: '地理院タイル（陰影起伏図）', link: 'https://maps.gsi.go.jp/development/ichiran.html' },
   relief: { name: '標高の色', url: 'https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png', min: 5, max: 15, credit: '地理院タイル（色別標高図）', link: 'https://maps.gsi.go.jp/development/ichiran.html' },
   slope: { name: '傾斜', url: 'https://cyberjapandata.gsi.go.jp/xyz/slopemap/{z}/{x}/{y}.png', min: 3, max: 15, credit: '地理院タイル（傾斜量図）', link: 'https://maps.gsi.go.jp/development/ichiran.html' },
@@ -105,7 +119,8 @@ const OVERLAYS = {
 };
 const read = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
 const write = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* 覚えないだけ */ } };
-const say = t => { $('msg').textContent = t || ''; $('msg').hidden = !t; };
+const say = t => { $('msg').textContent = t || ''; $('msg').hidden = !t;
+  if (t && !$('app').hidden) $('msg').style.setProperty('--msg-top', $('top').getBoundingClientRect().bottom + 6 + 'px'); };   // 上のボタンが2段になっても重ねない
 // デモキーの1日の区切りは太平洋時間の0時（Google の説明）
 const day = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Los_Angeles' });
 function countToday() { try { const o = JSON.parse(read(COUNT_LS, '{}')); return o.day === day() ? o.n || 0 : 0; } catch (e) { return 0; } }
@@ -129,8 +144,36 @@ function startPos() {
   return { lat: 37.1247, lng: 139.963 };
 }
 
+const mapsUrl = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`;
+
+/* 本体の中で開いているとき、その窓口（同じサイトなので直接呼べる）。単独なら null */
+const host = (() => { try { return parent !== window && parent.gmapHost || null; } catch (e) { return null; } })();
+let hostKey = '', lines = [];
+// 本体がこの画面を出すたびに呼ぶ。余白・ルートの線を合わせ、本体の地図が前に開いたときから動いていれば、そこへ移る
+function gmapSync() {
+  if (!host) return;
+  for (const [k, v] of Object.entries(host.pads())) document.documentElement.style.setProperty(k, v + 'px');
+  if (!map) return;
+  const v = host.view(), k = [v.lat.toFixed(5), v.lng.toFixed(5), v.zoom].join();
+  if (k !== hostKey) { hostKey = k; map.setCenter({ lat: v.lat, lng: v.lng }); map.setZoom(v.zoom); }
+  lines.forEach(l => l.setMap(null)); lines = [];
+  for (const r of host.routes()) for (const seg of r.segs) {
+    const path = seg.map(p => ({ lat: p[0], lng: p[1] }));
+    for (const o of [{ strokeColor: '#fff', strokeWeight: 8, strokeOpacity: 0.85, zIndex: 1 }, { strokeColor: r.color, strokeWeight: 4.5, strokeOpacity: 0.95, zIndex: 2 }])
+      lines.push(new google.maps.Polyline({ map, path, clickable: false, ...o }));
+  }
+}
+window.gmapSync = gmapSync;
+// 中心の標高。地図が止まったときだけ読み、遅れて届いた前の場所の値は捨てる
+let elevRun = 0;
+async function paintElev() {
+  if (!host) return;
+  const c = map.getCenter(), run = ++elevRun, v = await host.elev(c.lat(), c.lng());
+  if (run === elevRun) $('elev').textContent = Number.isFinite(v) ? `標高 ${Math.round(v)}m` : '';
+}
+
 let map = null, traffic = null, pin = null, me = null;
-const on = ['hill'];   // 重ねている図の id（下から順）。開いたときから起伏を重ねる
+const on = ['rrim'];   // 重ねている図の id（下から順）。開いたときから赤色立体図風を重ねる
 let labels = null, labelsOn = true;   // 店・駐車場・道の名前だけの層。図の上に重ねる（Google の StyledMapType で、地面を消したもの）
 function paintNote() {
   const z = map ? map.getZoom() : 0;
@@ -143,16 +186,19 @@ function paintNote() {
    ⚠ ImageMapType は引き伸ばせず、拡大すると図が消える */
 function overlayType(o) {
   const tiles = new Set();
+  const parts = o.parts ? o.parts.map(id => OVERLAYS[id]) : [o];   // 2枚の図の乗算は1枚の中だけ（isolation）。下の Google の地図とは混ぜない
   return { name: o.name, tileSize: new google.maps.Size(256, 256), minZoom: 0, maxZoom: 19,   // 19 より拡大すると、引き伸ばした1枚が大きくなりすぎる（地図の側も 19 まで）
     getTile(c, z, doc) {
-      const k = Math.max(0, z - o.max), n = 2 ** k, u = tileUrl(o, Math.floor(c.x / n), Math.floor(c.y / n), z - k), d = doc.createElement('div');
-      d.style.cssText = 'width:256px;height:256px;overflow:hidden;position:relative;pointer-events:none';
-      if (u) {
-        const i = doc.createElement('img'), m = v => ((v % n) + n) % n;
+      const k = Math.max(0, z - o.max), n = 2 ** k, m = v => ((v % n) + n) % n, d = doc.createElement('div');
+      d.style.cssText = 'width:256px;height:256px;overflow:hidden;position:relative;pointer-events:none;isolation:isolate';
+      parts.forEach((p, j) => {
+        const u = z < o.min ? null : tileUrl(p, Math.floor(c.x / n), Math.floor(c.y / n), z - k);
+        if (!u) return;
+        const i = doc.createElement('img');
         i.alt = ''; i.src = u; i.onerror = () => i.remove();
-        i.style.cssText = `position:absolute;max-width:none;width:${256 * n}px;height:${256 * n}px;left:${-256 * m(c.x)}px;top:${-256 * m(c.y)}px`;
+        i.style.cssText = `position:absolute;max-width:none;width:${256 * n}px;height:${256 * n}px;left:${-256 * m(c.x)}px;top:${-256 * m(c.y)}px${j ? ';mix-blend-mode:multiply' : ''}`;
         d.appendChild(i);
-      }
+      });
       d.style.opacity = $('op').value / 100; tiles.add(d); return d;
     },
     releaseTile(d) { tiles.delete(d); },
@@ -175,19 +221,23 @@ function syncOverlays() {
 function setPin(latLng, placeId) {
   if (!pin) pin = new google.maps.Marker({ map });
   pin.setPosition(latLng);
-  $('go').href = navUrl(latLng.lat(), latLng.lng()) + (placeId ? '&destination_place_id=' + encodeURIComponent(placeId) : ''); $('go').hidden = false;
+  const id = placeId && encodeURIComponent(placeId);
+  $('go').href = navUrl(latLng.lat(), latLng.lng()) + (id ? '&destination_place_id=' + id : '');
+  $('see').href = mapsUrl(latLng.lat(), latLng.lng()) + (id ? '&query_place_id=' + id : '');
+  $('picked').hidden = false;
 }
 // Google の読み込みが終わると呼ばれる
 window.gmapReady = () => {
-  say(''); $('start').hidden = true; $('app').hidden = false;
-  map = new google.maps.Map($('map'), { center: startPos(), zoom: 16, maxZoom: 19, mapTypeId: 'roadmap', gestureHandling: 'greedy', clickableIcons: true, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
+  say(''); $('start').hidden = true; $('app').hidden = false; write(BAD_LS, null);
+  map = new google.maps.Map($('map'), { center: startPos(), zoom: 16, maxZoom: 19, mapTypeId: 'roadmap', gestureHandling: 'greedy', clickableIcons: true, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, scaleControl: true });
   // 店や駐車場の印を押すと、名前の吹き出しは Google の地図が自分で出す（こちらでは止めない・名前も読み取らない）。placeId は印を押したときだけ付く
   map.addListener('click', e => { if (e.latLng) setPin(e.latLng, e.placeId); });
   map.addListener('zoom_changed', paintNote);
-  syncOverlays();
+  map.addListener('idle', paintElev);
+  syncOverlays(); gmapSync();
 };
 // キーが違う・使えないとき Google が呼ぶ
-window.gm_authFailure = () => { $('app').hidden = true; $('start').hidden = false; say('Google がキーを受け付けませんでした。キーの写し間違いか、このキーで使えない設定です。直して「地図を開く」を押すと画面を読み直すので、もう一度押してください'); reloadNext = true; $('open').disabled = false; };
+window.gm_authFailure = () => { write(BAD_LS, $('key').value.trim()); $('app').hidden = true; $('start').hidden = false; say('Google がキーを受け付けませんでした。キーの写し間違いか、このキーで使えない設定です。直して「地図を開く」を押すと画面を読み直すので、もう一度押してください'); reloadNext = true; $('open').disabled = false; };
 let reloadNext = false;   // Google の部品は1ページで1回しか読めないので、失敗の後は読み直してから開く
 function openMap() {
   const key = $('key').value.trim();
@@ -205,15 +255,24 @@ function openMap() {
   document.head.appendChild(s);
 }
 $('open').onclick = openMap;
-$('forget').onclick = () => { write(KEY_LS, null); $('key').value = ''; say('この端末からキーを消しました'); };
+$('forget').onclick = () => { write(KEY_LS, null); write(BAD_LS, null); $('key').value = ''; say('この端末からキーを消しました'); };
+// キーを入れ直す。Google の部品は1ページで1回しか読めないので、次の「地図を開く」は画面を読み直してから
+$('rekey').onclick = () => { $('app').hidden = true; $('start').hidden = false; reloadNext = true; $('open').disabled = false; paintCount(); say('キーを替えたら「地図を開く」を押してください'); };
+// 記録中・案内中に Google マップへ移る前に確かめる（本体の「Googleマップ↗」と同じ）
+for (const id of ['go', 'see']) $(id).onclick = () => !host || host.leaveOk();
 document.querySelectorAll('[data-type]').forEach(b => b.onclick = () => {
   map.setMapTypeId(b.dataset.type);
   document.querySelectorAll('[data-type]').forEach(q => q.setAttribute('aria-pressed', String(q === b)));
 });
 document.querySelectorAll('[data-ov]').forEach(b => b.onclick = () => {
   const i = on.indexOf(b.dataset.ov);
-  if (i < 0) on.push(b.dataset.ov); else on.splice(i, 1);
-  b.setAttribute('aria-pressed', String(i < 0)); syncOverlays();
+  if (i < 0) {
+    // 赤色立体図風は起伏と傾斜の合成なので、その2つとは同時に重ねない（本体の RRIM_CONFLICTS と同じ）
+    const off = b.dataset.ov === 'rrim' ? ['hill', 'slope'] : ['hill', 'slope'].includes(b.dataset.ov) ? ['rrim'] : [];
+    for (const id of off) if (on.includes(id)) on.splice(on.indexOf(id), 1);
+    on.push(b.dataset.ov);
+  } else on.splice(i, 1);
+  document.querySelectorAll('[data-ov]').forEach(q => q.setAttribute('aria-pressed', String(on.includes(q.dataset.ov)))); syncOverlays();
 });
 $('labels').onclick = () => { labelsOn = !labelsOn; $('labels').setAttribute('aria-pressed', String(labelsOn)); syncOverlays(); };
 $('op').oninput = () => { if (map) map.overlayMapTypes.forEach(t => { if (t !== labels) t.setOpacity($('op').value / 100); }); };
@@ -230,7 +289,9 @@ $('here').onclick = () => {
   }, () => say('現在地を取得できませんでした。位置情報の許可を確かめてください'), { enableHighAccuracy: true, timeout: 15000 });
 };
 $('key').value = read(KEY_LS, '');
-paintCount();
+paintCount(); gmapSync();
+// 本体の 🏪 を押して開いたときは、そのまま地図を出す。断られたキーでは自動で開かない（回数だけ減る）
+if (host && $('key').value && read(BAD_LS, '') !== $('key').value) openMap();
 </script>
 </body>
 </html>

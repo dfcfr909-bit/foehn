@@ -212,7 +212,11 @@ footer {
             標高は OpenStreetMap に書かれた値を<strong>表示するだけ</strong>で、判定には使いません（判定の標高は予報山域の峰の値か、地点の標高タイル）</td></tr>
     <tr><td>「Googleマップ」のリンク</td>
         <td>地図で選んでいる地点を、Google マップ（別のアプリか画面）で開きます。<strong>押したときだけ、その地点の座標が Google に渡ります</strong>。
-            このアプリの中に Google の地図は使っていません</td></tr>
+            開いた先は Google マップです</td></tr>
+    <tr><td>店の印つきの地図（地図の右の 🏪）</td>
+        <td>Google の地図（Maps JavaScript API）の上に、地理院タイル（陰影起伏図・傾斜量図・色別標高図）と栃木県の CS立体図を重ねて出します。
+            <strong>開くと、見ている場所が Google に伝わります</strong>（🏪 を押すまでは何も送りません）。
+            使う人が自分の Google の API キーを入れたときだけ動き、キーはその端末の中だけに保存します。圏外では出ません</td></tr>
     <tr><td>雨雲・ひまわり・アメダス・天気図</td>
         <td><a href="https://www.jma.go.jp/">気象庁</a></td></tr>
     <tr><td>新雪ランキングの積雪・24h降雪（照合用）</td>
