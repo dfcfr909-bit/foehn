@@ -2458,6 +2458,14 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
 }
 .map3d-float-btn.active { background: #1a73e8; color: #fff; border-color: #fff; }
 .map3d-float-btn[hidden] { display: none; }
+/* 施設を押したときの吹き出し（v4.235.0）。名前と、Google マップへのリンク */
+#map3d-stage .maplibregl-popup { max-width: min(260px, 72vw) !important; z-index: 4; }
+#map3d-stage .maplibregl-popup-content { padding: 10px 40px 10px 12px; border-radius: 12px; font-family: var(--font-ui); color: #1d2a33; box-shadow: 0 2px 10px rgba(0,0,0,0.35); }
+#map3d-stage .maplibregl-popup-close-button { width: 40px; height: 40px; font-size: 20px; color: #1d2a33; }
+.map3d-spot b { display: block; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.map3d-spot small { font-size: 11px; color: #56626b; }
+.map3d-spot div { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px -28px 0 0; }
+.map3d-spot a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; background: #1a73e8; color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 /* 3D の 👁（v4.230.0・利用者の指定）。地図と 👁 と出典だけにする。知らせ（#map3d-msg）は残す。
    ⚠ 出典は利用条件なので消さない。地図の下端に小さく載せる。⚠ 縦向き・横向き・PC のどの並びからでも、地図を全面にする */
 #btn-map3d-bare { pointer-events: auto; width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 2px solid var(--border); background: var(--surface); cursor: pointer; box-shadow: 0 1px 6px rgba(0,0,0,0.3); }
@@ -3003,7 +3011,7 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.234.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.235.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -20980,7 +20988,7 @@ function map3dDropMap() {
   if (map3dState.camTimer) { clearTimeout(map3dState.camTimer); map3dState.camTimer = null; }
   for (const t of [map3dFadeTimer, map3dOsmTimer]) clearTimeout(t);
   map3dFadeTimer = map3dOsmTimer = null; map3dFaded.clear(); map3dOsmCache.clear();
-  map3dState.me = map3dState.pin = map3dState.meDot = null; map3dState.camAt = -Infinity; map3dState.camBearing = null;
+  map3dState.me = map3dState.pin = map3dState.meDot = map3dState.spot = null; map3dState.camAt = -Infinity; map3dState.camBearing = null;
 }
 /* 山座同定のカメラを使う間は、裏の 3D を片付けておく（v4.232.0）。両方を持つと iPhone の記憶の上限に当たり、ページごと読み直されて
    天気グラフに戻る（実機の報告からの見立て）。parked に見ていた位置を残し、山座同定を閉じたら openMap3d が同じ見え方で作り直す */
@@ -21202,12 +21210,12 @@ function map3dDrawPin() {
    移った先から現在地へ引き戻さないよう、追従は外す（「現在地を追従」で戻る） */
 // ⚠ 地形に隠れた山は queryRenderedFeatures に出てこない（本物の地形で確かめた）。隠れているかの判定は要らない
 const MAP3D_TAP_PX = 14, MAP3D_JUMP_ZOOM = 13;
-function map3dPeakAt(pt) {
-  const map = map3dState.map;
-  if (!map || !map.getLayer('peaks')) return null;
+function map3dHitAt(pt, ids) {
+  const map = map3dState.map, layers = map ? ids.filter(id => map.getLayer(id)) : [];
+  if (!layers.length) return null;
   const R = MAP3D_TAP_PX;
   let best = null, bestD = Infinity;
-  for (const f of map.queryRenderedFeatures([[pt.x - R, pt.y - R], [pt.x + R, pt.y + R]], { layers: ['peaks'] })) {
+  for (const f of map.queryRenderedFeatures([[pt.x - R, pt.y - R], [pt.x + R, pt.y + R]], { layers })) {
     const c = f.geometry.coordinates, faded = map3dFaded.get([f.source, f.sourceLayer || '', f.id].join('|'));
     if (faded && faded.o < 0.5) continue;                 // 自分の位置の近くで消えている
     const q = map.project(c), d = Math.hypot(q.x - pt.x, q.y - pt.y);
@@ -21216,9 +21224,38 @@ function map3dPeakAt(pt) {
   return best;
 }
 let map3dNoteTimer = null;
+/* 施設（店・飲食店・駐車場など）を押したら、地形の上に吹き出しを立て、Google マップへのリンクを出す（v4.235.0・#210）。
+   印と名前は OpenStreetMap のもの（Google の店のデータや地図は、この画面に持ち込まない＝規約）。Google へは、リンクを押すまで何も送らない */
+const MAP3D_SPOT_LAYERS = ['o-poi', 'o-onsen'];
+const MAP3D_KIND = {
+  restaurant: '飲食店', cafe: 'カフェ', fast_food: 'ファストフード', bar: '居酒屋・バー', beer: '居酒屋・バー', shop: '店', convenience: 'コンビニ', grocery: 'スーパー・食料品店', clothing_store: '衣料品店', bakery: 'パン屋',
+  bank: '銀行', lodging: '宿泊', museum: '博物館・美術館', castle: '城', attraction: '見どころ', school: '学校', town_hall: '役所', post: '郵便局', police: '警察', fire_station: '消防署',
+  library: '図書館', shelter: '休憩所', information: '案内所', toilets: 'トイレ', drinking_water: '水場', railway: '駅', bus: 'バス停', parking: '駐車場', fuel: 'ガソリンスタンド', harbor: '港', aerialway: 'リフト・ロープウェイ',
+  hot_spring: '温泉', public_bath: '温泉・銭湯', shinto: '神社', buddhist: '寺', park: '公園', garden: '庭園', campsite: 'キャンプ場', golf: 'ゴルフ場', winter_sports: 'スキー場', picnic_site: 'ピクニック場', viewpoint: '展望地',
+};
+function map3dSpotKind(f) {
+  if (f.layer.id === 'o-onsen') return MAP3D_KIND.hot_spring;
+  const p = f.properties;
+  return MAP3D_KIND[p.class === 'place_of_worship' || MAP3D_POI_SUB.includes(p.subclass) ? p.subclass : p.class] || '施設';
+}
+// 店の名前で、その場所のまわりを探す形（説明書には無い形・実機で未確認）。名前の無い施設は、よその同じ種類の店が出ないよう座標だけで開く
+function gmapsSpotUrl(name, lat, lon) { return `https://www.google.com/maps/search/${encodeURIComponent(name)}/@${lat.toFixed(6)},${lon.toFixed(6)},18z`; }
+function gmapsNavUrl(lat, lon) { return `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lon.toFixed(6)}&travelmode=driving`; }
+function map3dShowSpot(f) {
+  const map = map3dState.map, [lon, lat] = f.geometry.coordinates, kind = map3dSpotKind(f), name = f.properties['name:ja'] || f.properties.name || '';
+  const el = document.createElement('div');
+  el.className = 'map3d-spot';
+  el.innerHTML = `<b>${escapeHtml(name || kind)}</b><small>${name ? escapeHtml(kind) + '・' : ''}© OpenStreetMap</small><div>` +
+    `<a href="${escapeHtml(name ? gmapsSpotUrl(name, lat, lon) : gmapsUrl(lat, lon))}" target="_blank" rel="noopener noreferrer" onclick="return gmapsLeaveOk()">Google マップで見る</a>` +
+    `<a href="${gmapsNavUrl(lat, lon)}" target="_blank" rel="noopener noreferrer" onclick="return gmapsLeaveOk()">🚗 ナビ</a></div>`;
+  if (map3dState.spot) map3dState.spot.remove();
+  // 余白：上は下地のボタン、下は追従などのボタンの裏に出さない
+  map3dState.spot = new map3dState.lib.Popup({ offset: 14, focusAfterOpen: false, padding: { top: 120, bottom: 120, left: 8, right: 8 } }).setLngLat([lon, lat]).setDOMContent(el).addTo(map);
+}
 function map3dOnTap(e) {
-  const map = map3dState.map, f = map && map3dPeakAt(e.point);
+  const map = map3dState.map, f = map3dHitAt(e.point, ['peaks', ...MAP3D_SPOT_LAYERS]);
   if (!f) return;
+  if (f.layer.id !== 'peaks') { map3dShowSpot(f); return; }
   const [lon, lat] = f.geometry.coordinates, { name, ele } = f.properties;
   if (map3dState.follow) map3dSetFollow(false);
   pickMapPoint(lat, lon, name, undefined, MAP3D_JUMP_ZOOM + 1);   // ＋1：Leaflet と MapLibre の縮尺の数え方の差（閉じたとき 2D も同じ縮尺）
