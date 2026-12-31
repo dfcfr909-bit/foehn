@@ -11,7 +11,8 @@
   ⚠ API キーをこのファイルにもリポジトリにも書かない。使う人が入れたキーを、その端末の localStorage にだけ置く。
   ⚠ 「地図を開く」を押すまで Google へは何も取りに行かない（デモキーは1日100回まで・開くごとに1回と数える）。
   ⚠ Google の地図は Maps JavaScript API の中だけで使う。タイルを取り出して Leaflet に載せない・控えない（規約）。
-  ⚠ Google のロゴと出典（地図の下の端）に、こちらの部品を重ねない → 操作は地図の外の帯に置く。
+  ⚠ 地図は画面いっぱい。操作は地図の上に透かして載せ、白い帯を作らない（CLAUDE.md「地図の画面」・利用者の指定 2026-12-31）。
+  ⚠ ただし Google のロゴと出典（地図の下の端・LOGO の高さ）には何も重ねない（Google の決まり）。
 -->
 <style>
 * { box-sizing: border-box; margin: 0; }
@@ -24,21 +25,26 @@ button[aria-pressed=true], .main { background: #1a73e8; color: #fff; border-colo
 #start { max-width: 520px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top)) 18px 24px; line-height: 1.7; font-size: 14px; overflow-y: auto; }
 #start h1 { font-size: 20px; margin-bottom: 8px; }
 #start label { display: block; margin: 16px 0 4px; font-weight: 700; }
-#start input { width: 100%; padding: 0 12px; }
+#start input { width: 100%; padding: 0 12px; font-size: 16px; }   /* 16px より小さいと、iPhone が入力のときに画面を拡大したままにする */
 #start .row { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
 #start ul { padding-left: 1.3em; }
-#app { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.bar { display: flex; gap: 6px; padding: 6px 8px; overflow-x: auto; flex-shrink: 0; align-items: center; }
-.bar button { white-space: nowrap; font-size: 13px; padding: 0 12px; flex: 0 0 auto; }
-#top { padding-top: calc(6px + env(safe-area-inset-top)); }
-#map { flex: 1; min-height: 0; background: #e8e6e0; }
-#bottom { padding-bottom: 2px; }
-#op { flex: 1 1 90px; min-width: 90px; height: 44px; }
-#note { padding: 0 10px calc(6px + env(safe-area-inset-bottom)); font-size: 11px; line-height: 1.5; color: #555; flex-shrink: 0; }
-#msg { padding: 8px 12px; background: #fff3cd; font-size: 13px; line-height: 1.6; flex-shrink: 0; }
-#go { display: flex; align-items: center; justify-content: center; margin: 4px 8px 6px; flex-shrink: 0; min-height: 44px; padding: 0 14px; border-radius: 10px; background: #1a73e8; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; }
-  #bottom { flex-wrap: wrap; overflow: visible; }
-  #op { flex: 1 1 100%; min-width: 0; margin: 0; }   /* 濃さのつまみは独立した段に（右へはみ出して見えなくなっていた） */
+#app { --logo: 30px; position: fixed; top: 0; left: 0; right: 0; height: 100vh; height: 100dvh; touch-action: none; }   /* touch-action：2本指で画面ごと拡大させない（地図の拡大は Google の部品がする） */
+#map { position: absolute; inset: 0; background: #cfd8cf; }
+/* 地図の上に載せる操作。器は触れない（下の地図を動かせる）。触れるのはボタンだけ */
+.over { position: absolute; left: 0; right: 0; z-index: 2; padding: 0 8px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.over a, .over button, .over input { pointer-events: auto; }
+#top { top: calc(6px + env(safe-area-inset-top)); }
+#bottom { bottom: var(--logo); }
+.bar { display: flex; gap: 6px; flex-wrap: wrap; }
+.bar button { white-space: nowrap; font-size: 13px; padding: 0 10px; background: rgba(255,255,255,.32); border-color: rgba(29,42,51,.28); text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; }
+.bar button[aria-pressed=true] { background: rgba(26,115,232,.55); border-color: rgba(26,115,232,.8); color: #fff; text-shadow: 0 0 2px #0b3d91, 0 0 3px #0b3d91; }
+#op { width: 60%; height: 30px; opacity: .8; }
+#note { font-size: 10px; line-height: 1.35; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 4px #fff; }
+#note a { color: inherit; }
+#msg { position: relative; z-index: 3; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: #fff3cd; font-size: 13px; line-height: 1.6; flex-shrink: 0; }
+/* 地図の画面では、知らせを上のボタンの下に透かして出す。触れない（ボタンや地図の邪魔をしない） */
+#msg:has(~ #app:not([hidden])) { position: fixed; top: calc(56px + env(safe-area-inset-top)); left: 8px; right: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(255,243,205,.8); pointer-events: none; }
+#go { align-self: flex-start; display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 10px; background: rgba(26,115,232,.72); color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -57,29 +63,32 @@ button[aria-pressed=true], .main { background: #1a73e8; color: #fff; border-colo
     <li>キーは<a href="https://mapsplatform.google.com/maps-demo-key/" target="_blank" rel="noopener">デモキーのページ</a>で作れます（カードの登録は不要）</li>
     <li>キーはこの端末の中にだけ保存します。Google の地図を読み込むとき以外には使いません</li>
     <li>デモキーは試作専用で、1日100回までです。超えるとその日は止まり、請求はされません</li>
+    <li>地図では、店や駐車場の印を押すと名前が出ます（拡大すると印が増えます）。押した所へのナビも開けます</li>
     <li>「地図を開く」を押すと1回と数えます。開いた後に動かす・拡大するのは数えません</li>
     <li>押した後は、見ている場所が Google に伝わります。圏外では出ません</li>
   </ul>
 </main>
 <div id="app" hidden>
-  <div class="bar" id="top">
+  <div id="map"></div>
+  <div class="over" id="top"><div class="bar">
     <button data-type="roadmap" aria-pressed="true">地図</button>
     <button data-type="hybrid" aria-pressed="false">航空写真</button>
     <button data-type="terrain" aria-pressed="false">地形</button>
     <button id="traffic" aria-pressed="false">混み具合</button>
     <button id="here">現在地</button>
-  </div>
-  <div id="map"></div>
-  <div class="bar" id="bottom">
-    <button id="labels" aria-pressed="true">印を上に</button>
-    <button data-ov="hill" aria-pressed="true">起伏</button>
-    <button data-ov="relief" aria-pressed="false">標高の色</button>
-    <button data-ov="slope" aria-pressed="false">傾斜</button>
-    <button data-ov="cs" aria-pressed="false">CS（栃木）</button>
+  </div></div>
+  <div class="over" id="bottom">
+    <a id="go" target="_blank" rel="noopener" hidden>🚗 ここへナビ（Google マップを開く）</a>
     <input id="op" type="range" min="10" max="100" step="5" value="60" aria-label="重ねた図の濃さ">
+    <div class="bar">
+      <button id="labels" aria-pressed="true">印を上に</button>
+      <button data-ov="hill" aria-pressed="true">起伏</button>
+      <button data-ov="relief" aria-pressed="false">標高</button>
+      <button data-ov="slope" aria-pressed="false">傾斜</button>
+      <button data-ov="cs" aria-pressed="false">CS栃木</button>
+    </div>
+    <div id="note"></div>
   </div>
-  <a id="go" target="_blank" rel="noopener" hidden>🚗 ここへナビ（Google マップを開く）</a>
-  <div id="note"></div>
 </div>
 <script>
 'use strict';
@@ -128,7 +137,7 @@ function paintNote() {
   const out = on.map(id => OVERLAYS[id]).filter(o => z < o.min).map(o => `「${o.name}」はこの縮尺では出ません`);
   const credits = on.map(id => { const o = OVERLAYS[id]; if (!o.link) return o.credit;
     const a = document.createElement('a'); a.href = o.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = o.credit; return a; });
-  $('note').replaceChildren(...[...out, ...credits, '店や駐車場の印を押すと名前が出ます（拡大すると印が増えます）', '地図を押すと、そこへのナビを Google マップで開けます'].flatMap((x, i) => (i ? ['・', x] : [x])));
+  $('note').replaceChildren(...[...out, ...credits].flatMap((x, i) => (i ? ['・', x] : [x])));
 }
 /* 図1つぶんの層（Google の MapType の形）。店の印がよく出る縮尺（17〜19）では地理院の図の用意が無いので、いちばん細かい図を引き伸ばす。
    ⚠ ImageMapType は引き伸ばせず、拡大すると図が消える */
