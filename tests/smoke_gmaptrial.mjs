@@ -59,8 +59,16 @@ ok(await page.getAttribute('#go', 'href') === 'https://www.google.com/maps/dir/?
 await page.evaluate(() => __g.L.click({ placeId: 'a b', latLng: { lat: () => 36.9, lng: () => 139.8 }, stop() { window.stopped = 1; } })); ok(/destination_place_id=a%20b$/.test(await page.getAttribute('#go', 'href')) && !(await page.evaluate(() => window.stopped)), '★★印を押したときは、その店をナビの行き先にし、Google の吹き出しを止めない', await page.getAttribute('#go', 'href'));
 ok(await page.evaluate(() => { const b = document.getElementById('go').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.height >= 44; }), '★ナビのボタンが画面に収まる');
 ok(await page.evaluate(() => ['op', 'labels'].every(id => { const b = document.getElementById(id).getBoundingClientRect(); return b.width > 60 && b.left >= 0 && b.right <= innerWidth; })), '★★濃さのつまみが画面の中にある');
-const box = await page.evaluate(() => { const m = document.getElementById('map').getBoundingClientRect(); return { h: m.height, over: [...document.querySelectorAll('.bar, #go, #note')].some(e => { const b = e.getBoundingClientRect(); return b.top < m.bottom - 0.5 && b.bottom > m.top + 0.5; }), wide: document.documentElement.scrollWidth }; });
-ok(!box.over && box.h > 450 && box.wide <= 390, '★★Google のロゴと出典に部品を重ねない', box);
+const box = await page.evaluate(() => { const R = e => e.getBoundingClientRect(), m = R(document.getElementById('map')), ps = [...document.querySelectorAll('.over, .over > *, .over button')].filter(e => !e.hidden).map(R);
+  const a = s => +(getComputedStyle(document.querySelector(s)).backgroundColor.match(/, ([\d.]+)\)$/) || [0, 1])[1];
+  return { full: m.top === 0 && m.left === 0 && m.width === innerWidth && m.height === innerHeight, logo: Math.min(...ps.map(b => m.bottom - b.bottom)), over: Math.max(...ps.map(b => b.right)), alpha: [a('[data-ov=hill]'), a('[data-type=hybrid]')], gap: document.elementFromPoint(380, 690) && document.elementFromPoint(380, 690).closest('.over') === null, font: parseFloat(getComputedStyle(document.getElementById('key')).fontSize) }; });
+const hit = await page.evaluate(() => { say('現在地を取得できませんでした'); const r = [...document.querySelectorAll('#top button')].every(b => { const q = b.getBoundingClientRect(), m = document.getElementById('msg').getBoundingClientRect(); return document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2) === b && m.height > 0 && m.top >= q.bottom; }); say(''); return r; });
+ok(hit, '★★知らせが出ても、上のボタンを押せる');
+ok(box.full, '★★地図が画面いっぱい（上下に白い帯を作らない・利用者の指定）', box);
+ok(box.logo >= 28 && box.over <= 390, '★★Google のロゴと出典（下の端）に部品を重ねない', box);
+ok(box.alpha.every(v => v < 0.6), '★★ボタンが地図の上で透ける', box);
+ok(box.gap, '★ボタンの隙間は、下の地図を触れる', box);
+ok(box.font >= 16, '★キーの入力で iPhone が画面を拡大しない', box);
 await page.screenshot({ path: path.join(ROOT, 'tests/smoke_gmaptrial.png') });
 await page.evaluate(() => gm_authFailure()); ok(await page.isVisible('#start') && /受け付けませんでした/.test(await msg()), '★キーが違えば、入れる画面に戻って知らせる');
 const n1 = reqs.length; await Promise.all([page.waitForNavigation(), page.click('#open')]); ok(reqs.length === n1 && await page.isVisible('#start'), '★キーの失敗の後は、画面を読み直してから開く');
