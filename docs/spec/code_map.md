@@ -757,6 +757,10 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `panoCam` / `panoCamToggle` / `panoCamStart` / `panoCamStop` | カメラの映像に重ねる。入切・許可・止める |
 | `panoCamPose` / `panoCamOrient` / `panoProject` / `panoDrawCam` / `panoLabel` | 3つの角度→方位・仰角・傾き（純関数）／北との差を足す／中心投影（純関数）／稜線と山名を描く／山名の札（眺めと共有） |
 | `panoRidges` / `panoHidden` | 尾根の線を描く（眺めとカメラで共通）／隠れた尾根の点線（透かす） |
+| `skyCore` | 太陽と月の計算の塊（`body`＝方位・高さ・`phase`＝月の形・`track`＝その日の通り道と、稜線から出る・隠れる時刻・`skyline`＝稜線の高さ・`tidy`＝短い出入りを捨てる）。DOM とほかのグローバルに触らない。天気グラフの `moonPhase` とは別（v4.233.0） |
+| `panoTracks` / `panoDrawSky` / `panoDrawTimes` / `panoMoon` | 通り道（`view.sun` に控える）／線と丸／矢印と時刻／月の形 |
+| `panoLight` / `PANO_LIGHTS` | 太陽の高さから空と山の色を決める。カメラでは昼のまま |
+| `panoSunToggle` / `panoSetTime` / `panoSunPaint` / `panoFace` / `panoClock` | 日・月の入切／見ている時刻（null は「いま」）／足元の行／その向きを向く／30秒ごとに進める |
 | `panoTrailToggle` / `panoTrails` / `panoReadRoads` | 登山道：入切／取って見える所だけの線にする／ベクトルタイルから道を読む |
 | `panoDrawTrail` / `panoTrailTip` / `panoTrailKeys` / `panoTrailFarKeys` | 赤い線を描く／足元の文／要るタイル（近く／遠い山のまわり。上限は `PANO_TRAIL_FAR_TILES`） |
 | `panoGroups` / `PANO_GROUPS` | 主峰の札に添える総称（那須岳・高原山など） |

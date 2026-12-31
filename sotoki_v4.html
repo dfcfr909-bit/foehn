@@ -2344,21 +2344,35 @@ html, body {
 #pano-side button { line-height: 1; padding: 0; }
 #pano-side small { display: block; margin-top: 3px; font-size: 10px; font-weight: 700; }
 #pano-side #pano-eye { width: 58px; border-radius: 12px; font-size: 13px; }
-#pano-side #pano-eye.up, #pano-side #pano-cam.up, #pano-side #pano-xray.up, #pano-side #pano-trail.up { background: var(--text); color: #fff; border-color: #fff; }
+#pano-side #pano-eye.up, #pano-side #pano-cam.up, #pano-side #pano-xray.up, #pano-side #pano-trail.up, #pano-side #pano-sun.up { background: var(--text); color: #fff; border-color: #fff; }
 /* iPhone で画面の高さが端末より短く扱われることがあり、裏の背景が下に出る（実機 v4.210.0）→ 開いている間は地面の色にしてつなげる */
-html.pano-on, html.pano-on body { background: #4e6242 !important; }
+html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !important; }
 #pano-msg { position: absolute; left: 10px; right: 64px; top: calc(62px + var(--sa-top)); background: rgba(255,255,255,.94); color: #1d2a33; border-radius: 10px; padding: 7px 10px; font-size: 12.5px; }
 #pano-msg:empty { display: none; }
 #pano-side { position: absolute; right: calc(10px + var(--sa-right, 0px)); bottom: calc(var(--pano-low) + 66px); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 #pano-float { position: absolute; right: calc(10px + var(--sa-right, 0px)); bottom: var(--pano-low); display: flex; gap: 8px; }
-@media (max-height: 500px) { #pano-side { display: grid; grid-template-columns: repeat(4, auto); justify-items: center; bottom: calc(var(--pano-low) + 52px); } }
+@media (max-height: 500px) { #pano-side { display: grid; grid-template-columns: repeat(5, auto); justify-items: center; bottom: calc(var(--pano-low) + 52px); } }
 #pano-jump { position: absolute; left: calc(10px + var(--sa-left)); bottom: calc(var(--pano-low) + 62px); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: calc(100% - 90px); pointer-events: none; }
 #pano-jump button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: auto; }
 @media (max-height: 500px) { #pano-jump { bottom: var(--pano-low); max-width: 45%; } }
 /* 背の低い縦画面（iPhone SE など）では、縦1列だと ✕ に重なる → 2列 */
-@media (min-height: 501px) and (max-height: 660px) { #pano-side { display: grid; grid-template-columns: repeat(2, auto); justify-items: center; } #pano-jump { max-width: calc(100% - 140px); } }
-#pano-foot { font-size: 10.5px; line-height: 1.4; padding: 5px 10px calc(6px + var(--sa-bottom)); background: #4e6242; color: #fff; }
+@media (min-height: 501px) and (max-height: 780px) { #pano-side { display: grid; grid-template-columns: repeat(2, auto); justify-items: center; } #pano-jump { max-width: calc(100% - 140px); } }
+@media (min-height: 501px) and (max-height: 600px) { #pano-side { grid-template-columns: repeat(3, auto); } #pano-jump { max-width: calc(100% - 195px); } }
+#pano-foot { font-size: 10.5px; line-height: 1.4; padding: 5px 10px calc(6px + var(--sa-bottom)); background: var(--pano-ground, #4e6242); color: #fff; }
 #pano-foot a { color: inherit; }
+#pano-overlay.dark #pano-at { color: #fff; }
+#pano-overlay.cam #pano-at { color: #1d2a33; }
+#pano-time { padding-bottom: 4px; }
+#pano-time[hidden] { display: none; }
+.pano-time-row { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+#pano-date { width: 132px; flex: none; height: 34px; font-size: 16px; padding: 0 4px; border: 0; border-radius: 8px; background: rgba(255,255,255,.94); color: #1d2a33; color-scheme: light; }
+#pano-clock { flex: none; width: 46px; font-size: 16px; text-align: right; }
+#pano-range { flex: 1; min-width: 60px; height: 34px; accent-color: #ffc400; }
+.pano-time-row button { min-height: 34px; padding: 0 9px; border: 1px solid rgba(255,255,255,.6); border-radius: 8px; background: rgba(0,0,0,.25); color: #fff; font-size: 12.5px; white-space: nowrap; flex: none; }
+@media (max-width: 350px), (max-height: 500px) and (max-width: 700px) { #pano-date { width: 116px; font-size: 14px; } #pano-range { min-width: 36px; } .pano-time-row { gap: 6px; } .pano-time-row button { padding: 0 6px; font-size: 12px; } }
+#pano-now.active { background: #fff; color: #1d2a33; }
+#pano-sun-go { color: #ffd54a; } #pano-moon-go { color: #a9e2ff; }
+@media (max-height: 500px) { #pano-foot { max-height: calc(92px + var(--sa-bottom)); overflow-y: auto; } #pano-time { display: flex; gap: 8px; } .pano-time-row { min-height: 36px; } .pano-time-row:first-child { flex: 1; min-width: 0; } }
 #map3d-header {
   display: flex; align-items: center; gap: 10px;
   padding: calc(12px + var(--sa-top)) 14px 12px;
@@ -2979,7 +2993,7 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.232.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.233.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -3343,13 +3357,19 @@ html.pano-on, html.pano-on body { background: #4e6242 !important; }
     <div id="pano-side">
       <button type="button" id="pano-xray" onclick="panoXray()" aria-pressed="false" aria-label="手前の地形に隠れた近くの山を透かして見せる">◌<small>透かす</small></button>
       <button type="button" id="pano-trail" onclick="panoTrailToggle()" aria-pressed="false">🥾<small>登山道</small></button>
+      <button type="button" id="pano-sun" onclick="panoSunToggle()" aria-pressed="true">☀<small>日・月</small></button>
       <button type="button" id="pano-cam" onclick="panoCamToggle()" aria-pressed="false">📷<small>カメラ</small></button>
       <button type="button" onclick="panoZoom(1 / 1.4)" aria-label="拡大">＋<small>拡大</small></button><button type="button" onclick="panoZoom(1.4)" aria-label="縮小">−<small>縮小</small></button>
       <button type="button" onclick="panoEye(1)" aria-label="目の高さを上げる">▲<small>高く</small></button><button type="button" id="pano-eye" onclick="panoEye(-9)"></button><button type="button" onclick="panoEye(-1)" aria-label="目の高さを下げる">▼<small>低く</small></button>
     </div>
     <div id="pano-float"><button type="button" id="pano-turn" class="map3d-float-btn" onclick="panoTurnBack()" hidden>向きに合わせる</button><button type="button" id="pano-follow" class="map3d-float-btn" onclick="panoToggleFollow()" aria-pressed="false">現在地を追従</button></div>
     <div id="pano-jump"><button type="button" id="pano-go" class="map3d-float-btn active" onclick="panoGo()" hidden></button><button type="button" id="pano-back" class="map3d-float-btn" onclick="panoBack()" hidden></button></div>
-    <div id="pano-foot"><span id="pano-tip"></span><span id="pano-cam-note" hidden>山の線がずれているときは、指で動かして合わせます。映像は保存も送信もしません。</span>標高から計算した見え方です（建物・木・天気は入りません）。地理院タイル（標高タイル）を加工して作成・山名 © OpenStreetMap contributors（ODbL）<span id="pano-trail-credit" hidden>・登山道 <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></span></div>
+    <div id="pano-foot">
+      <div id="pano-time">
+        <div class="pano-time-row"><input type="date" id="pano-date" aria-label="日付" onchange="panoSetDate(this.value)"><b id="pano-clock"></b><input type="range" id="pano-range" min="0" max="1439" step="1" aria-label="時刻" oninput="panoSetMin(+this.value)"><button type="button" id="pano-now" onclick="panoSetTime(null)">いま</button></div>
+        <div class="pano-time-row"><button type="button" id="pano-sun-go" onclick="panoFace('sun')"></button><button type="button" id="pano-moon-go" onclick="panoFace('moon')"></button></div>
+      </div>
+      <span id="pano-sun-note">出・入は、太陽（黄）と月（水色）が山の稜線から出る・隠れる時刻です。木や建物のぶん、実際とはずれます。</span><span id="pano-tip"></span><span id="pano-cam-note" hidden>山の線がずれているときは、指で動かして合わせます。映像は保存も送信もしません。</span>標高から計算した見え方です（建物・木・天気は入りません）。地理院タイル（標高タイル）を加工して作成・山名 © OpenStreetMap contributors（ODbL）<span id="pano-trail-credit" hidden>・登山道 <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></span></div>
   </div>
 
 </div><!-- #app -->
@@ -21465,9 +21485,79 @@ const panoCore = (() => {
   return { angle, bearing, tilesFor, sampler, newView, ray, link, onlyPeaks, trail, peaks, BANDS, FAR, HID, DS };
 })();
 
+/* ============================================================
+   太陽と月の位置（#317・v4.233.0）
+   山座同定に、太陽・月の通り道と、稜線から出る・隠れる時刻を重ねるための計算。端末の中だけで済む（通信しない・圏外でも動く）
+   ・式は Meeus『Astronomical Algorithms』25章（太陽）・47章（月）の主な項。月は近いので、見る場所による視差（最大約1°）を入れる
+   ・alt は大気で浮き上がって見える高さ（見かけ）。稜線の仰角（panoCore）も屈折こみの見かけなので、そのまま比べる。⚠ 稜線の側に大気差を足さない（二重になる）
+   ・月齢の moonPhase（天気グラフの夜の濃さ）とは別。あちらは半日ずれうる近似
+   ============================================================ */
+const skyCore = (() => {
+  const R = Math.PI / 180, DAY = 86400000, JST = 9 * 3600000, STEP = 120000, sin = x => Math.sin(x * R), cos = x => Math.cos(x * R);
+  // 月の黄経と距離 [D, M, M', F, 黄経(1e-6°), 距離(m)]・黄緯 [D, M, M', F, 黄緯(1e-6°)]
+  const ML = [[0,0,1,0,6288774,-20905355],[2,0,-1,0,1274027,-3699111],[2,0,0,0,658314,-2955968],[0,0,2,0,213618,-569925],[0,1,0,0,-185116,48888],[0,0,0,2,-114332,-3149],[2,0,-2,0,58793,246158],[2,-1,-1,0,57066,-152138],[2,0,1,0,53322,-170733],[2,-1,0,0,45758,-204586],[0,1,-1,0,-40923,-129620],[1,0,0,0,-34720,108743],[0,1,1,0,-30383,104755],[2,0,0,-2,15327,10321],[0,0,1,2,-12528,0],[0,0,1,-2,10980,79661],[4,0,-1,0,10675,-34782],[0,0,3,0,10034,-23210],[4,0,-2,0,8548,-21636],[2,1,-1,0,-7888,24208],[2,1,0,0,-6766,30824],[1,0,-1,0,-5163,-8379],[1,1,0,0,4987,-16675],[2,-1,1,0,4036,-12831],[2,0,2,0,3994,-10445],[4,0,0,0,3861,-11650],[2,0,-3,0,3665,14403]];
+  const MB = [[0,0,0,1,5128122],[0,0,1,1,280602],[0,0,1,-1,277693],[2,0,0,-1,173237],[2,0,-1,1,55413],[2,0,-1,-1,46271],[2,0,0,1,32573],[0,0,2,1,17198],[2,0,1,-1,9266],[0,0,2,-1,8822],[2,-1,0,-1,8216],[2,0,-2,-1,4324],[2,0,1,1,4200],[2,1,0,-1,-3359]];
+  // 黄道の座標（見かけ・度）と距離（km）。T：2000年からの世紀数
+  function ecl(kind, T) {
+    const om = 125.04 - 1934.136 * T, M = 357.5291092 + 35999.0502909 * T, nut = -0.00478 * sin(om);
+    if (kind === 'sun') {
+      const c = (1.914602 - 0.004817 * T) * sin(M) + (0.019993 - 0.000101 * T) * sin(2 * M) + 0.000289 * sin(3 * M), e = 0.016708634 - 0.000042037 * T;
+      return { l: 280.46646 + 36000.76983 * T + c - 0.00569 + nut, b: 0, d: 149598023 * (1 - e * e) / (1 + e * cos(M + c)) };
+    }
+    const L = 218.3164477 + 481267.88123421 * T - 0.0015786 * T * T, D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T * T, A = 134.9633964 + 477198.8675055 * T + 0.0087414 * T * T, F = 93.272095 + 483202.0175233 * T - 0.0036539 * T * T, E = 1 - 0.002516 * T;
+    let l = 3958 * sin(119.75 + 131.849 * T) + 1962 * sin(L - F), b = -2235 * sin(L), d = 385000560;
+    for (const [i, j, k, m, x, y] of ML) { const a = i * D + j * M + k * A + m * F, e = j ? E : 1; l += e * x * sin(a); d += e * y * cos(a); }
+    for (const [i, j, k, m, x] of MB) b += (j ? E : 1) * x * sin(i * D + j * M + k * A + m * F);
+    return { l: L + l / 1e6 + nut, b: b / 1e6, d: d / 1000 };
+  }
+  // 大気差（度）。h：大気が無いときの高さ・ele：見る所の標高（高いほど空気が薄い）。地平より 2° 以上下は、式が使えないので 2° の値のまま
+  const refract = (h, ele) => { const x = Math.max(-2, h); return 1.02 / 60 / Math.tan((x + 10.3 / (x + 5.11)) * R) * Math.exp(-(ele || 0) / 8400); };
+  /* t：時刻（ms）→ az：方位・h：大気が無いときの高さ・alt：見かけの高さ・sd：見かけの半径（どれも度）・v：地平座標の向きと距離（km・東/北/上） */
+  function body(kind, t, lat, lon, ele) {
+    const jd = t / DAY + 2440587.5, T = (jd + 70 / 86400 - 2451545) / 36525, q = ecl(kind, T);      // 70秒：地球の自転の遅れ（いまの値）
+    const ob = 23.439291 - 0.0130042 * T + 0.00256 * cos(125.04 - 1934.136 * T), x = cos(q.b) * cos(q.l), y0 = cos(q.b) * sin(q.l), z0 = sin(q.b);
+    const y = y0 * cos(ob) - z0 * sin(ob), z = y0 * sin(ob) + z0 * cos(ob);
+    const st = 280.46061837 + 360.98564736629 * (jd - 2451545) - 0.0044 * sin(125.04 - 1934.136 * T) + lon, a = x * cos(st) + y * sin(st), E = -x * sin(st) + y * cos(st);
+    const v = [E * q.d, (z * cos(lat) - a * sin(lat)) * q.d, (z * sin(lat) + a * cos(lat)) * q.d - 6378], d = Math.hypot(...v), h = Math.asin(v[2] / d) / R;
+    return { az: (Math.atan2(v[0], v[1]) / R + 360) % 360, h, alt: h + refract(h, ele), sd: Math.asin((kind === 'sun' ? 695700 : 1737.4) / d) / R, v, d };
+  }
+  // 月の満ち欠け。k：光っている割合・tilt：明るい側の向き（真上から時計回り・度）・age：新月から何度進んだか（0〜360）
+  function phase(t, lat, lon) {
+    const s = body('sun', t, lat, lon), m = body('moon', t, lat, lon), T = (t / DAY + 2440587.5 - 2451545) / 36525;
+    const c = (s.v[0] * m.v[0] + s.v[1] * m.v[1] + s.v[2] * m.v[2]) / s.d / m.d, i = Math.atan2(s.d * Math.sqrt(Math.max(0, 1 - c * c)), m.d - s.d * c);
+    return { k: (1 + Math.cos(i)) / 2, tilt: Math.atan2(cos(s.h) * sin(s.az - m.az), sin(s.h) * cos(m.h) - cos(s.h) * sin(m.h) * cos(s.az - m.az)) / R, age: (((ecl('moon', T).l - ecl('sun', T).l) % 360) + 360) % 360 };
+  }
+  const dayOf = t => Math.floor((t + JST) / DAY) * DAY - JST;                                     // その日の0時（日本時間）
+  // 稜線の高さ。top：panoCore の帯ごとの仰角。地形が取れなかった方位は、海の地平線のあたりとみなす
+  function skyline(top, n) { const s = new Float32Array(n).fill(-3); for (const b of top) for (let i = 0; i < n; i++) if (b[i] > s[i]) s[i] = b[i]; return s; }
+  const over = (sky, az) => { const x = az / 360 * sky.length, i = Math.floor(x), u = x - i, n = sky.length; return sky[i % n] * (1 - u) + sky[(i + 1) % n] * u; };
+  // 出る（up）・隠れるの並びから、間が ms より短い組を捨てる。hid：隠れている間だけを捨てる（峰の裏をくぐっただけの出入りをまとめる）
+  function tidy(ev, ms, hid) {
+    const o = ev.slice();
+    for (let i = 0; i + 1 < o.length;) if (o[i + 1].t - o[i].t < ms && (!hid || !o[i].up)) { o.splice(i, 2); i = Math.max(0, i - 1); } else i++;
+    return o;
+  }
+  /* その日（day：0時）の通り道と、稜線から出る・隠れる時刻。月は夜中をまたぐので、0時・24時に空にあれば、沈む（出る）所まで延ばす。
+     太陽は上の縁、月は中心で比べる（国立天文台の出・入りと同じ） */
+  function track(kind, day, lat, lon, ele, sky) {
+    const at = t => { const b = body(kind, t, lat, lon, ele); return { t, az: b.az, alt: b.alt, h: b.h, f: b.alt + (kind === 'sun' ? b.sd : 0) - over(sky, b.az) }; };
+    const pts = []; for (let t = day; t <= day + DAY; t += STEP) pts.push(at(t));
+    for (let p = pts[0], j = 0; p.h > -4 && j < 450; j++) pts.unshift(p = at(p.t - STEP));
+    for (let p = pts[pts.length - 1], j = 0; p.h > -4 && j < 450; j++) pts.push(p = at(p.t + STEP));
+    const ev = [];
+    for (let i = 1; i < pts.length; i++) {
+      const up = pts[i].f > 0; if (up === pts[i - 1].f > 0) continue;
+      let a = pts[i - 1].t, b = pts[i].t; while (b - a > 1000) { const m = (a + b) / 2; if (at(m).f > 0 === up) b = m; else a = m; }
+      const q = at(b); ev.push({ t: b, up, az: q.az, alt: over(sky, q.az) });
+    }
+    return { pts, ev: tidy(ev, 4 * 60000) };
+  }
+  return { body, phase, dayOf, skyline, over, tidy, track, ecl, DAY, JST };
+})();
+
 const PANO_N = 4800, PANO_MOVE_M = 150, PANO_EYES = [2, 10, 30, 100, 300], PANO_KEEP = 160;      // 1枚 256KB → 最大 40MB ほど
 const PANO_DIRS = ['北', '北北東', '北東', '東北東', '東', '東南東', '南東', '南南東', '南', '南南西', '南西', '西南西', '西', '西北西', '北西', '北北西'];
-const panoState = { open: false, view: null, peaks: [], az: 0, fov: 50, tilt: 0, eye: 0, follow: false, turn: false, busy: false, again: false, run: 0, raf: 0, ground: 0, asking: false, miss: 0, spot: null, trail: [], pick: null, jumping: null, hits: [], xray: false, hidden: [], trails: false };
+const panoState = { open: false, view: null, peaks: [], az: 0, fov: 50, tilt: 0, eye: 0, follow: false, turn: false, busy: false, again: false, run: 0, raf: 0, ground: 0, asking: false, miss: 0, spot: null, trail: [], pick: null, jumping: null, hits: [], xray: false, hidden: [], trails: false, sun: true, sunT: null, times: [], dark: false };
 const panoTiles = new Map();                 // 'z/x/y' → 標高 か null（海）。失敗は入れない（次に取り直す）
 function isPanoOpen() { return panoState.open; }
 function panoMsg(t) { document.getElementById('pano-msg').textContent = t || ''; }
@@ -21477,10 +21567,10 @@ function openPano() {
   if (!Number.isFinite(state.lat) || !Number.isFinite(state.lon)) return;
   panoForget();
   const map = map3dState.map;
-  Object.assign(panoState, { open: true, follow: map3dState.follow && !!myPos, turn: map3dState.follow && mapHeadingUp, xray: false, trails: false, az: map ? (map.getBearing() + 360) % 360 : 0, tilt: 0 });
+  Object.assign(panoState, { open: true, follow: map3dState.follow && !!myPos, turn: map3dState.follow && mapHeadingUp, xray: false, trails: false, sunT: null, az: map ? (map.getBearing() + 360) % 360 : 0, tilt: 0 });
   document.getElementById('pano-overlay').classList.add('open'); document.documentElement.classList.add('pano-on');
   if (!panoState.view) panoMsg('地形を読み込んでいます…');
-  panoPaint(); panoDraw(); return panoCompute();
+  panoClock(true); panoPaint(); panoDraw(); return panoCompute();
 }
 /* カメラの途中でページごと読み直されたとき（iPhone の記憶の上限など）、天気グラフではなく山座同定に戻す（v4.232.0）。
    目印は sessionStorage（読み直しでは残り、アプリを終わらせると消える）。カメラは勝手に点けない */
@@ -21498,12 +21588,12 @@ async function panoResume() {
   if (panoState.open && !panoCam.on && !document.getElementById('pano-msg').textContent) panoMsg('画面が読み直されたので、山座同定に戻しました。カメラを使うときは、もう一度「カメラ」を押してください');
 }
 function closePano() {
-  panoCamStop(); panoForget();
+  panoCamStop(); panoForget(); panoClock(false); Object.assign(panoState, { sunT: null, times: [], dark: false });
   panoState.open = false; panoState.run++; panoState.busy = panoState.again = false;
   panoState.view = null; panoState.peaks = []; panoState.hidden = [];
   panoRoads.clear();
   panoTiles.clear();                          // 20MB ほど持つので返す（通信の控えは sw.js に残る）
-  document.getElementById('pano-overlay').classList.remove('open'); document.documentElement.classList.remove('pano-on');
+  document.getElementById('pano-overlay').classList.remove('open', 'dark'); document.documentElement.classList.remove('pano-on');
   if (map3dState.parked) openMap3d(); else if (map3dState.follow) map3dSyncCamera(true);
 }
 async function panoLoadTiles(keys, run) {
@@ -21608,9 +21698,11 @@ function panoDrawNow() {
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const px = W / panoState.fov, y0 = H * 0.62 + panoState.tilt * px, X = a => W / 2 + (((a - panoState.az + 540) % 360) - 180) * px, Y = a => y0 - a * px;
+  const L = panoLight(v || panoHere()), ground = L.land(78, 98, 66); panoState.dark = L.dark; ov.classList.toggle('dark', L.dark);
+  if (panoState.groundCss !== ground) document.documentElement.style.setProperty('--pano-ground', panoState.groundCss = ground);
   if (panoCam.on) g.clearRect(0, 0, W, H);
   else {
-    const sky = g.createLinearGradient(0, 0, 0, H * 0.62); sky.addColorStop(0, '#a9c8e4'); sky.addColorStop(1, '#eef4f8');
+    const sky = g.createLinearGradient(0, 0, 0, H * 0.62); sky.addColorStop(0, L.top); sky.addColorStop(1, L.low);
     g.fillStyle = sky; g.fillRect(0, 0, W, H);
   }
   const dir = Math.round(panoState.az) % 360;
@@ -21620,18 +21712,20 @@ function panoDrawNow() {
   if (panoCam.on) { panoDrawCam(g, W, H, v); return; }
   const st = 360 / v.n, i0 = Math.floor((panoState.az - panoState.fov / 2) / st) - 1, m = Math.ceil(panoState.fov / st) + 3;
   const lerp = (a, b, t) => Math.round(a + (b - a) * t);
+  const near = (a, e) => { const w = panoWrap(a - panoState.az); return Math.abs(w) < panoState.fov / 2 + 8 ? [W / 2 + w * px, Y(e)] : null; };
+  if (panoState.sun) panoDrawSky(g, v, near, false, px);     // 地形より先に描く（稜線の裏は地形が隠す）
   // 遠い帯から順に塗る（手前が奥を隠す）
   for (let b = panoCore.BANDS - 1; b >= 0; b--) {
     const t = b / (panoCore.BANDS - 1), top = v.top[b], far = Math.pow(t, 1.6);
-    g.fillStyle = `rgb(${lerp(78, 178, far)},${lerp(98, 200, far)},${lerp(66, 218, far)})`;
+    g.fillStyle = L.land(lerp(78, 178, far), lerp(98, 200, far), lerp(66, 218, far));
     g.beginPath(); g.moveTo(-5, H + 5);
     for (let j = 0; j < m; j++) { const i = ((i0 + j) % v.n + v.n) % v.n; g.lineTo(W / 2 + ((i0 + j) * st - panoState.az) * px, Math.min(H + 5, Y(top[i]))); }
     g.lineTo(W + 5, H + 5); g.closePath(); g.fill();
   }
   const at = (a, e) => [W / 2 + (a - panoState.az) * px, Y(e)];
-  panoRidges(g, v, i0, m, 'rgba(25,38,48,', 1.1, at, H);
+  panoRidges(g, v, i0, m, L.dark ? 'rgba(176,194,216,' : 'rgba(25,38,48,', 1.1, at, H);
   if (panoState.xray) panoHidden(g, v, i0, m, 'rgba(255,255,255,.75)', at, px);
-  if (panoState.trails && v.trail) panoDrawTrail(g, v, (a, e) => { const w = panoWrap(a - panoState.az); return Math.abs(w) < panoState.fov / 2 + 8 ? [W / 2 + w * px, Y(e)] : null; });
+  if (panoState.trails && v.trail) panoDrawTrail(g, v, near);
   // 方位の目盛り
   g.font = '700 12px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff';
   const every = panoState.fov > 70 ? 45 : 22.5;
@@ -21645,6 +21739,7 @@ function panoDrawNow() {
     used.push(lx); panoState.shown.push(p.name);
     panoLabel(g, x, Y(p.a), base, p, lx);
   }
+  if (panoState.sun) panoDrawTimes(g, v, near);
 }
 /* ---- 登山道（v4.220.0） ----
    3D の「OSM」と同じ配信元（OpenFreeMap・ADR-0022）の z14 から、山道・歩道・階段だけを読む（自転車道・トンネル・林道は出さない）。⚠ z13 は軽いが道が間引かれる（南月山の周りは0本だった）。⚠ ボタンを押すまで取りに行かない（見ている場所が配信元に伝わるため）。
@@ -21817,7 +21912,7 @@ function panoLabel(g, x, y, base, p, lx = x) {
   const by = Math.min(base, y - 14), cam = panoCam.on;
   g.save(); if (p.hid) g.setLineDash([3, 4]);
   if (cam) { g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y - 1); g.lineTo(lx, by); g.stroke(); }
-  g.strokeStyle = cam ? '#fff' : 'rgba(40,40,40,.65)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y - 1); g.lineTo(lx, by); g.stroke();
+  g.strokeStyle = cam ? '#fff' : panoState.dark ? 'rgba(214,226,240,.6)' : 'rgba(40,40,40,.65)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y - 1); g.lineTo(lx, by); g.stroke();
   // ⚠ data/peaks.json は富士山の最高点を「剣ヶ峰」で持つ。遠くから見る名前にする
   g.restore();
   const nm = panoName(p), on = panoSame(p, panoState.pick), sub = `${p.ele}m ${(p.d / 1000).toFixed(p.d < 10000 ? 1 : 0)}km`;
@@ -21828,11 +21923,123 @@ function panoLabel(g, x, y, base, p, lx = x) {
   panoState.hits.push({ p, a: at(0, -5), b: at(w + 5 + w2, -5), c: at((x - lx - y + by - 3) * Math.SQRT1_2, (x - lx + y - by + 3) * Math.SQRT1_2) });      // 押した所の判定（画面の px）
   if (cam || on) {                            // 映像の上でも読めるように、暗い札に白い字。選んだ山は青い札
     g.strokeStyle = on ? '#1a73e8' : 'rgba(20,24,28,.82)'; g.lineWidth = 22; g.lineCap = 'round'; g.beginPath(); g.moveTo(3, -5); g.lineTo(w + 5 + w2, -5); g.stroke();
-  } else { g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(nm, 0, 0); }
-  g.fillStyle = cam || on ? '#fff' : '#1d2a33'; g.fillText(nm, 0, 0);
+  } else { g.lineWidth = 3.5; g.strokeStyle = panoState.dark ? 'rgba(10,16,28,.9)' : 'rgba(255,255,255,.92)'; g.strokeText(nm, 0, 0); }
+  g.fillStyle = cam || on || panoState.dark ? '#fff' : '#1d2a33'; g.fillText(nm, 0, 0);
   g.font = '11px sans-serif'; if (!cam && !on) g.strokeText(sub, w + 5, 0); g.fillText(sub, w + 5, 0);
   if (p.hyaku) panoBadge(g, w + 5 + wt + 12, -5);
   g.restore();
+}
+
+/* ---- 太陽と月・画面の明暗（v4.233.0・#317） ----
+   ・sunT：見ている時刻（ms）。null は「いま」で、30秒ごとに進む。閉じると「いま」に戻る
+   ・⚠ 出る・隠れる時刻は地形だけで決めている。木・建物・雲は入らない
+   ・カメラでは線と時刻だけを重ね、映像は暗くしない */
+const PANO_SUN_KEY = 'pano_sun.v1', PANO_SUN_RGB = '255,196,0', PANO_MOON_RGB = '120,212,255';
+const PANO_LIGHTS = [                         // [太陽の高さ, 空の上, 空の下（太陽の側）, 空の下（反対側）, 山の明るさ]。間は補う
+  [-18, [9, 14, 30], [22, 31, 56], [20, 28, 52], 0.3], [-12, [15, 25, 52], [48, 58, 92], [30, 42, 76], 0.34], [-6, [36, 56, 100], [176, 116, 104], [82, 84, 124], 0.46],
+  [-1, [88, 124, 176], [246, 172, 96], [190, 168, 184], 0.72], [3, [138, 178, 214], [250, 220, 170], [222, 218, 220], 0.9], [10, [169, 200, 228], [238, 244, 248], [238, 244, 248], 1]];
+let panoSunTimer = 0;
+try { panoState.sun = localStorage.getItem(PANO_SUN_KEY) !== '0'; } catch (e) { /* 覚えられなくても動く */ }
+const panoTime = () => panoState.sunT === null ? Date.now() : panoState.sunT;
+const panoHm = t => new Date(t + skyCore.JST).toISOString().slice(11, 16).replace(/^0/, '');
+// 明るさ。warm：画面の向きがどれだけ太陽の側か（0〜1）
+function panoLight(at) {
+  const K = PANO_LIGHTS, day = K[K.length - 1]; let h = 90, warm = 0;
+  if (panoState.sun && !panoCam.on) { const s = skyCore.body('sun', panoTime(), at.lat, at.lon); h = s.h; warm = (1 + Math.cos((s.az - panoState.az) * Math.PI / 180)) / 2; }
+  let i = 0; while (i < K.length - 1 && h >= K[i + 1][0]) i++;
+  const a = K[i], b = K[i + 1] || day, u = b === a ? 0 : Math.min(1, Math.max(0, (h - a[0]) / (b[0] - a[0]))), mix = (p, q, t) => p.map((x, j) => x + (q[j] - x) * t), rgb = c => `rgb(${c.map(Math.round)})`;
+  const lum = a[4] + (b[4] - a[4]) * u;
+  return { top: rgb(mix(a[1], b[1], u)), low: rgb(mix(mix(a[3], b[3], u), mix(a[2], b[2], u), warm)), dark: lum < 0.6, land: (r, g, l) => rgb([r * lum, g * (lum + (1 - lum) * 0.08), l * (lum + (1 - lum) * 0.2)]) };   // 暗いほど青みに寄せる
+}
+// その日の通り道。計算は日と場所が変わったときだけ（view に付ける）
+function panoTracks(v) {
+  const day = skyCore.dayOf(panoTime());
+  if (!v.sky) v.sky = skyCore.skyline(v.top, v.n);
+  if (!v.sun || v.sun.day !== day) v.sun = { day, sun: skyCore.track('sun', day, v.lat, v.lon, v.eye, v.sky), moon: skyCore.track('moon', day, v.lat, v.lon, v.eye, v.sky) };
+  return v.sun;
+}
+/* 線と、いまの位置の丸。proj(方位, 仰角) → [x, y] か null。cut：稜線より下を描かない（カメラ。眺めでは後から描く地形が隠す）。pd：1° あたりの px */
+function panoDrawSky(g, v, proj, cut, pd) {
+  const T = panoTracks(v), now = panoTime();
+  g.save(); g.lineCap = g.lineJoin = 'round';
+  for (const [k, c] of [['moon', PANO_MOON_RGB], ['sun', PANO_SUN_RGB]]) {
+    // 月は一日に2回ぶんの線が並ぶことがある（朝に沈む分と、夕方に出る分）。いま空にある分を濃く、ほかは薄く
+    const P = [new Path2D(), new Path2D()], pts = T[k].pts; let last = null, w = 0, end = -1;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      if (i > end) { const up = p.h > -4; end = i; while (end + 1 < pts.length && pts[end + 1].h > -4 === up) end++; w = now >= p.t && now <= pts[end].t ? 1 : 0; last = null; }
+      const q = cut && p.f <= 0 ? null : proj(p.az, p.alt);
+      if (q) { if (last && Math.hypot(q[0] - last[0], q[1] - last[1]) < 200) P[w].lineTo(q[0], q[1]); else P[w].moveTo(q[0], q[1]); }
+      last = q;
+    }
+    const b = skyCore.body(k, now, v.lat, v.lon, v.eye);
+    for (const i of [0, 1]) { g.globalAlpha = i || !(b.h > -4) ? 1 : 0.4; g.strokeStyle = 'rgba(20,30,40,.45)'; g.lineWidth = 3.6; g.stroke(P[i]); g.strokeStyle = `rgb(${c})`; g.lineWidth = 1.8; g.stroke(P[i]); }
+    g.globalAlpha = 1;
+    const q = cut && b.alt + b.sd <= skyCore.over(v.sky, b.az) ? null : proj(b.az, b.alt); if (!q) continue;
+    const r = Math.max(9, b.sd * pd);         // 本当の大きさは小さすぎるので、拡大するまでは大きめに描く
+    if (k === 'sun') {
+      g.fillStyle = `rgba(${c},.3)`; g.beginPath(); g.arc(q[0], q[1], r * 1.8, 0, 7); g.fill();
+      g.fillStyle = `rgb(${c})`; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); g.stroke();
+    } else panoMoon(g, q[0], q[1], r, skyCore.phase(now, v.lat, v.lon));
+  }
+  g.restore();
+}
+// 月の形。明るい側を太陽の方へ向ける
+function panoMoon(g, x, y, r, ph) {
+  g.save(); g.translate(x, y); g.rotate((ph.tilt - 90) * Math.PI / 180);
+  g.fillStyle = 'rgba(58,72,92,.92)'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.strokeStyle = `rgb(${PANO_MOON_RGB})`; g.lineWidth = 1.2; g.stroke();
+  g.fillStyle = '#fdf8e4'; g.beginPath(); g.arc(0, 0, r, -Math.PI / 2, Math.PI / 2); g.ellipse(0, 0, r * Math.abs(1 - 2 * ph.k), r, 0, Math.PI / 2, -Math.PI / 2, ph.k < 0.5); g.closePath(); g.fill();
+  g.restore();
+}
+const panoEvText = (e, day) => (e.t < day ? '前日 ' : e.t >= day + skyCore.DAY ? '翌 ' : '') + panoHm(e.t);
+// 稜線から出る・隠れる所の矢印と時刻。重なるときは、最初に出る・最後に隠れるを優先
+function panoDrawTimes(g, v, proj) {
+  const T = panoTracks(v), all = [], used = []; panoState.times = [];
+  for (const [k, c] of [['sun', PANO_SUN_RGB], ['moon', PANO_MOON_RGB]]) { const main = skyCore.tidy(T[k].ev, 90 * 60000, true); for (const e of T[k].ev) all.push({ e, k, c, main: main.includes(e) ? 0 : 1 }); }
+  g.save(); g.font = '700 13px sans-serif'; g.textAlign = 'center';
+  for (const { e, k, c } of all.sort((a, b) => a.main - b.main)) {
+    const q = proj(e.az, e.alt); if (!q) continue;
+    const s = panoEvText(e, T.day), w = g.measureText(s).width / 2 + 6, [x, y] = q;
+    if (used.some(u => Math.abs(u[0] - x) < u[2] + w && Math.abs(u[1] - y) < 20)) continue;
+    used.push([x, y, w]); panoState.times.push({ k, up: e.up, s });
+    g.fillStyle = 'rgba(20,24,28,.82)'; g.fillRect(x - w, y - 39, w * 2, 19); g.fillStyle = `rgb(${c})`; g.fillText(s, x, y - 25);
+    g.beginPath(); g.moveTo(x - 5, y - 12); g.lineTo(x + 5, y - 12); g.lineTo(x, y - 2); g.closePath(); g.fill(); g.fillRect(x - 1, y - 20, 2, 9);
+  }
+  g.restore();
+}
+// 足元の行：時刻のつまみと、その日の出る・隠れる時刻
+function panoSunPaint() {
+  const $ = id => document.getElementById(id), on = panoState.sun, v = panoState.view;
+  $('pano-sun').classList.toggle('up', on); $('pano-sun').setAttribute('aria-pressed', String(on)); $('pano-time').hidden = !on; $('pano-sun-note').hidden = !on;
+  if (!on) return;
+  const t = panoTime(), day = skyCore.dayOf(t), iso = new Date(t + skyCore.JST).toISOString(), m = Math.floor((t - day) / 60000);
+  if ($('pano-date').value !== iso.slice(0, 10)) $('pano-date').value = iso.slice(0, 10);
+  if (+$('pano-range').value !== m) $('pano-range').value = m;
+  $('pano-clock').textContent = panoHm(t); $('pano-range').setAttribute('aria-valuetext', panoHm(t));
+  $('pano-now').classList.toggle('active', panoState.sunT === null); $('pano-now').setAttribute('aria-pressed', String(panoState.sunT === null));
+  const T = v && panoTracks(v), moon = v ? [...'🌑🌒🌓🌔🌕🌖🌗🌘'][Math.round(skyCore.phase(t, v.lat, v.lon).age / 45) % 8] : '🌙';
+  for (const [k, icon] of [['sun', '☀'], ['moon', moon]]) {
+    const ev = T ? skyCore.tidy(T[k].ev, 90 * 60000, true).filter(e => e.t >= day && e.t < day + skyCore.DAY) : [];
+    $('pano-' + k + '-go').textContent = icon + ' ' + (!T ? '…' : ev.length ? ev.map(e => `${e.up ? '出' : '入'} ${panoHm(e.t)}`).join('・') : T[k].pts.some(p => p.t >= day && p.t < day + skyCore.DAY && p.f > 0) ? '一日中見える' : '稜線の上に出ない');
+  }
+}
+function panoSunToggle() {
+  panoState.sun = !panoState.sun; try { localStorage.setItem(PANO_SUN_KEY, panoState.sun ? '1' : '0'); } catch (e) { /* 覚えられなくても動く */ }
+  panoPaint(); panoDraw();
+}
+function panoSetTime(t) { panoState.sunT = t; panoSunPaint(); panoDraw(); }
+const panoSetMin = m => panoSetTime(skyCore.dayOf(panoTime()) + m * 60000);
+function panoSetDate(s) { const d = Date.parse(s + 'T00:00:00+09:00'), t = panoTime(); if (Number.isFinite(d)) panoSetTime(d + t - skyCore.dayOf(t)); else panoSunPaint(); }     // 日付を消されたら元のまま
+// 太陽・月の方を向く。カメラでは端末の向きが決めるので、何もしない
+function panoFace(k) {
+  if (panoCam.on || !panoState.view) return;
+  const v = panoState.view, b = skyCore.body(k, panoTime(), v.lat, v.lon, v.eye), H = document.getElementById('pano-cv').clientHeight, px = document.getElementById('pano-cv').clientWidth / panoState.fov;
+  panoState.az = b.az; panoState.turn = false; panoState.tilt = Math.min(40, Math.max(0, b.alt - H * 0.4 / px));     // 高い所にあれば、見える所まで上を向く
+  panoPaint(); panoDraw();
+}
+function panoClock(on) {
+  clearInterval(panoSunTimer); panoSunTimer = 0;
+  if (on) panoSunTimer = setInterval(() => { if (!document.hidden && panoState.sun && panoState.sunT === null) { panoSunPaint(); panoDraw(); } }, 30000);
 }
 
 /* ---- カメラの映像に重ねる（v4.212.0） ----
@@ -21940,12 +22147,14 @@ function panoDrawCam(g, W, H, v) {
   const P = (a, e) => panoProject(panoWrap(a - az), e, alt, f), st = 360 / v.n, i0 = Math.floor((az - half) / st), m = Math.ceil(2 * half / st);
   panoState.shown = [];
   g.save(); g.translate(W / 2, H / 2); g.rotate(panoCam.roll * Math.PI / 180);
+  if (panoState.sun) panoDrawSky(g, v, P, true, f * Math.PI / 180);
   panoRidges(g, v, i0, m, 'rgba(255,255,255,', 1.5, P, Infinity);
   if (panoState.xray) panoHidden(g, v, i0, m, 'rgba(255,235,150,.9)', P, f * Math.PI / 180);
   if (panoState.trails && v.trail) panoDrawTrail(g, v, P);
   const cand = panoNames().map(p => ({ p, q: P(p.az, p.a), s: panoRank(p) })).filter(o => o.q && Math.abs(o.q[0]) < W / 2 + 20 && Math.abs(o.q[1]) < H / 2 + 40).sort((a, b) => b.s - a.s), used = [];
   const base = Math.max(150 - H / 2, Math.min(...cand.map(o => o.q[1])) - 40);
   for (const { p, q } of cand) { const lx = panoSlot(used, q[0], p, 27); if (lx === null) continue; used.push(lx); panoState.shown.push(p.name); panoLabel(g, q[0], q[1], base, p, lx); }
+  if (panoState.sun) panoDrawTimes(g, v, P);
   g.restore();
 }
 function panoPaint() {
@@ -21966,6 +22175,7 @@ function panoPaint() {
   $('pano-go').hidden = !panoState.pick; $('pano-go').textContent = panoState.pick ? `⛰ ${panoName(panoState.pick)}へ移る` : '';
   $('pano-back').hidden = !last; $('pano-back').textContent = last ? `↩ ${last.name}へ戻る` : '';
   $('pano-at').textContent = v ? `${panoState.name}・標高 ${Math.round(panoState.ground)}m` : '';
+  panoSunPaint();
 }
 function panoZoom(k) {
   if (panoCam.on) {                           // 映像は動かさず、線の幅を映像に合わせる
