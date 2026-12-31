@@ -311,6 +311,25 @@ if (opened.map) {
   ok(osm.peaks && Math.abs(osm.terrain - 1.6) < 1e-6, '★★OSM に替えても山名と高さの強調は残る', osm);
   ok(/OpenFreeMap/.test(osm.foot) && !/航空写真/.test(osm.foot) && osm.links.some(h => /openmaptiles\.org/.test(h)) && osm.links.some(h => /openstreetmap\.org\/copyright/.test(h)), '★★出典を出す（OpenMapTiles・OpenStreetMap へのリンク）', osm);
   ok(osm.saved === true, '★OSM を選んだことを端末に覚える', osm);
+  // 施設を押すと、地形の上の吹き出しに Google マップへのリンクが出る（v4.235.0・#210）
+  const tapPoi = async (layer, name) => { const q = await page.evaluate(([layer, name]) => { const m = map3dState.map, f = m.queryRenderedFeatures({ layers: [layer] }).find(f => f.properties.name === name); if (!f) return null;
+    const a = m.project(f.geometry.coordinates), r = m.getCanvas().getBoundingClientRect(); return { x: r.x + a.x, y: r.y + a.y, at: f.geometry.coordinates }; }, [layer, name]);
+    if (q) await page.mouse.click(q.x, q.y);
+    return q; };
+  const nReq = reqs.filter(u => /google/.test(u)).length, was = await page.evaluate(() => [state.lat, state.lon].join()), at = await tapPoi('o-poi', 'テスト駐車場');
+  const spot = await page.evaluate(() => { const e = document.querySelector('.maplibregl-popup'), as = e ? [...e.querySelectorAll('.map3d-spot a')] : []; return { n: document.querySelectorAll('.maplibregl-popup').length, t: e && e.innerText, href: as.map(a => a.href),
+    hit: as.every(a => { const b = a.getBoundingClientRect(); return b.height >= 44 && b.left >= 0 && b.right <= innerWidth && document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === a; }) }; });
+  ok(at && spot.n === 1 && /テスト駐車場/.test(spot.t) && /駐車場・© OpenStreetMap/.test(spot.t), '★★施設を押すと名前の吹き出しが出る', { at, spot });
+  const ll = at ? `${at.at[1].toFixed(6)},${at.at[0].toFixed(6)}` : '';
+  ok(spot.href[0] === `https://www.google.com/maps/search/${encodeURIComponent('テスト駐車場')}/@${ll},18z` && spot.href[1] === `https://www.google.com/maps/dir/?api=1&destination=${ll}&travelmode=driving` && spot.hit, '★★Google マップとナビのリンクが、その場所を指し、押せる', spot);
+  ok(reqs.filter(u => /google/.test(u)).length === nReq && await page.evaluate(() => [state.lat, state.lon].join()) === was, '★★リンクを押すまで Google へ取りに行かない・選択地点は変えない');
+  const leave = await page.evaluate(() => { const c = window.confirm, run = recState.running, a = document.querySelector('.map3d-spot a'); let asked = 0, went; window.confirm = () => { asked++; return false; }; recState.running = true;
+    const h = e => { went = !e.defaultPrevented; e.preventDefault(); }; document.addEventListener('click', h); a.click(); document.removeEventListener('click', h); recState.running = run; window.confirm = c; return { asked, went }; });
+  ok(leave.asked === 1 && leave.went === false, '★★記録中は、Google マップへ移る前に確かめる', leave);
+  ok(await page.evaluate(() => { map3dShowSpot({ layer: { id: 'o-poi' }, properties: { class: 'fuel' }, geometry: { coordinates: map3dState.map.getCenter().toArray() } }); const e = document.querySelector('.map3d-spot'); return document.querySelectorAll('.maplibregl-popup').length === 1 && e.querySelector('b').textContent === 'ガソリンスタンド' && /maps\/search\/\?api=1&query=[\d.]+,[\d.]+$/.test(e.querySelector('a').href); }), '★★名前の無い施設は、種類の名前を出し、座標だけで開く・吹き出しは1つ');
+  ok(await page.evaluate(() => { const has = k => MAP3D_KIND[k]; return Object.keys(MAP3D_POI).every(has); }), '★どの種類の施設にも日本語の種類名がある');
+  await page.evaluate(() => { const b = document.querySelector('.maplibregl-popup-close-button'); if (b) b.click(); });
+  ok(await page.evaluate(() => !document.querySelector('.maplibregl-popup')), '★✕ で吹き出しを閉じる');
   // 温泉（data/poi.json から）・絵柄・源の分け方・空（v4.204.0・ADR-0023）
   const st = await page.evaluate(() => { const m = map3dState.map, y = m.getStyle(); return {
     onsen: m.getSource('onsen') ? m.querySourceFeatures('onsen').map(f => f.properties.name) : null,
