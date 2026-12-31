@@ -78,11 +78,12 @@ const n0 = reqs.length; await page.evaluate(() => write(COUNT_LS, JSON.stringify
 await page.click('#forget'); await go(); ok(await page.inputValue('#key') === '' && !(await page.evaluate(() => localStorage.getItem('gmapTrial.key'))), '★★「キーを消す」で端末から消える');
 /* ---- 本体の 🏪 から開く（v4.234.0・ADR-0033）。本体も中身も本物、Google だけ作り物。位置とルートは作り物 ---- */
 const V = f => fs.readFileSync(path.join(ROOT, 'vendor', f), 'utf8');
-const ctx2 = await browser.newContext({ viewport: { width: 390, height: 800 } }), app = await ctx2.newPage(); let g2 = 0, serve = 'ok';
+const ctx2 = await browser.newContext({ viewport: { width: 390, height: 800 } }), app = await ctx2.newPage(); let g2 = 0, navs = 0, serve = 'ok';
 app.on('pageerror', e => errors.push('app: ' + e.message)); app.on('dialog', d => d.dismiss().catch(() => {}));
 await ctx2.route('**/*', r => { const q = r.request(), u = q.url();
   if (u === 'https://sotoki.test/') return r.fulfill({ contentType: 'text/html', body: APP });
-  if (u === 'https://sotoki.test/gmap_trial.html') return serve === 'gone' || (serve === 'second' && q.isNavigationRequest()) ? r.fulfill({ contentType: 'text/html', body: '<title>別のページ</title>' }) : r.fulfill({ contentType: 'text/html', body: HTML });
+  if (u === 'https://sotoki.test/gmap_trial.html' && q.isNavigationRequest()) navs++;
+  if (u === 'https://sotoki.test/gmap_trial.html') return serve === 'gone' || (serve === 'second' && q.isNavigationRequest()) ? r.fulfill({ contentType: 'text/html', body: APP }) : r.fulfill({ contentType: 'text/html', body: HTML });
   if (u.startsWith('https://maps.googleapis.com/')) { g2++; return r.fulfill({ contentType: 'text/javascript', body: GOOGLE }); }
   if (u.includes('uPlot.iife.min.js')) return r.fulfill({ contentType: 'text/javascript', body: V('uPlot.iife.min.js') });
   if (/leaflet\/leaflet\.(js|css)$/.test(u)) return r.fulfill({ contentType: u.endsWith('js') ? 'text/javascript' : 'text/css', body: V('leaflet/' + u.split('/').pop()) });
@@ -92,10 +93,10 @@ await app.goto('https://sotoki.test/'); await app.evaluate(() => localStorage.se
 await app.evaluate(async () => { openMap(); await new Promise(r => setTimeout(r, 400)); document.documentElement.style.setProperty('--sa-top', '47px');
   window.readDemElevation = async (la, lo) => { window.__elev = [la, lo]; return 812.4; };
   leafletMap.setView([36.812, 138.912], 15, { animate: false });
-  gpxState.routes = [{ id: 'a', show: true, color: '#0288d1', lat: [36.8, 36.81, 36.82, 36.83], lon: [138.9, 138.9, 138.91, 138.91], seg: [0, 2], wpts: [] }, { id: 'b', show: false, color: '#000', lat: [36, 37], lon: [138, 139], seg: [0], wpts: [] }]; });
+  gpxState.routes = [{ id: 'a', show: true, color: '#0288d1', lat: [36.8, 36.81, 36.82, 36.83], lon: [138.9, 138.9, 138.91, 138.91], seg: [0, 2], ele: [0, 1, 2, 3], rev: false, wpts: [] }, { id: 'b', show: false, color: '#000', lat: [36, 37], lon: [138, 139], seg: [0], ele: [0, 1], rev: false, wpts: [] }]; });
 const inner = () => app.frames().find(f => f.url().endsWith('/gmap_trial.html')), msg2 = () => app.textContent('#gmap-msg');
 await ctx2.setOffline(true); await app.click('#btn-gmap'); ok(/圏外/.test(await msg2()) && !(await app.$('#gmap-overlay iframe')), '★★圏外では中を読まない（sw.js が本体を返し、二重に動くため）', await msg2()); await app.click('#btn-gmap-close'); await ctx2.setOffline(false);
-for (const how of ['gone', 'second']) { serve = how; await app.click('#btn-gmap'); await app.waitForFunction(() => /読み込めませんでした/.test(document.getElementById('gmap-msg').textContent)); ok(!(await app.$('#gmap-overlay iframe')), '★★違うページが返ったら捨てる', how); await app.click('#btn-gmap-close'); }
+for (const how of ['gone', 'second']) { serve = how; await app.click('#btn-gmap'); await app.waitForFunction(() => /読み込めませんでした/.test(document.getElementById('gmap-msg').textContent)); ok(!(await app.$('#gmap-overlay iframe')), '★★本体が返ったら捨てる', how); if (how === 'gone') ok(navs === 0, '★★本体が返ると分かったら、iframe を作らない（中で二重に動かさない）', navs); await app.click('#btn-gmap-close'); }
 serve = 'ok'; await app.click('#btn-gmap'); await app.waitForFunction(() => { const f = document.querySelector('#gmap-overlay iframe'); return f && f.contentWindow.gmapSync; });
 let f2 = inner(); ok(g2 === 0 && await f2.isVisible('#start'), '★★キーが無ければ、入れる画面を出し、Google へは取りに行かない', g2);
 await f2.fill('#key', KEY); await f2.click('#open'); await f2.waitForFunction(() => window.__g); await f2.evaluate(() => { __g.L.idle(); say('試しの知らせ'); }); await app.waitForTimeout(100);
@@ -111,7 +112,9 @@ await f2.evaluate(() => { say(''); __g.L.click({ placeId: 'p1', latLng: { lat: (
 ok(await f2.getAttribute('#see', 'href') === 'https://www.google.com/maps/search/?api=1&query=36.900000,139.800000&query_place_id=p1' && await f2.isVisible('#see'), '★★押した店を Google マップで開ける');
 await app.screenshot({ path: path.join(ROOT, 'tests/smoke_gmaptrial_app.png') });
 await app.evaluate(() => { recState.running = true; }); const pages = ctx2.pages().length; await f2.click('#see'); await app.waitForTimeout(200); ok(ctx2.pages().length === pages, '★記録中は、外へ出る前に確かめる'); await app.evaluate(() => { recState.running = false; });
-await f2.evaluate(() => { __g.center = { lat: 1, lng: 1 }; }); await app.click('#btn-gmap-close'); ok(!(await app.isVisible('#gmap-overlay')) && await app.isVisible('#map') && !(await app.evaluate(() => document.documentElement.classList.contains('gmap-on'))), '★閉じると、本体の地図に戻る');
+await f2.evaluate(() => { __g.center = { lat: 1, lng: 1 }; }); for (const [width, height] of [[800, 390], [390, 800]]) { await app.setViewportSize({ width, height }); await app.waitForTimeout(500); }
+ok(await inner().evaluate(() => __g.center.lat) === 1, '★★画面を回しても、見ている場所が動かない');
+await app.click('#btn-gmap-close'); ok(!(await app.isVisible('#gmap-overlay')) && await app.isVisible('#map') && !(await app.evaluate(() => document.documentElement.classList.contains('gmap-on'))), '★閉じると、本体の地図に戻る');
 await app.click('#btn-gmap'); await app.waitForTimeout(100); ok(await inner().evaluate(() => __g.center.lat) === 1 && g2 === 1, '★★開き直しても、読み込みの回数が増えない。本体を動かしていなければ、さっき見ていた所のまま', g2);
 await app.click('#btn-gmap-close'); await app.evaluate(() => { gpxState.routes = []; leafletMap.setView([36.7, 138.8], 13, { animate: false }); }); await app.click('#btn-gmap'); await app.waitForTimeout(100);
 ok(await inner().evaluate(() => Math.abs(__g.center.lat - 36.7) < 0.001 && __g.zoom === 13 && __g.lines.size === 0) && g2 === 1, '★★本体を動かして開き直すと、その場所・ルートになる（回数は増えない）', g2);

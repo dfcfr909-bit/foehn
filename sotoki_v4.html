@@ -16026,8 +16026,8 @@ async function openGmapView() {
   if (navigator.onLine === false) { gmapViewMsg('圏外です。Google の地図は、電波のある所でだけ使えます'); return; }
   const run = ++gmapRun, bad = '地図の画面を読み込めませんでした。電波を確かめて、閉じてからもう一度押してください';
   gmapViewMsg('読み込み中…');
-  let ok = false;
-  try { const r = await fetch('gmap_trial.html', { headers: { Accept: 'text/html' } }); ok = r.ok && (await r.text()).includes('window.gmapSync'); } catch (e) { /* 下で知らせる */ }
+  let ok = false;   // ⚠ 見分ける文字は、この本体に現れない形にする（正規表現の \. があるので、この行には一致しない）
+  try { const r = await fetch('gmap_trial.html', { headers: { Accept: 'text/html' } }); ok = r.ok && /window\.gmapSync = gmapSync/.test(await r.text()); } catch (e) { /* 下で知らせる */ }
   if (run !== gmapRun) return;              // 待つ間に閉じた
   if (!ok) { gmapViewMsg(bad); return; }
   const f = document.createElement('iframe');
@@ -16039,7 +16039,7 @@ function closeGmapView() {
   if (!gmapFrame) gmapRun++;                // 確かめている途中なら、やめる
   document.getElementById('gmap-overlay').classList.remove('open'); document.documentElement.classList.remove('gmap-on');
 }
-window.addEventListener('resize', () => { if (gmapFrame && document.getElementById('gmap-overlay').classList.contains('open')) setTimeout(() => { const w = gmapFrame && gmapFrame.contentWindow; if (w && w.gmapSync) w.gmapSync(); }, 300); });
+window.addEventListener('resize', () => { if (gmapFrame && document.getElementById('gmap-overlay').classList.contains('open')) setTimeout(() => { const w = gmapFrame && gmapFrame.contentWindow; if (w && w.gmapSync) w.gmapSync(true); }, 300); });
 
 /* 一瞬でジャンプせず、なめらかに寄っていく。
    どこからどこへ動いたのかが分かるようにするため（v4.51.0）。 */

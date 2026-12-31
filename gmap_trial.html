@@ -148,14 +148,15 @@ const mapsUrl = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=$
 
 /* 本体の中で開いているとき、その窓口（同じサイトなので直接呼べる）。単独なら null */
 const host = (() => { try { return parent !== window && parent.gmapHost || null; } catch (e) { return null; } })();
-let hostKey = '', lines = [];
-// 本体がこの画面を出すたびに呼ぶ。余白・ルートの線を合わせ、本体の地図が前に開いたときから動いていれば、そこへ移る
-function gmapSync() {
+let hostAt = null, lines = [];
+// 本体がこの画面を出すたびに呼ぶ（画面を回したときは padsOnly＝余白だけ。見ている場所は動かさない）。余白・ルートの線を合わせ、本体の地図が前に開いたときから動いていれば、そこへ移る
+function gmapSync(padsOnly) {
   if (!host) return;
   for (const [k, v] of Object.entries(host.pads())) document.documentElement.style.setProperty(k, v + 'px');
-  if (!map) return;
-  const v = host.view(), k = [v.lat.toFixed(5), v.lng.toFixed(5), v.zoom].join();
-  if (k !== hostKey) { hostKey = k; map.setCenter({ lat: v.lat, lng: v.lng }); map.setZoom(v.zoom); }
+  if (!map || padsOnly) return;
+  // 画面を回すと本体の中心は画素の丸めで少しずれる。8画素までは動いていないとみなす
+  const v = host.view(), d = 8 * 360 / (256 * 2 ** v.zoom), a = hostAt;
+  if (!a || a.zoom !== v.zoom || Math.abs(a.lat - v.lat) > d || Math.abs(a.lng - v.lng) > d) { hostAt = v; map.setCenter({ lat: v.lat, lng: v.lng }); map.setZoom(v.zoom); }
   lines.forEach(l => l.setMap(null)); lines = [];
   for (const r of host.routes()) for (const seg of r.segs) {
     const path = seg.map(p => ({ lat: p[0], lng: p[1] }));
