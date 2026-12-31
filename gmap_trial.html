@@ -37,13 +37,15 @@ button[aria-pressed=true], .main { background: #1a73e8; color: #fff; border-colo
 #note { padding: 0 10px calc(6px + env(safe-area-inset-bottom)); font-size: 11px; line-height: 1.5; color: #555; flex-shrink: 0; }
 #msg { padding: 8px 12px; background: #fff3cd; font-size: 13px; line-height: 1.6; flex-shrink: 0; }
 #go { display: flex; align-items: center; justify-content: center; margin: 4px 8px 6px; flex-shrink: 0; min-height: 44px; padding: 0 14px; border-radius: 10px; background: #1a73e8; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; }
+  #bottom { flex-wrap: wrap; overflow: visible; }
+  #op { flex: 1 1 100%; min-width: 0; margin: 0; }   /* 濃さのつまみは独立した段に（右へはみ出して見えなくなっていた） */
 </style>
 </head>
 <body>
 <div id="msg" role="status" hidden></div>
 <main id="start">
   <h1>Google 地図の試作</h1>
-  <p>Google の地図の上に、傾斜の色分けや CS立体図を重ねて試すページです。ナギナビの本体の画面は変わりません。</p>
+  <p>Google の地図の上に起伏や傾斜の図を重ね、店や駐車場の印が見えるかを試すページです。ナギナビの本体の画面は変わりません。</p>
   <label for="key">Google の API キー（デモキー）</label>
   <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…">
   <div class="row">
@@ -69,6 +71,9 @@ button[aria-pressed=true], .main { background: #1a73e8; color: #fff; border-colo
   </div>
   <div id="map"></div>
   <div class="bar" id="bottom">
+    <button id="labels" aria-pressed="true">印を上に</button>
+    <button data-ov="hill" aria-pressed="true">起伏</button>
+    <button data-ov="relief" aria-pressed="false">標高の色</button>
     <button data-ov="slope" aria-pressed="false">傾斜</button>
     <button data-ov="cs" aria-pressed="false">CS（栃木）</button>
     <input id="op" type="range" min="10" max="100" step="5" value="60" aria-label="重ねた図の濃さ">
@@ -83,6 +88,8 @@ const $ = id => document.getElementById(id);
 // 重ねる図。URL・縮尺・範囲は本体の MAP_OVERLAYS と同じ（試作なので書き写している。ずれは smoke_gmaptrial が見る）
 // ⚠ 地理院の標準地図など、それ自体が1枚の地図になるものは足さない（規約 3.2.3(e)：Google 以外の地図と一緒に・近くで使わない）
 const OVERLAYS = {
+  hill:   { name: '起伏', url: 'https://cyberjapandata.gsi.go.jp/xyz/hillshademap/{z}/{x}/{y}.png', min: 2, max: 16, credit: '地理院タイル（陰影起伏図）', link: 'https://maps.gsi.go.jp/development/ichiran.html' },
+  relief: { name: '標高の色', url: 'https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png', min: 5, max: 15, credit: '地理院タイル（色別標高図）', link: 'https://maps.gsi.go.jp/development/ichiran.html' },
   slope: { name: '傾斜', url: 'https://cyberjapandata.gsi.go.jp/xyz/slopemap/{z}/{x}/{y}.png', min: 3, max: 15, credit: '地理院タイル（傾斜量図）', link: 'https://maps.gsi.go.jp/development/ichiran.html' },
   cs:    { name: 'CS（栃木）', url: 'https://rinya-tochigi.geospatial.jp/2023/rinya/tile/csmap/{z}/{x}/{y}.png', min: 8, max: 18, credit: '栃木県森林資源データ（2021〜2022年度計測）を加工して作成',
            bounds: [36.15, 139.28, 37.20, 140.34] },
@@ -114,35 +121,61 @@ function startPos() {
 }
 
 let map = null, traffic = null, pin = null, me = null;
-const on = [];   // 重ねている図の id（下から順）
+const on = ['hill'];   // 重ねている図の id（下から順）。開いたときから起伏を重ねる
+let labels = null, labelsOn = true;   // 店・駐車場・道の名前だけの層。図の上に重ねる（Google の StyledMapType で、地面を消したもの）
 function paintNote() {
   const z = map ? map.getZoom() : 0;
-  const out = on.map(id => OVERLAYS[id]).filter(o => z < o.min || z > o.max).map(o => `「${o.name}」はこの縮尺では出ません`);
+  const out = on.map(id => OVERLAYS[id]).filter(o => z < o.min).map(o => `「${o.name}」はこの縮尺では出ません`);
   const credits = on.map(id => { const o = OVERLAYS[id]; if (!o.link) return o.credit;
     const a = document.createElement('a'); a.href = o.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = o.credit; return a; });
-  $('note').replaceChildren(...[...out, ...credits, '地図を押すと、そこへのナビを Google マップで開けます'].flatMap((x, i) => (i ? ['・', x] : [x])));
+  $('note').replaceChildren(...[...out, ...credits, '店や駐車場の印を押すと名前が出ます（拡大すると印が増えます）', '地図を押すと、そこへのナビを Google マップで開けます'].flatMap((x, i) => (i ? ['・', x] : [x])));
+}
+/* 図1つぶんの層（Google の MapType の形）。店の印がよく出る縮尺（17〜19）では地理院の図の用意が無いので、いちばん細かい図を引き伸ばす。
+   ⚠ ImageMapType は引き伸ばせず、拡大すると図が消える */
+function overlayType(o) {
+  const tiles = new Set();
+  return { name: o.name, tileSize: new google.maps.Size(256, 256), minZoom: 0, maxZoom: 19,   // 19 より拡大すると、引き伸ばした1枚が大きくなりすぎる（地図の側も 19 まで）
+    getTile(c, z, doc) {
+      const k = Math.max(0, z - o.max), n = 2 ** k, u = tileUrl(o, Math.floor(c.x / n), Math.floor(c.y / n), z - k), d = doc.createElement('div');
+      d.style.cssText = 'width:256px;height:256px;overflow:hidden;position:relative;pointer-events:none';
+      if (u) {
+        const i = doc.createElement('img'), m = v => ((v % n) + n) % n;
+        i.alt = ''; i.src = u; i.onerror = () => i.remove();
+        i.style.cssText = `position:absolute;max-width:none;width:${256 * n}px;height:${256 * n}px;left:${-256 * m(c.x)}px;top:${-256 * m(c.y)}px`;
+        d.appendChild(i);
+      }
+      d.style.opacity = $('op').value / 100; tiles.add(d); return d;
+    },
+    releaseTile(d) { tiles.delete(d); },
+    setOpacity(v) { for (const d of tiles) d.style.opacity = v; } };
 }
 function syncOverlays() {
   map.overlayMapTypes.clear();
   for (const id of on) {
     const o = OVERLAYS[id];
-    map.overlayMapTypes.push(new google.maps.ImageMapType({ name: o.name, tileSize: new google.maps.Size(256, 256), minZoom: o.min, maxZoom: o.max,
-      opacity: $('op').value / 100, getTileUrl: (c, z) => tileUrl(o, c.x, c.y, z) }));
+    map.overlayMapTypes.push(overlayType(o));
+  }
+  /* ⚠ Google の地図の印は、重ねた図の下に隠れるおそれがある。印と文字だけの Google の層を、いちばん上に置く。
+     これが iPhone で効くかを見るのが、この試作の目的（2026-12-31・#210）。効かなければ、図を薄くして透かす */
+  if (labelsOn && on.length) {
+    if (!labels) labels = new google.maps.StyledMapType([{ elementType: 'geometry', stylers: [{ visibility: 'off' }] }], { name: '印' });
+    map.overlayMapTypes.push(labels);
   }
   paintNote();
 }
-function setPin(latLng) {
+function setPin(latLng, placeId) {
   if (!pin) pin = new google.maps.Marker({ map });
   pin.setPosition(latLng);
-  $('go').href = navUrl(latLng.lat(), latLng.lng()); $('go').hidden = false;
+  $('go').href = navUrl(latLng.lat(), latLng.lng()) + (placeId ? '&destination_place_id=' + encodeURIComponent(placeId) : ''); $('go').hidden = false;
 }
 // Google の読み込みが終わると呼ばれる
 window.gmapReady = () => {
   say(''); $('start').hidden = true; $('app').hidden = false;
-  map = new google.maps.Map($('map'), { center: startPos(), zoom: 13, mapTypeId: 'roadmap', gestureHandling: 'greedy', mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
-  map.addListener('click', e => { if (e.latLng) setPin(e.latLng); });
+  map = new google.maps.Map($('map'), { center: startPos(), zoom: 16, maxZoom: 19, mapTypeId: 'roadmap', gestureHandling: 'greedy', clickableIcons: true, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
+  // 店や駐車場の印を押すと、名前の吹き出しは Google の地図が自分で出す（こちらでは止めない・名前も読み取らない）。placeId は印を押したときだけ付く
+  map.addListener('click', e => { if (e.latLng) setPin(e.latLng, e.placeId); });
   map.addListener('zoom_changed', paintNote);
-  paintNote();
+  syncOverlays();
 };
 // キーが違う・使えないとき Google が呼ぶ
 window.gm_authFailure = () => { $('app').hidden = true; $('start').hidden = false; say('Google がキーを受け付けませんでした。キーの写し間違いか、このキーで使えない設定です。直して「地図を開く」を押すと画面を読み直すので、もう一度押してください'); reloadNext = true; $('open').disabled = false; };
@@ -173,7 +206,8 @@ document.querySelectorAll('[data-ov]').forEach(b => b.onclick = () => {
   if (i < 0) on.push(b.dataset.ov); else on.splice(i, 1);
   b.setAttribute('aria-pressed', String(i < 0)); syncOverlays();
 });
-$('op').oninput = () => { if (map) map.overlayMapTypes.forEach(t => t.setOpacity($('op').value / 100)); };
+$('labels').onclick = () => { labelsOn = !labelsOn; $('labels').setAttribute('aria-pressed', String(labelsOn)); syncOverlays(); };
+$('op').oninput = () => { if (map) map.overlayMapTypes.forEach(t => { if (t !== labels) t.setOpacity($('op').value / 100); }); };
 $('traffic').onclick = () => {
   if (!traffic) traffic = new google.maps.TrafficLayer();
   const show = !traffic.getMap(); traffic.setMap(show ? map : null); $('traffic').setAttribute('aria-pressed', String(show));
