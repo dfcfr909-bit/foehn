@@ -2314,7 +2314,9 @@ html, body {
    ⚠ 3D のように下へ伸ばさない（--map3d-gap）：伸ばした所は端末に切られることがあり、下の端にある Google のロゴと出典が隠れる */
 #gmap-overlay { position: fixed; inset: 0; z-index: 110; background: #cfd8cf; display: none; }
 #gmap-overlay.open { display: block; }
-#gmap-overlay iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+/* iPhone のホーム画面アプリの下の余り（3D と同じ --map3d-gap・実機で描けることを確認ずみ）へ伸ばす。⚠ 下端から 24px は残す：画面の角の丸みで Google のロゴが欠けないように（隠すと規約違反） */
+#gmap-overlay iframe { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% + max(0px, var(--map3d-gap, 0px) - 24px)); border: 0; }
+html.gmap-on { height: calc(100% + var(--map3d-gap, 0px)); }
 #gmap-msg { position: absolute; left: 24px; right: 24px; top: 40%; text-align: center; font-size: 14px; line-height: 1.7; color: #1d2a33; }
 #btn-gmap-close { position: absolute; z-index: 2; left: calc(8px + var(--sa-left)); top: calc(6px + var(--sa-top)); font-size: 18px; }
 html.gmap-on, html.gmap-on body { background: #cfd8cf; }
@@ -3011,7 +3013,7 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.235.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.236.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -16024,12 +16026,20 @@ window.gmapHost = {
   routes() { return (gpxState.routes || []).filter(r => r.show || (gpxNav.on && gpxNav.id === r.id)).map(r => ({ color: r.color, segs: gpxSegments(r) })); },
   elev: (lat, lon) => readDemElevation(lat, lon),
   leaveOk: () => gmapsLeaveOk(),
+  // その場所を 3D で開く（中の画面は openMap3d が捨てるので、押した処理が終わってから）。追跡中でも、現在地でなく見ていた所を出す
+  open3d(lat, lng, zoom) { setTimeout(async () => {
+    closeGmapView();
+    if (leafletMap) leafletMap.setView([lat, lng], zoom, { animate: false });
+    await openMap3d();
+    const m = map3dState.map;
+    if (m && map3dState.follow) { map3dSetFollow(false); m.stop(); m.jumpTo({ center: [lng, lat], zoom: Math.max(0, zoom - 1), bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } }); }
+  }); },
 };
 function gmapViewMsg(t) { document.getElementById('gmap-msg').textContent = t || ''; }
 function dropGmapView() { gmapRun++; if (gmapFrame) { gmapFrame.remove(); gmapFrame = null; } }
 async function openGmapView() {
   const ov = document.getElementById('gmap-overlay');
-  ov.classList.add('open'); document.documentElement.classList.add('gmap-on');
+  map3dFitScreen(); ov.classList.add('open'); document.documentElement.classList.add('gmap-on');
   if (gmapFrame) { const w = gmapFrame.contentWindow; if (w && w.gmapSync) w.gmapSync(); return; }
   if (navigator.onLine === false) { gmapViewMsg('圏外です。Google の地図は、電波のある所でだけ使えます'); return; }
   const run = ++gmapRun, bad = '地図の画面を読み込めませんでした。電波を確かめて、閉じてからもう一度押してください';
@@ -16047,7 +16057,7 @@ function closeGmapView() {
   if (!gmapFrame) gmapRun++;                // 確かめている途中なら、やめる
   document.getElementById('gmap-overlay').classList.remove('open'); document.documentElement.classList.remove('gmap-on');
 }
-window.addEventListener('resize', () => { if (gmapFrame && document.getElementById('gmap-overlay').classList.contains('open')) setTimeout(() => { const w = gmapFrame && gmapFrame.contentWindow; if (w && w.gmapSync) w.gmapSync(true); }, 300); });
+window.addEventListener('resize', () => { if (gmapFrame && document.getElementById('gmap-overlay').classList.contains('open')) map3dFitScreen(), setTimeout(() => { const w = gmapFrame && gmapFrame.contentWindow; if (w && w.gmapSync) w.gmapSync(true); }, 300); });
 
 /* 一瞬でジャンプせず、なめらかに寄っていく。
    どこからどこへ動いたのかが分かるようにするため（v4.51.0）。 */

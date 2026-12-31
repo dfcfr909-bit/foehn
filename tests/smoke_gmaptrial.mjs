@@ -63,7 +63,7 @@ ok(await page.evaluate(() => ['op', 'labels'].every(id => { const b = document.g
 const box = await page.evaluate(() => { const R = e => e.getBoundingClientRect(), m = R(document.getElementById('map')), ps = [...document.querySelectorAll('.over, .over > *, .over button')].filter(e => !e.hidden).map(R);
   const a = s => +(getComputedStyle(document.querySelector(s)).backgroundColor.match(/, ([\d.]+)\)$/) || [0, 1])[1];
   return { full: m.top === 0 && m.left === 0 && m.width === innerWidth && m.height === innerHeight, logo: Math.min(...ps.map(b => m.bottom - b.bottom)), over: Math.max(...ps.map(b => b.right)), alpha: [a('[data-ov=hill]'), a('[data-type=hybrid]')], gap: document.elementFromPoint(380, 690) && document.elementFromPoint(380, 690).closest('.over') === null, font: parseFloat(getComputedStyle(document.getElementById('key')).fontSize) }; });
-const hit = await page.evaluate(() => { say('現在地を取得できませんでした'); const r = [...document.querySelectorAll('#top button')].every(b => { const q = b.getBoundingClientRect(), m = document.getElementById('msg').getBoundingClientRect(); return document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2) === b && m.height > 0 && m.top >= q.bottom; }); say(''); return r; });
+const hit = await page.evaluate(() => { say('現在地を取得できませんでした'); const r = [...document.querySelectorAll('#top button:not([hidden])')].every(b => { const q = b.getBoundingClientRect(), m = document.getElementById('msg').getBoundingClientRect(); return document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2) === b && m.height > 0 && m.top >= q.bottom; }); say(''); return r; });
 ok(hit, '★★知らせが出ても、上のボタンを押せる');
 ok(box.full, '★★地図が画面いっぱい（上下に白い帯を作らない・利用者の指定）', box);
 ok(box.logo >= 28 && box.over <= 390, '★★Google のロゴと出典（下の端）に部品を重ねない', box);
@@ -124,7 +124,17 @@ ok(g2 === 1 && await inner().isVisible('#start'), '★★断られたキーで�
 await inner().fill('#key', KEY + 'x'); await inner().click('#open'); await inner().waitForFunction(() => window.__g); ok(g2 === 2, '★別のキーなら開ける', g2);
 await app.click('#btn-gmap-close'); await app.evaluate(() => closeMap()); ok(!(await app.$('#gmap-overlay iframe')), '★地図の画面を閉じたら捨てる');
 await app.evaluate(async () => { openMap(); await new Promise(r => setTimeout(r, 300)); }); await app.click('#btn-gmap'); await app.waitForFunction(() => { const f = document.querySelector('#gmap-overlay iframe'); return f && f.contentWindow.__g; }); ok(g2 === 3 && !(await inner().isVisible('#start')), '★★キーを覚えていれば、押すだけで地図が出る', g2);
-await app.click('#btn-gmap-close'); await app.evaluate(() => { openMap3d(); closeMap3d(); }); ok(!(await app.$('#gmap-overlay iframe')), '★3D を開いたら捨てる（記憶の上限）');
+// 中の「3D」で、見ている所を 3D で開く（v4.236.0）。下の余りへは、ロゴのぶん 24px を残して伸ばす
+const gapH = await app.evaluate(() => { const s = document.documentElement.style, f = document.querySelector('#gmap-overlay iframe'), h = () => f.getBoundingClientRect().height, a = h(); s.setProperty('--map3d-gap', '59px'); const b = h(); s.setProperty('--map3d-gap', '10px'); const c = h(); s.setProperty('--map3d-gap', '0px'); return [b - a, c - a]; });
+ok(gapH.join() === '35,0', '★★下の余りへ伸ばす。画面の角でロゴが欠けないよう 24px は残す', gapH);
+const go3 = await app.evaluate(async () => { const f = document.querySelector('#gmap-overlay iframe').contentWindow, keep = [openMap3d, map3dSetFollow, map3dState.map, map3dState.follow], r = {};
+  f.__g.center = { lat: 36.95, lng: 139.05 }; f.eval('map').setZoom(14);
+  window.openMap3d = async () => { const c = leafletMap.getCenter(); r.at = [c.lat, c.lng, leafletMap.getZoom()]; map3dState.map = { stop() {}, jumpTo(o) { r.jump = o; } }; map3dState.follow = true; }; window.map3dSetFollow = v => { map3dState.follow = r.follow = v; };
+  f.document.getElementById('to3d').click(); await new Promise(q => setTimeout(q, 200));
+  [window.openMap3d, window.map3dSetFollow, map3dState.map, map3dState.follow] = keep; r.open = document.getElementById('gmap-overlay').classList.contains('open'); return r; });
+ok(go3.at && Math.abs(go3.at[0] - 36.95) < 0.001 && Math.abs(go3.at[1] - 139.05) < 0.001 && go3.at[2] === 14 && !go3.open, '★★「3D」で、見ていた場所と縮尺のまま 3D へ移る', go3);
+ok(go3.follow === false && go3.jump && go3.jump.zoom === 13 && go3.jump.center.join() === '139.05,36.95', '★★現在地を追跡中でも、見ていた所を出す', go3);
+await app.evaluate(() => { openMap3d(); closeMap3d(); }); ok(!(await app.$('#gmap-overlay iframe')), '★3D を開いたら捨てる（記憶の上限）');
 ok(errors.length === 0, 'ページ内エラーが無い', errors);
 await browser.close();
 if (fails.length) { console.log(`FAILED ${fails.length}件:`); fails.forEach(f => console.log('  ✗ ' + f)); process.exit(1); }

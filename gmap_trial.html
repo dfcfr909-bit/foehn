@@ -81,8 +81,9 @@ button[aria-pressed=true], .main { background: #1a73e8; color: #fff; border-colo
     <button data-type="roadmap" aria-pressed="true">地図</button>
     <button data-type="hybrid" aria-pressed="false">航空写真</button>
     <button data-type="terrain" aria-pressed="false">地形</button>
-    <button id="traffic" aria-pressed="false">混み具合</button>
+    <button id="traffic" aria-pressed="false">混雑</button>
     <button id="here">現在地</button>
+    <button id="to3d" aria-label="ここを3Dで見る" hidden>3D</button>
   </div></div>
   <div class="over" id="bottom">
     <div class="bar" id="picked" hidden>
@@ -260,6 +261,9 @@ $('forget').onclick = () => { write(KEY_LS, null); write(BAD_LS, null); $('key')
 // キーを入れ直す。Google の部品は1ページで1回しか読めないので、次の「地図を開く」は画面を読み直してから
 $('rekey').onclick = () => { $('app').hidden = true; $('start').hidden = false; reloadNext = true; $('open').disabled = false; paintCount(); say('キーを替えたら「地図を開く」を押してください'); };
 // 記録中・案内中に Google マップへ移る前に確かめる（本体の「Googleマップ↗」と同じ）
+// いま見ている所を、本体の 3D で開く（v4.236.0。単独で開いたときは出さない）
+$('to3d').hidden = !host;
+$('to3d').onclick = () => { const c = map.getCenter(); host.open3d(c.lat(), c.lng(), map.getZoom()); };
 for (const id of ['go', 'see']) $(id).onclick = () => !host || host.leaveOk();
 document.querySelectorAll('[data-type]').forEach(b => b.onclick = () => {
   map.setMapTypeId(b.dataset.type);
