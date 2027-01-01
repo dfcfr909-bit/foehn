@@ -7,6 +7,7 @@ const fails = [], errors = [], ok = (c, label, extra) => { if (!c) fails.push(la
 const KEY = 'demo_key_for_test_0123456789';
 const APP = fs.readFileSync(path.join(ROOT, 'sotoki_v4.html'), 'utf8');
 for (const k of ['gmapTrial.key', 'gmapTrial.count']) ok(APP.includes(`'${k}'`) && HTML.includes(`'${k}'`), '★キーと回数の控えは本体の 🏪 と共通', k);
+ok(!/\d(dvh|svh|lvh|vh)\b/.test(HTML.replace(/\/\*[\s\S]*?\*\//g, '')), '★★地図の高さを dvh で決めない（iPhone で下へはみ出し、Google のロゴが切れた）');
 ok(!/\/xyz\/(std|pale|seamlessphoto)|tile\.openstreetmap|arcgisonline|openfreemap/.test(HTML), '★★Google 以外の地図を読まない');
 ok(fs.readFileSync(path.join(ROOT, 'about.html'), 'utf8').includes('href="gmap3d_trial.html"'), '★about から開ける');
 const GOOGLE = `(() => { const g = window.__g = { fly: [] };
