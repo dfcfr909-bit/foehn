@@ -3415,7 +3415,7 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
     <ul>
       <li>キーは<a href="https://mapsplatform.google.com/maps-demo-key/" target="_blank" rel="noopener" onclick="return gpxLeaveOk()">デモキーのページ</a>で作れます（カードの登録は不要）</li>
       <li>キーはこの端末の中にだけ保存します。Google の地図を読み込むとき以外には使いません</li>
-      <li>デモキーは1日100回までです。超えるとその日は止まり、請求はされません。アプリを開いてから最初に 🏪 を押したときを1回と数え、入り切りしても増えません</li>
+      <li>デモキーは1日100回までです。超えるとその日は止まり、請求はされません。アプリを開いてから最初に 🏪 を押したときを1回と数え、入り切りしても増えません。🏪 の間の「3D」も、開くたびに1回と数えます</li>
       <li>🏪 を押した後は、見ている場所が Google に伝わります。圏外では出ません</li>
     </ul>
   </div></div>
@@ -14096,10 +14096,10 @@ function mapViewSaved() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') mapViewSave(true); });
 
 function closeMap() {
-  gbase3dClose();
   if (osmPeakPopup && leafletMap) leafletMap.closePopup(osmPeakPopup);   // 山名の札は開き直したときに残さない
   document.getElementById('map-overlay').classList.remove('open');
   document.documentElement.classList.remove('map-on');
+  gbase3dClose();                           // 地図を閉じた印の後（先だと、裏の風の粒子を一度動かし直す）
   mapViewForget();
   gbasePick(null); if (gbase.want) { gbase.want = false; gbaseSay(''); }      // 読み込みの途中で閉じたら、後から作らない（回数と位置の送信）
   closeLayerPanel();
