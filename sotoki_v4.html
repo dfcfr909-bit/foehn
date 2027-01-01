@@ -2338,6 +2338,7 @@ html, body {
   /* Google のロゴは画面の角の丸みで欠けないよう、下端 24px を残す（ADR-0034 の計算） */
   html.map-on #map-stage.gbase-on { margin-bottom: min(24px, var(--map3d-gap, 0px)); --map-gap: max(0px, calc(var(--map3d-gap, 0px) - 24px)); box-shadow: 0 min(24px, var(--map3d-gap, 0px)) 0 0 #e5e3df; }
   html.map-on #map-stage.gbase-on #map-bottom { --mb-pad: max(calc(9px + var(--sa-bottom)), calc(var(--attr-h, 14px) + 34px - var(--map-gap)), calc(var(--attr-h, 14px) + 3px)); }
+  html.map-on #g3d-overlay { --g3d-foot: min(24px, var(--map3d-gap, 0px)); }
   html.map-on #map-bottom { bottom: var(--map-gap); }
   html.map-on #layer-panel-body { padding-bottom: calc(14px + var(--map-gap)); }
   html.map-on #gpx-panel-body { padding-bottom: calc(16px + var(--sa-bottom) + var(--map-gap)); }
@@ -2355,6 +2356,14 @@ html, body {
 #layer-gbase button[aria-pressed="true"] { background: #1a73e8; border-color: #1a73e8; color: #fff; }
 #layer-gbase small { flex-basis: 100%; font-size: 11px; color: var(--text3); }
 /* キーを入れるシート */
+/* 🏪 の間の「3D」（ADR-0038）。下の 2D をのぞかせない。余白（padding）は中身へ渡す画面の端の幅を測るため */
+#g3d-overlay { position: absolute; inset: 0; z-index: 112; display: none; background: #e5e3df; color: #1d2a33; padding: var(--sa-top) var(--sa-right) var(--sa-bottom) var(--sa-left); }
+#g3d-overlay.open { display: block; }
+#g3d-overlay iframe { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - var(--g3d-foot, 0px)); border: 0; visibility: hidden; }
+#g3d-overlay.ready iframe { visibility: visible; }
+#g3d-overlay.ready > :is(#g3d-msg, #g3d-close) { display: none; }
+#g3d-msg { margin: 64px 16px 0; font-size: 14px; line-height: 1.7; }
+#g3d-close { position: absolute; left: calc(8px + var(--sa-left)); top: calc(6px + var(--sa-top)); width: 44px; height: 44px; border: 1px solid #c9c4b8; border-radius: 10px; background: #fff; color: #1d2a33; font-size: 16px; font-weight: 700; }
 #gmap-key { position: fixed; inset: 0; z-index: 115; background: var(--surface); color: var(--text); display: none; overflow-y: auto; }
 #gmap-key.open { display: block; }
 #gmap-key > div { max-width: 520px; margin: 0 auto; padding: calc(14px + var(--sa-top)) calc(18px + var(--sa-right)) calc(24px + var(--sa-bottom)) calc(18px + var(--sa-left)); font-size: 14px; line-height: 1.7; }
@@ -3060,7 +3069,7 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.238.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.239.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -3213,7 +3222,7 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
         <button id="btn-gmap" class="map-round map-emoji" onclick="toggleGbase()" aria-pressed="false"
                 aria-label="Google の地図（店の印つき）に切り替える" title="Google の地図（店の印つき）に切り替える"><span aria-hidden="true">🏪</span></button>
         <!-- 3Dで見る（段1・ADR-0021）。MapLibre は押したときだけ読む（起動の流れに載せない・#227） -->
-        <button id="btn-map3d" class="map-round" onclick="openMap3d()"
+        <button id="btn-map3d" class="map-round" onclick="open3d()"
                 aria-label="3Dで見る" title="3Dで見る（地形を立体で）">3D</button>
         <!-- GPX のルート（#206）。横向きの低い画面では 3D の下（2列目） -->
         <button id="btn-gpx" class="map-round" onclick="openGpxPanel()" aria-label="ルート（GPX）" title="ルート（GPX）の読み込みと案内">
@@ -3410,6 +3419,12 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
       <li>🏪 を押した後は、見ている場所が Google に伝わります。圏外では出ません</li>
     </ul>
   </div></div>
+
+  <!-- 🏪 の間の「3D」。Google の3D地図（gmap3d_trial.html）を全画面で開く（ADR-0038）。中身の準備ができるまでは、ここの ✕ で閉じられる -->
+  <div id="g3d-overlay" role="dialog" aria-label="Google の3D地図">
+    <p id="g3d-msg" role="status"></p>
+    <button id="g3d-close" type="button" onclick="gbase3dClose()" aria-label="2Dの地図に戻る">✕</button>
+  </div>
 
   <div id="map3d-overlay">
     <div id="map3d-header">
@@ -10884,7 +10899,7 @@ function pauseWindFlow() { if (windFlow.running) stopWindFlow(); }
 // 場が変わったら（動かした・時刻・層・取得）作り直して流す
 function updateWindFlow(f) {
   // 実験の層（windFlowGL）で WebGL が使えないときも、こちらが代わりに流す（windFlowWanted）
-  if (!f || !isMapOpen() || !windFlowWanted() || document.hidden) { stopWindFlow(); return; }
+  if (!f || !isMapOpen() || !windFlowWanted() || document.hidden || g3d.open) { stopWindFlow(); return; }
   placeWindFlowCanvas();
   windFlow.grid = buildFlowGrid(f);
   if (!windFlow.grid.okCount) { stopWindFlow(); return; }
@@ -12995,7 +13010,7 @@ function windGLFrame(ts) {
 }
 // 場が変わったら（動かし終わった・時刻・層・取得）格子だけ作り直す。⚠ 粒は撒き直さない
 function updateWindFlowGL(f) {
-  if (!f || !isMapOpen() || !isOverlayOn('windFlowGL') || document.hidden) { stopWindFlowGL(); return; }
+  if (!f || !isMapOpen() || !isOverlayOn('windFlowGL') || document.hidden || g3d.open) { stopWindFlowGL(); return; }
   if (!windGLInit()) { setLayerNote('windFlowGL', `WebGL が使えないため Canvas 版で表示しています（${windGL.reason}）`); return; }
   const z0 = leafletMap.getZoom();
   let g = buildGLGrid(f, z0);
@@ -14081,6 +14096,7 @@ function mapViewSaved() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') mapViewSave(true); });
 
 function closeMap() {
+  gbase3dClose();
   if (osmPeakPopup && leafletMap) leafletMap.closePopup(osmPeakPopup);   // 山名の札は開き直したときに残さない
   document.getElementById('map-overlay').classList.remove('open');
   document.documentElement.classList.remove('map-on');
@@ -16168,6 +16184,7 @@ function gbasePaint() {
   b.setAttribute('aria-pressed', String(gbase.on)); b.setAttribute('aria-label', t); b.title = t;
   const stage = document.getElementById('map-stage'), was = stage.classList.contains('gbase-on');
   stage.classList.toggle('gbase-on', gbase.on);
+  const d3 = document.getElementById('btn-map3d'), t3 = gbase.on ? '3Dで見る（Google の地図・店の名前つき）' : '3Dで見る（地形を立体で）'; d3.title = t3; d3.setAttribute('aria-label', gbase.on ? t3 : '3Dで見る');
   // 下端に残す幅が変わる（ADR-0036）。図は画面の上で動かさない。⚠ 閉じている間は測れない（開くときに測り直す）
   if (was !== gbase.on && isMapOpen()) leafletMap.invalidateSize({ pan: false });
   if (gbase.div) gbase.div.style.display = gbase.on && !gbase.rest ? '' : 'none';
@@ -16322,6 +16339,51 @@ function gbaseTraffic(flip) {
 }
 // 端末が圏外と判断したら、保存した地図が見える元の下地へ戻す（Google の地図は圏外では灰色になる）
 window.addEventListener('offline', () => { if (gbase.on || gbase.want) { gbaseOff(); gbaseSay('圏外になったので、元の地図に戻しました'); } });
+
+/* ---- 🏪 の間の「3D」：Google の3D地図（ADR-0038） ----
+   中身は別のファイル gmap3d_trial.html を iframe で開く。ページを移らないので、記録・案内は続く。閉じたら外して記憶を空ける。
+   ⚠ 開くたびに1回と数える（数えるのは中身の側）。⚠ iframe の中で本体が起動しないよう、先に中身を確かめる（圏外だと sw.js が本体を返すことがある） */
+const G3D_PAGE = 'gmap3d_trial.html', G3D_WAIT_MS = 12000;
+const g3d = { open: false, frame: null, run: 0, timer: null };
+function open3d() { if (gbase.on) gbase3dOpen(); else openMap3d(); }
+async function gbase3dOpen() {
+  if (g3d.open) return;
+  const run = ++g3d.run, el = document.getElementById('g3d-overlay'), msg = document.getElementById('g3d-msg');
+  const fail = () => { if (run !== g3d.run) return; clearTimeout(g3d.timer); if (g3d.frame) g3d.frame.remove(); g3d.frame = null; el.classList.remove('ready'); msg.textContent = '3D の画面を読み込めませんでした。✕ で戻り、電波を確かめてもう一度押してください'; };
+  g3d.open = true; gbaseRest(true); stopWindFlow(); stopWindFlowGL();      // 裏で描くものを止めて、記憶と電池を空ける
+  map3dFitScreen(); el.classList.remove('ready'); el.classList.add('open'); msg.textContent = '3D の画面を読み込み中…';
+  try {
+    const res = await fetch(G3D_PAGE, { signal: AbortSignal.timeout(G3D_WAIT_MS) });
+    if (!res.ok || !(await res.text()).includes('window.g3dPage')) throw new Error('page');
+  } catch (e) { fail(); return; }
+  if (run !== g3d.run) return;      // 待つ間に閉じた
+  const f = g3d.frame = document.createElement('iframe');
+  f.title = 'Google の3D地図'; f.allow = 'geolocation'; f.src = G3D_PAGE;
+  f.onload = () => { let ok = false; try { ok = !!f.contentWindow.g3dPage; } catch (e) { /* 別のもの */ } if (!ok) fail(); };
+  g3d.timer = setTimeout(fail, G3D_WAIT_MS);
+  el.appendChild(f);
+}
+// 閉じる。c＝3D で見ていた所。2D もそこへ移す（追跡中は移さない）
+function gbase3dClose(c) {
+  if (!g3d.open) return;
+  const f = g3d.frame, el = document.getElementById('g3d-overlay');
+  g3d.open = false; g3d.run++; g3d.frame = null; clearTimeout(g3d.timer);
+  try { if (f && f.contentWindow.g3dPage) f.contentWindow.g3dPage.stop(); } catch (e) { /* 外せば止まる */ }
+  el.classList.remove('open', 'ready');
+  if (f) setTimeout(() => f.remove(), 0);      // 呼んだのは中身のボタン。その処理が終わってから外す
+  if (c && Number.isFinite(c.lat) && Number.isFinite(c.lng) && locateMode !== 'follow' && leafletMap.distance(leafletMap.getCenter(), c) > 30) leafletMap.setView([c.lat, c.lng], leafletMap.getZoom(), { animate: false });
+  gbaseRest(false);
+  if (lastWindField) { updateWindFlow(lastWindField); updateWindFlowGL(lastWindField); }      // 出していなければ何もしない
+}
+// 中身（gmap3d_trial.html）から呼ぶ窓口
+window.g3dHost = {
+  ready() { clearTimeout(g3d.timer); document.getElementById('g3d-overlay').classList.add('ready'); },
+  view() { const c = leafletMap.getCenter(); return { lat: c.lat, lng: c.lng, zoom: leafletMap.getZoom(), follow: locateMode === 'follow' }; },
+  pads() { const s = getComputedStyle(document.getElementById('g3d-overlay')), v = k => parseFloat(s.getPropertyValue(k)) || 0, foot = g3d.frame ? document.getElementById('g3d-overlay').clientHeight - g3d.frame.clientHeight : 0;
+    return { t: v('padding-top'), r: v('padding-right'), b: Math.max(0, v('padding-bottom') - foot), l: v('padding-left') }; },
+  close(c) { gbase3dClose(c); },
+  leaveOk() { return gmapsLeaveOk(); },
+};
 
 /* ---- キーのシート ---- */
 function gbaseKeyMsg(t) { document.getElementById('gmap-key-msg').textContent = t || ''; }
