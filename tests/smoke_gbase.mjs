@@ -15,6 +15,10 @@ const GOOGLE = `(() => { const g = window.__g = { maps: 0, cam: null, L: {}, hit
     addListener(n, f) { g.L[n] = f; } moveCamera(c) { g.cam = c; g.L.center_changed && g.L.center_changed(); } getCenter() { return { lat: () => g.cam.center.lat, lng: () => g.cam.center.lng }; } getZoom() { return g.cam.zoom; } setMapTypeId(t) { g.type = t; } }
   class TrafficLayer { setMap(m) { g.traffic = m; } }
   window.google = { maps: { Map, TrafficLayer } }; window.gbaseReady(); })();`;
+// 3D（gmap3d_trial.html・ADR-0038）の作り物
+const PAGE3D = fs.readFileSync(path.join(ROOT, 'gmap3d_trial.html'), 'utf8'), GOOGLE3D = `(() => { const g = window.__g = { fly: [] };
+  class M extends HTMLElement { constructor(o) { super(); Object.assign(this, o); g.map = this; g.opt = o; } flyCameraTo(o) { g.fly.push(o); Object.assign(this, o.endCamera); } } class K extends HTMLElement { constructor(o) { super(); Object.assign(this, o); } }
+  customElements.define('x-map', M); customElements.define('x-mark', K); window.google = { maps: { importLibrary: async () => ({ Map3DElement: M, Marker3DElement: K }) } }; window.gmap3dReady(); })();`;
 process.on('uncaughtException', e => { fails.forEach(f => console.log('  ✗ ' + f)); console.log(String(e.stack).slice(0, 900)); process.exit(1); });
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || '/opt/pw-browsers/chromium', headless: true }), errors = [];
 async function open({ touch = false, key = KEY } = {}) {
@@ -22,6 +26,9 @@ async function open({ touch = false, key = KEY } = {}) {
   p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => { n.dialog = d.message(); d.dismiss().catch(() => {}); });
   await ctx.route('**/*', r => { const u = r.request().url();
     if (u === 'https://sotoki.test/') return r.fulfill({ contentType: 'text/html', body: APP });
+    if (u.endsWith('/gmap3d_trial.html')) { if (!r.request().isNavigationRequest()) n.accept = r.request().headers().accept; }
+    if (u.endsWith('/gmap3d_trial.html')) return n.page === 'off' ? r.abort() : n.page === 'app' ? r.fulfill({ contentType: 'text/html', body: APP }) : r.fulfill({ contentType: 'text/html', body: PAGE3D });
+    if (u.includes('callback=gmap3dReady')) { n.g3 = (n.g3 || 0) + 1; return r.fulfill({ contentType: 'text/javascript', body: GOOGLE3D }); }
     if (u.startsWith('https://maps.googleapis.com/')) { n.google.push(u); return n.mode === 'slow' ? void (n.go = () => r.fulfill({ contentType: 'text/javascript', body: GOOGLE })) : n.mode === 'ok' ? r.fulfill({ contentType: 'text/javascript', body: GOOGLE }) : r.abort(); }
     if (/\/xyz\/(pale|std|seamlessphoto|gazo\d)\//.test(u)) { n.base++; return r.fulfill({ status: 404, body: '' }); }
     if (u.includes('uPlot.iife.min.js')) return r.fulfill({ contentType: 'text/javascript', body: V('uPlot.iife.min.js') });
@@ -137,7 +144,42 @@ const C = (async () => {
     ok(!off && await p.evaluate(() => document.getElementById('map').classList.contains('gbase-iw')) && await p.isVisible('#gmap-picked'), '★★吹き出しを出したまま離れて戻っても、吹き出しが図に隠れない', how); }
   await ctx.close();
 })();
-await Promise.all([A, B, C]);
+/* ---- 🏪 の間の「3D」（ADR-0038） ---- */
+const D = (async () => {
+  const { ctx, p, n, press, start } = await open(), count = () => p.evaluate(() => JSON.parse(localStorage.getItem('gmapTrial.count')).n), shown = () => p.isVisible('#g3d-overlay');
+  const inner = async () => { await p.waitForFunction(() => { const f = document.querySelector('#g3d-overlay iframe'); return f && f.contentWindow.__g && f.contentWindow.__g.map && f.contentWindow.__g.map.isConnected; }); return p.frames().find(f => f.url().endsWith('gmap3d_trial.html')); };
+  await p.evaluate(() => { window.__m = 0; openMap3d = () => { __m++; }; }); await p.click('#btn-map3d'); ok(await p.evaluate(() => __m) === 1 && !(await shown()) && !n.g3, '★★🏪 が切れていれば、3D は今までの 3D（Google へは行かない）');
+  await press(); await p.waitForFunction(() => gbase.on); ok(/Google/.test(await p.getAttribute('#btn-map3d', 'aria-label')), '★どちらの 3D が開くか、ボタンの名前で分かる');
+  await p.evaluate(() => { recState.running = true; }); await p.click('#btn-map3d'); let f = await inner();
+  let q = await f.evaluate(() => ({ o: __g.opt, w: innerWidth, h: innerHeight, start: document.getElementById('start').hidden })), r = await p.evaluate(() => ({ b: document.getElementById('g3d-overlay').getBoundingClientRect().toJSON(), rest: gbase.rest, rec: recState.running }));
+  ok(q.start && Math.abs(q.o.center.lat - 36.812) < 1e-6 && q.o.range > 1000 && q.o.range < 12000, '★★2D で見ていた所を、近い縮尺で、そのまま開く', q); ok(r.b.width === 390 && r.b.top === 0 && q.h === Math.round(r.b.height) && r.b.bottom >= 800, '★★画面いっぱい', { q, r });
+  ok(r.rest && r.rec && await count() === 2 && n.g3 === 1, '★★裏の 2D は休み、記録は続く。1回と数える', { r, c: await count() });
+  const top = await p.evaluate(() => [[195, 20], [195, 400], [380, 400], [195, 790]].map(a => document.elementFromPoint(...a).tagName)); ok(top.every(t => t === 'IFRAME'), '★★3D の間は、2D の図もボタンも出さない', top);
+  ok(await p.evaluate(() => { const o = mapPrefs.overlays, k = buildFlowGrid; let hit = 0; buildFlowGrid = () => { hit++; return { okCount: 0 }; }; mapPrefs.overlays = [{ id: 'windFlow', opacity: 1 }]; updateWindFlow({}); const a = hit; g3d.open = false; updateWindFlow({}); g3d.open = true; buildFlowGrid = k; mapPrefs.overlays = o; return [a, hit].join(); }) === '0,1', '★3D の間は、裏の風の粒子を動かさない');
+  const foot = await p.evaluate(() => { const d = document.documentElement; d.classList.add('map-on'); d.style.setProperty('--map3d-gap', '59px'); const a = document.getElementById('g3d-overlay').getBoundingClientRect(), b = document.querySelector('#g3d-overlay iframe').getBoundingClientRect(); d.classList.remove('map-on'); d.style.removeProperty('--map3d-gap'); return [a.bottom - innerHeight, a.bottom - b.bottom]; });
+  ok(foot.join() === '59,24', '★★iPhone の下の余りまで伸ばし、Google のロゴのぶん 24px だけ残す', foot);
+  // 外へ出る前に確かめる（出典・ナビ）
+  await f.evaluate(() => { const e = new Event('gmp-click'); Object.assign(e, { position: { lat: 36.9, lng: 139.8 }, placeId: 'p' }); __g.map.dispatchEvent(e); }); n.dialog = ''; await f.click('#go'); ok(/記録/.test(n.dialog) && ctx.pages().length === 1, '★★記録中は、外へ出る前に確かめる', n.dialog); n.dialog = ''; await f.click('#credit a'); ok(/記録/.test(n.dialog) && ctx.pages().length === 1, '★出典のリンクでも確かめる'); await p.evaluate(() => { recState.running = false; });
+  await f.evaluate(() => { __g.map.center = { lat: 36.85, lng: 138.95, altitude: 500 }; }); await f.click('#back'); await p.waitForFunction(() => !document.querySelector('#g3d-overlay iframe'));
+  ok(!(await shown()) && await p.evaluate(() => Math.abs(leafletMap.getCenter().lat - 36.85) < 1e-4 && gbase.on && !gbase.rest && !sessionStorage.getItem('gmap3dTrial.open')) && fit(await p.evaluate(same)), '★★✕ で中身を外し、2D も見ていた所へ移る'); ok(p.url() === 'https://sotoki.test/' && p.frames().length === 1, '★★ページは移らない・iframe の中で本体を起動しない');
+  ok(/text\/html/.test(n.accept || ''), '★★中身の確かめは HTML として取りに行く（端末に残った古い中身を使わない）', n.accept);
+  // 途中で読み直された印があれば、自動では開かない
+  await p.evaluate(() => sessionStorage.setItem('gmap3dTrial.open', '1')); await p.click('#btn-map3d'); await p.waitForSelector('#g3d-overlay.ready'); f = p.frames()[1]; await p.waitForTimeout(300); ok(n.g3 === 1 && await count() === 2 && /読み直されました/.test(await f.textContent('#msg')), '★★前に途中で読み直されたら、押すまで開かない（回数も増えない）');
+  await f.click('#open'); f = await inner(); ok(n.g3 === 2, '★押せば開く');
+  await f.evaluate(() => gm_authFailure()); await p.waitForTimeout(200); ok(await f.isVisible('#start') && await p.evaluate(() => !localStorage.getItem('gmapTrial.bad') && gbase.on) && n.g3 === 2, '★★3D で断られても、🏪 はそのまま・自動で繰り返さない');
+  await f.click('#home'); await p.waitForFunction(() => !document.querySelector('#g3d-overlay iframe')); ok(!(await shown()) && p.frames().length === 1, '★「アプリに戻る」でも、中で本体を起動しない');
+  // 追跡中：そのまま追い、2D の中心は動かさない
+  await ctx.grantPermissions(['geolocation']); await ctx.setGeolocation({ latitude: 36.81, longitude: 138.91, accuracy: 15 });
+  await p.evaluate(() => { locateMode = 'follow'; }); const c0 = await p.evaluate(() => leafletMap.getCenter().lat); await p.click('#btn-map3d'); f = await inner(); ok(await f.getAttribute('#here', 'aria-pressed') === 'true', '★2D で追跡中なら、3D でも追う'); await f.evaluate(() => { __g.map.center = { lat: 37.2, lng: 139, altitude: 0 }; }); await f.click('#back'); await p.waitForTimeout(100); ok(Math.abs(await p.evaluate(() => leafletMap.getCenter().lat) - c0) < 1e-6, '★追跡中は、閉じても 2D を動かさない'); await p.evaluate(() => { locateMode = 'off'; });
+  // 中身を読めない・別のものが返る
+  for (const k of ['off', 'app']) { n.page = k; const g = n.g3; await p.evaluate(() => { window.__fr = 0; const k = document.createElement.bind(document); document.createElement = t => { if (t === 'iframe') __fr++; return k(t); }; }); await p.click('#btn-map3d'); await p.waitForFunction(() => /読み込めませんでした/.test(document.getElementById('g3d-msg').textContent)); ok(await p.evaluate(() => __fr === 0 && !document.querySelector('#g3d-overlay iframe')) && n.g3 === g, '★★中身を読めない・本体が返ったときは、開かずに知らせる', k); await p.click('#g3d-close'); ok(!(await shown()) && await p.evaluate(() => gbase.on && !gbase.rest), '★★準備ができる前でも ✕ で戻れる', k); } n.page = '';
+  await p.evaluate(() => { open3d(); gbase3dClose(); gbase3dClose(); }); await p.waitForTimeout(400); ok(await p.evaluate(() => !document.querySelector('#g3d-overlay iframe')), '★★読み込みの途中で閉じたら、後から出てこない');
+  // 3D の間に圏外・地図ごと閉じる
+  await p.click('#btn-map3d'); f = await inner(); await p.evaluate(() => window.dispatchEvent(new Event('offline'))); await f.click('#back'); await p.waitForTimeout(100); ok(await p.evaluate(() => !gbase.on && !gbase.rest && !!baseTileLayer), '★★3D の間に圏外になっても、閉じれば元の地図'); await press(); await p.waitForFunction(() => gbase.on);
+  await p.click('#btn-map3d'); await inner(); await p.evaluate(() => closeMap()); await p.waitForTimeout(100); ok(await p.evaluate(() => !g3d.open && !document.querySelector('#g3d-overlay iframe')), '★地図ごと閉じても残らない');
+  await ctx.close();
+})();
+await Promise.all([A, B, C, D]);
 ok(errors.length === 0, 'ページ内エラーが無い', errors);
 await browser.close();
 if (fails.length) { console.log(`FAILED ${fails.length}件:`); fails.forEach(f => console.log('  ✗ ' + f)); process.exit(1); }

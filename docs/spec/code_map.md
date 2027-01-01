@@ -626,6 +626,7 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `toggleGbase()` / `gbaseOn` / `gbaseOff` / `gbaseShow` / `gbaseMake` / `gbaseRefresh` / `gbasePaint` / `gbaseRest` | 🏪 下地を Google の地図に入り切り（ADR-0035）：読み込み／切る／出す／部品を1回だけ作る／下地と図を合わせる／見た目／3D の間は休ませる | — |
 | `gbaseSync` / `gbaseZoomAnim` / `gbaseFollow` / `gbaseFollowEnd` / `gbaseBind` | 中心と縮尺を合わせる／拡大の途中／店の吹き出しで Google が動いた分だけ Leaflet を動かす | — |
 | `gbaseTap` / `gbaseSend` / `gbasePick` | タップを Google の部品へ渡す／押した店のリンクと、吹き出しの間の薄め | — |
+| `open3d` / `gbase3dOpen` / `gbase3dClose` / `window.g3dHost` | 「3D」ボタンの振り分け（🏪 の間は Google の3D）／iframe で開く／閉じる／中身（gmap3d_trial.html）へ渡す窓口（ADR-0038） | — |
 | `gbaseChips` / `gbaseType` / `gbaseTraffic` / `gbaseKeyOpen` ほか `gbaseKey*` / `blendShown(id)` | レイヤー一覧の Google の行／種類／混雑／キーのシート／Google の間の重ね方 | — |
 | `mapFlyTo(lat, lon, zoom)` | `flyTo` 0.8s（`setView` の瞬間移動は使わない） | 約 5908 |
 | `updatePinVisibility()` | 追跡中は選択地点のピンを出さない | 約 5941 |

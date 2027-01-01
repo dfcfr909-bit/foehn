@@ -4,19 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="g3d-page" content="1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Google の3D地図の試作 – ナギナビ</title>
 <!--
-  Google の3D地図（店名・地名つき・#210・ADR-0037）の試作ページ。本体（sotoki_v4.html）は変えない。入口は about.html。
+  Google の3D地図（店名・地名つき・#210・ADR-0037）の試作ページ。本体の 🏪 の間に「3D」を押すと、本体の中（iframe）で開く（ADR-0038。窓口は本体の window.g3dHost）。単独で開く入口は about.html。
   ⚠ API キーをこのファイルにもリポジトリにも書かない。本体の 🏪 と同じ localStorage のキーを使う。
-  ⚠「3D地図を開く」を押すまで Google へは何も取りに行かない。回数の控えは 🏪 と合わせて数える。
+  ⚠ 単独で開いたときは「3D地図を開く」、本体の中では「3D」を押すまで、Google へは何も取りに行かない。回数の控えは 🏪 と合わせて数える。
   ⚠ この画面に Google 以外の地図を一緒に出さない（規約 3.2.3(e)）。足すのは山名の印だけ。
   ⚠ 店の名前は Google の吹き出しに任せ、読み取らない・控えない。受け取るのは押した印の番号（placeId）と位置だけ。
   ⚠ 地図は画面いっぱい。操作は上に透かして載せる。下の端（Google のロゴと出典・約30px）には何も重ねない。
 -->
 <style>
+/* 画面の端の幅。本体の中（iframe）では env() が 0 になることがあるので、本体から受け取って上書きする */
+:root { --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; color: #1d2a33; background: #fff; }
@@ -24,26 +27,27 @@ html.map, html.map body { height: calc(100% + var(--gap, 0px)); overflow: hidden
 button, input, a.btn { min-height: 44px; font: inherit; border-radius: 10px; border: 1px solid #c9c4b8; background: #fff; color: inherit; }
 button, a.btn { padding: 0 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
 .main { background: #1a73e8; color: #fff; border-color: #1a73e8; }
-#start { max-width: 520px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom)); line-height: 1.7; font-size: 14px; }
+#start { max-width: 520px; margin: 0 auto; padding: calc(24px + var(--st)) 18px calc(24px + var(--sb)); line-height: 1.7; font-size: 14px; }
 #start h1 { font-size: 20px; margin-bottom: 8px; }
 #start label { display: block; margin: 16px 0 4px; font-weight: 700; }
 #start input { width: 100%; padding: 0 12px; font-size: 16px; }   /* 16px より小さいと、iPhone が画面を拡大したままにする */
 #start .row { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
 #start ul { padding-left: 1.3em; }
-/* --gap：iPhone のホーム画面アプリで、画面の高さが端末より短いぶん。下端 24px は残す（ロゴが角の丸みで欠けないように・ADR-0034 の計算） */
-#app { position: fixed; top: 0; left: 0; right: 0; height: calc(100dvh + max(0px, var(--gap, 0px) - 24px)); touch-action: none; }
+/* --app-h は fit() が入れる。⚠ dvh で決めない：ホーム画面アプリのこのページでは 100dvh が端末の高さと同じで、余りを足すと下へはみ出し、ロゴが切れた（実機・2027-01-01）
+   --gap：iPhone のホーム画面アプリで、画面の高さが端末より短いぶん。下端 24px は残す（ロゴが角の丸みで欠けないように・ADR-0034 の計算） */
+#app { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100%); touch-action: none; }
 #map, #map > * { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.over { position: absolute; left: 0; right: 0; z-index: 2; padding: 0 calc(8px + env(safe-area-inset-right)) 0 calc(8px + env(safe-area-inset-left)); display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; }
+.over { position: absolute; left: 0; right: 0; z-index: 2; padding: 0 calc(8px + var(--sr)) 0 calc(8px + var(--sl)); display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; }
 .over > * { pointer-events: auto; }
-#top { top: calc(6px + env(safe-area-inset-top)); }
-#bottom { bottom: max(36px, calc(env(safe-area-inset-bottom) + 8px)); align-items: flex-end; }
+#top { top: calc(6px + var(--st)); }
+#bottom { bottom: max(36px, calc(var(--sb) + 8px)); align-items: flex-end; }
 .over button, .over a.btn { font-size: 13px; padding: 0 11px; background: rgba(255,255,255,.72); border-color: rgba(29,42,51,.28); white-space: nowrap; }
 .over button[aria-pressed=true], .over a.go { background: rgba(26,115,232,.85); border-color: #1a73e8; color: #fff; }
 #credit { flex-basis: 100%; font-size: 10px; pointer-events: none; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 4px #fff; }
 #credit a { color: inherit; pointer-events: auto; }
 #msg { padding: 8px 12px; background: #fff3cd; font-size: 13px; line-height: 1.6; }
-html:not(.map) #msg { padding-top: calc(8px + env(safe-area-inset-top)); }
-html.map #msg { position: fixed; z-index: 3; top: calc(106px + env(safe-area-inset-top)); left: 8px; right: 8px; border-radius: 10px; background: rgba(255,243,205,.88); pointer-events: none; }
+html:not(.map) #msg { padding-top: calc(8px + var(--st)); }
+html.map #msg { position: fixed; z-index: 3; top: calc(106px + var(--st)); left: 8px; right: 8px; border-radius: 10px; background: rgba(255,243,205,.88); pointer-events: none; }
 </style>
 </head>
 <body>
@@ -55,7 +59,7 @@ html.map #msg { position: fixed; z-index: 3; top: calc(106px + env(safe-area-ins
   <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…">
   <div class="row">
     <button id="open" class="main">3D地図を開く</button>
-    <a class="btn" href="sotoki_v4.html">アプリに戻る</a>
+    <a class="btn" id="home" href="sotoki_v4.html">アプリに戻る</a>
     <button id="forget">キーを消す</button>
   </div>
   <p id="count"></p>
@@ -95,8 +99,17 @@ const say = t => { $('msg').textContent = t || ''; $('msg').hidden = !t; };
 const day = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Los_Angeles' });
 function countToday() { try { const o = JSON.parse(read(COUNT_LS, '{}')); return o.day === day() ? o.n || 0 : 0; } catch (e) { return 0; } }
 function paintCount() { $('count').textContent = `この端末で今日 Google の地図を開いた回数：${countToday()}回（${DEMO_LIMIT}回で止めます。区切りは日本時間の夕方、夏は16時・冬は17時）`; }
+// 本体の中で開いているときの窓口（同じサイトなので直接呼べる）。単独なら null
+const host = (() => { try { return parent !== window && parent.g3dHost || null; } catch (e) { return null; } })();
+const view = host && host.view();
+// 2D の縮尺に近い高さ。画面の縦の視野を 35 度とみなした目安
+function viewRange(lat, zoom) {
+  const mpp = 156543.03 * Math.cos(lat * Math.PI / 180) / 2 ** zoom;
+  return Math.min(200000, Math.max(400, innerHeight * mpp / (2 * Math.tan(17.5 * Math.PI / 180))));
+}
 // 本体で最後に見ていた地点。無ければ那須岳
 function startPos() {
+  if (view) return { lat: view.lat, lng: view.lng };
   try { const o = JSON.parse(read('sotoki_last', 'null')); if (o && Number.isFinite(+o.lat) && Number.isFinite(+o.lon)) return { lat: +o.lat, lng: +o.lon }; } catch (e) { /* 既定へ */ }
   return { lat: 37.1247, lng: 139.963 };
 }
@@ -114,10 +127,15 @@ async function groundAlt(lat, lng) {
 }
 /* iPhone のホーム画面アプリの縦向きで、画面の高さが端末より短いぶん（本体の map3dFitScreen と同じ考え方） */
 function fit() {
+  if (host) {      // 下へ伸ばすのは本体の側がする。ここで測ると二重になる
+    for (const [k, v] of Object.entries(host.pads())) document.documentElement.style.setProperty('--s' + k, v + 'px');
+    return;
+  }
   const g = navigator.standalone === true && innerHeight > innerWidth && Math.abs(screen.width - innerWidth) < 2 ? screen.height - innerHeight : 0;
-  document.documentElement.style.setProperty('--gap', (g > 0 && g <= 80 ? g : 0) + 'px');
+  const gap = g > 0 && g <= 80 ? g : 0, st = document.documentElement.style;
+  st.setProperty('--gap', gap + 'px'); st.setProperty('--app-h', innerHeight + Math.max(0, gap - 24) + 'px');
 }
-addEventListener('resize', fit);
+addEventListener('resize', () => { fit(); if (host) setTimeout(fit, 400); });      // 回した直後は、端の幅がまだ前の向きのことがある
 
 let lib = null, map = null, drawn = false, marks = [], peakAt = null, peakData = null, peakRun = 0, peaksOn = true, me = null, watch = null, lastAlt = 0, headNow = 0;
 let refused = false;      // Google に断られた。⚠ 本体の 🏪 と共通の印（gmapTrial.bad）には書かない（3D だけ使えないキーで、🏪 まで止まる）
@@ -169,17 +187,19 @@ window.gmap3dReady = async () => {
     const c = startPos(), [l, alt] = await Promise.all([google.maps.importLibrary('maps3d'), groundAlt(c.lat, c.lng)]);
     if (refused) return;      // 待つ間に断られた
     lib = l; lastAlt = alt ?? 300; fit(); show(true);
-    map = new lib.Map3DElement({ center: { ...c, altitude: lastAlt }, range: RANGE, tilt: TILT, heading: 0, mode: 'HYBRID', gestureHandling: 'GREEDY', defaultUIHidden: true });
+    const range = view ? viewRange(c.lat, view.zoom) : RANGE;
+    map = new lib.Map3DElement({ center: { ...c, altitude: lastAlt }, range, tilt: range > 30000 ? 45 : TILT, heading: 0, mode: 'HYBRID', gestureHandling: 'GREEDY', defaultUIHidden: true });
     map.addEventListener('gmp-click', picked);
     map.addEventListener('gmp-error', () => refused || say('Google の3D地図を描けませんでした。このキーか、この端末では使えないのかもしれません'));
     map.addEventListener('gmp-steadychange', e => { if (!e.isSteady || refused) return; if (!drawn) { drawn = true; say(''); } drawPeaks(); });
     map.addEventListener('pointerdown', () => follow(false));      // 指で動かしたら、追うのをやめる
     $('map').append(map);
+    if (view && view.follow) follow(true);      // 2D で追跡中なら、そのまま追う
     setTimeout(() => { if (!drawn && !$('app').hidden && $('msg').textContent.startsWith('読み込み中')) say('まだ描き終わっていません。このまま何も出なければ、この端末か、このキーでは使えないのかもしれません'); }, 30000);
   } catch (e) { leftOk(); show(false); reloadNext = true; $('open').disabled = false; say('Google の3D地図を作れませんでした（' + (e && e.message || e) + '）'); }
 };
 // キーが違う・使えないとき Google が呼ぶ
-window.gm_authFailure = () => { refused = true; follow(false); leftOk(); show(false); reloadNext = true; $('open').disabled = false; say('Google がキーを受け付けませんでした。キーの写し間違いか、このキーでは3Dを使えない設定です。「3D地図を開く」を押すと画面を読み直すので、もう一度押してください'); };
+window.gm_authFailure = () => { refused = true; follow(false); leftOk(); show(false); reloadNext = true; $('open').disabled = false; say('Google がキーを受け付けませんでした。キーの写し間違いか、このキーでは3Dを使えない設定です。「3D地図を開く」を押すと、画面を読み直し' + (host ? 'てもう一度試します' : 'ます。もう一度押してください')); };
 let reloadNext = false;      // Google の部品は1ページで1回しか読めない
 function openMap() {
   const key = $('key').value.trim();
@@ -229,12 +249,21 @@ $('here').onclick = () => follow(watch == null);
 $('north').onclick = () => { headNow = 0; const c = map.center; fly({ center: { lat: c.lat, lng: c.lng, altitude: c.altitude }, range: map.range, tilt: TILT, heading: 0 }, 600); };
 $('peaks').onclick = () => { peaksOn = !peaksOn; $('peaks').setAttribute('aria-pressed', String(peaksOn)); drawPeaks(); };
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { map.mode = b.dataset.mode; document.querySelectorAll('[data-mode]').forEach(q => q.setAttribute('aria-pressed', String(q === b))); });
+// 本体の中なら、ページを移らずに閉じる（⚠ リンクのまま進むと、iframe の中で本体が起動する）
+for (const id of ['back', 'home']) $(id).onclick = e => { if (!host) return; e.preventDefault(); const c = map && map.center; host.close(c && { lat: c.lat, lng: c.lng }); };
+// 外へ出るリンク（ナビ・出典・Google の部品の中のもの）の前に、記録中・案内中は確かめる。部品が閉じた作りだと、中のリンクは拾えない
+addEventListener('click', e => { const a = host && e.composedPath().find(n => n.tagName === 'A' && n.target === '_blank'); if (a && !host.leaveOk()) { e.preventDefault(); e.stopPropagation(); } }, true);
+window.g3dPage = { stop() { follow(false); leftOk(); } };      // 本体が閉じるときに呼ぶ。本体はこの名前で、正しい中身かを見分ける
 $('open').onclick = openMap;
 $('forget').onclick = () => { write(KEY_LS, null); write(BAD_LS, null); $('key').value = ''; say('この端末からキーを消しました'); };
 $('key').value = read(KEY_LS, '');
 paintCount();
-try { if (sessionStorage.getItem(OPEN_MARK)) say('3D地図の途中で、画面が読み直されました。端末の記憶が足りなかったのかもしれません'); } catch (e) { /* 知らせが出ないだけ */ }
+let fell = false;
+try { fell = !!sessionStorage.getItem(OPEN_MARK); } catch (e) { /* 知らせが出ないだけ */ }
+if (fell) say('3D地図の途中で、画面が読み直されました。端末の記憶が足りなかったのかもしれません');
 leftOk();
+// 本体の「3D」から来たら、そのまま開く。前に途中で読み直されたときは、繰り返さないよう押すまで待つ
+if (host) { fit(); host.ready(); if (!fell && $('key').value) openMap(); }
 </script>
 </body>
 </html>
