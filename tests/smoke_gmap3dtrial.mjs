@@ -42,7 +42,10 @@ ok(await p.evaluate(() => document.elementFromPoint(200, 420).closest('x-map') !
 const click = o => p.evaluate(x => { const e = new Event('gmp-click'); Object.assign(e, x); __g.map.dispatchEvent(e); }, o);
 await click({ position: { lat: 36.9, lng: 139.8, altitude: 0 }, placeId: 'p 1' }); ok(await p.isVisible('#go') && await p.getAttribute('#go', 'href') === 'https://www.google.com/maps/dir/?api=1&destination=36.900000,139.800000&travelmode=driving&destination_place_id=p%201', '★★店の印を押すとナビへのリンクが出る');
 await click({ position: { lat: 36.9, lng: 139.8 } }); ok(!(await p.isVisible('#go')), '★店でない所ではリンクを消す');
-await p.click('[data-mode=ROADMAP]'); ok(await p.evaluate(() => __g.map.mode) === 'ROADMAP', '★写真と地図を切り替える');
+const mk = () => p.evaluate(() => { const m = document.querySelector('x-mark'); return m && [m.altitudeMode, m.position.altitude ?? null, !!m.extruded].join(); });
+ok(m.length === 2 && await mk() === 'CLAMP_TO_GROUND,,false' && await p.evaluate(() => __g.opt.colorScheme) === 'LIGHT', '★写真では山名を地面に置く。暗い画面の端末でも明るい地図', await mk());
+await p.click('[data-mode=ROADMAP]'); await p.waitForFunction(() => document.querySelector('x-mark') && document.querySelector('x-mark').extruded); ok(await p.evaluate(() => __g.map.mode) === 'ROADMAP' && await mk() === 'ABSOLUTE,2000,true' && /起伏がありません/.test(await msg()), '★★「地図」では山名を本当の標高に浮かべ、起伏が無いことを知らせる', [await mk(), await msg()]);
+await p.click('[data-mode=HYBRID]'); await p.waitForFunction(() => document.querySelector('x-mark') && !document.querySelector('x-mark').extruded); ok(await msg() === '', '★写真に戻すと、山名は地面に戻り、知らせも消える');
 await p.click('#peaks'); ok(await p.evaluate(() => !document.querySelectorAll('x-mark').length) && !(await p.isVisible('#credit')), '★山名を消すと出典も消える');
 // 印が作れなくても地図は動く
 await p.evaluate(() => { const K = lib.Marker3DElement; lib = { ...lib, Marker3DElement: class { constructor() { throw new Error('x'); } } }; window.__K = K; }); await p.click('#peaks'); await p.waitForFunction(() => /山名の印を出せません/.test(document.getElementById('msg').textContent)).catch(() => fails.push('★★印が作れなければ知らせる')); await p.evaluate(() => { lib = { ...lib, Marker3DElement: __K }; say(''); });

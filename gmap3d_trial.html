@@ -152,6 +152,8 @@ function peakSvg(name, ele) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="40" viewBox="0 0 ${w} 40">${txt(12, 12, name)}${ele == null ? '' : txt(24, 10, Math.round(ele) + 'm')}<path d="M${w / 2} 28l6 10h-12z" fill="#7a4a1e" stroke="#fff"/></svg>`;
 }
 const km = (a, b) => Math.hypot((a.lat - b.lat) * 111.2, (a.lng - b.lng) * 111.2 * Math.cos(a.lat * Math.PI / 180));
+/* 「地図」には山の起伏が描かれない（実機・2027-01-01。山名が地平線まで下がった）。そのときは山名を本当の標高に浮かべ、地面まで線を引いて、山の方角と高さが分かるようにする */
+const flat = () => map.mode === 'ROADMAP';
 // 近くの高い山だけ。中心が 15km より動いたら選び直す
 async function drawPeaks() {
   if (!map) return;
@@ -167,7 +169,7 @@ async function drawPeaks() {
   const near = peakData.filter(p => p[2] != null && p[3] && km(at, { lat: p[0], lng: p[1] }) < PEAK_KM).sort((a, b) => b[2] - a[2]), pick = [];
   for (const p of near) { if (pick.length >= PEAK_MAX) break; if (!pick.some(q => km({ lat: p[0], lng: p[1] }, { lat: q[0], lng: q[1] }) < 1.5)) pick.push(p); }
   marks = [];
-  try { for (const p of pick) marks.push(svgMark({ lat: p[0], lng: p[1] }, peakSvg(p[3], p[2]), { collisionBehavior: 'OPTIONAL_AND_HIDES_LOWER_PRIORITY', zIndex: Math.round(p[2]) })); }
+  try { for (const p of pick) marks.push(svgMark({ lat: p[0], lng: p[1] }, peakSvg(p[3], p[2]), { ...(flat() && { position: { lat: p[0], lng: p[1], altitude: p[2] }, altitudeMode: 'ABSOLUTE', extruded: true }), collisionBehavior: 'OPTIONAL_AND_HIDES_LOWER_PRIORITY', zIndex: Math.round(p[2]) })); }
   catch (e) { say('山名の印を出せませんでした（' + (e && e.message || e) + '）'); }      // 印が作れなくても、地図は動かす
 }
 // 押した店（placeId があるとき）へのリンク。名前の吹き出しは Google が自分で出す
@@ -188,7 +190,7 @@ window.gmap3dReady = async () => {
     if (refused) return;      // 待つ間に断られた
     lib = l; lastAlt = alt ?? 300; fit(); show(true);
     const range = view ? viewRange(c.lat, view.zoom) : RANGE;
-    map = new lib.Map3DElement({ center: { ...c, altitude: lastAlt }, range, tilt: range > 30000 ? 45 : TILT, heading: 0, mode: 'HYBRID', gestureHandling: 'GREEDY', defaultUIHidden: true });
+    map = new lib.Map3DElement({ center: { ...c, altitude: lastAlt }, range, tilt: range > 30000 ? 45 : TILT, heading: 0, mode: 'HYBRID', colorScheme: 'LIGHT', gestureHandling: 'GREEDY', defaultUIHidden: true });
     map.addEventListener('gmp-click', picked);
     map.addEventListener('gmp-error', () => refused || say('Google の3D地図を描けませんでした。このキーか、この端末では使えないのかもしれません'));
     map.addEventListener('gmp-steadychange', e => { if (!e.isSteady || refused) return; if (!drawn) { drawn = true; say(''); } drawPeaks(); });
@@ -248,7 +250,14 @@ function follow(on) {
 $('here').onclick = () => follow(watch == null);
 $('north').onclick = () => { headNow = 0; const c = map.center; fly({ center: { lat: c.lat, lng: c.lng, altitude: c.altitude }, range: map.range, tilt: TILT, heading: 0 }, 600); };
 $('peaks').onclick = () => { peaksOn = !peaksOn; $('peaks').setAttribute('aria-pressed', String(peaksOn)); drawPeaks(); };
-document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { map.mode = b.dataset.mode; document.querySelectorAll('[data-mode]').forEach(q => q.setAttribute('aria-pressed', String(q === b))); });
+let flatSaid = null;
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+  if (map.mode === b.dataset.mode) return;
+  map.mode = b.dataset.mode; document.querySelectorAll('[data-mode]').forEach(q => q.setAttribute('aria-pressed', String(q === b)));
+  peakAt = null; drawPeaks();      // 山名の高さの決め方が変わる
+  clearTimeout(flatSaid); say(flat() ? '「地図」には山の起伏がありません（Google の地図の作り）。山の形を見るときは「写真」にしてください' : '');
+  if (flat()) flatSaid = setTimeout(() => { if (/起伏がありません/.test($('msg').textContent)) say(''); }, 7000);
+});
 // 本体の中なら、ページを移らずに閉じる（⚠ リンクのまま進むと、iframe の中で本体が起動する）
 for (const id of ['back', 'home']) $(id).onclick = e => { if (!host) return; e.preventDefault(); const c = map && map.center; host.close(c && { lat: c.lat, lng: c.lng }); };
 // 外へ出るリンク（ナビ・出典・Google の部品の中のもの）の前に、記録中・案内中は確かめる。部品が閉じた作りだと、中のリンクは拾えない

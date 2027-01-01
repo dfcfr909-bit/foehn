@@ -2331,14 +2331,15 @@ html, body {
    ⚠ 検索の入力があるので fixed にせず、#app の切り抜きを外して #map-overlay を下へ伸ばす。#map-stage の切り抜きは残す（閉じたパネルがのぞく）
    ⚠ 押すもの・出典は伸ばした所に置かない（--map-gap ぶん上げて、今までの位置のまま。🏠・🏥 はグラフとそろう） */
 @media (orientation: portrait) and (max-width: 600px) {
-  html.map-on { height: calc(100% + var(--map3d-gap, 0px)); }      /* 土台も伸ばさないと、伸ばした所が切られる（3D の実機） */
-  html.map-on #app { overflow: visible; }
+  /* ⚠ 高さは px で決める（--map-full・--map-app-h）。伸ばすと iPhone の 100% と 100dvh が端末の高さに変わることがあり、そこへ余りを足すとずれる */
+  html.map-on { height: var(--map-full, 100%); }      /* 土台も伸ばさないと、伸ばした所が切られる（3D の実機） */
+  html.map-on #app { overflow: visible; height: var(--map-app-h, 100dvh); }
   html.map-on #map-overlay { bottom: calc(-1 * var(--map3d-gap, 0px)); }
   html.map-on #map-stage { --map-gap: var(--map3d-gap, 0px); }
   /* Google のロゴは画面の角の丸みで欠けないよう、下端 24px を残す（ADR-0034 の計算） */
   html.map-on #map-stage.gbase-on { margin-bottom: min(24px, var(--map3d-gap, 0px)); --map-gap: max(0px, calc(var(--map3d-gap, 0px) - 24px)); box-shadow: 0 min(24px, var(--map3d-gap, 0px)) 0 0 #e5e3df; }
   html.map-on #map-stage.gbase-on #map-bottom { --mb-pad: max(calc(9px + var(--sa-bottom)), calc(var(--attr-h, 14px) + 34px - var(--map-gap)), calc(var(--attr-h, 14px) + 3px)); }
-  html.map-on #g3d-overlay { bottom: calc(-1 * var(--map3d-gap, 0px)); --g3d-foot: min(24px, var(--map3d-gap, 0px)); }
+  html.map-on #g3d-overlay { position: fixed; bottom: auto; height: calc(var(--map-app-h, 100%) + var(--map3d-gap, 0px)); --g3d-foot: min(24px, var(--map3d-gap, 0px)); }
   html.map-on #map-bottom { bottom: var(--map-gap); }
   html.map-on #layer-panel-body { padding-bottom: calc(14px + var(--map-gap)); }
   html.map-on #gpx-panel-body { padding-bottom: calc(16px + var(--sa-bottom) + var(--map-gap)); }
@@ -2491,7 +2492,8 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
   #map3d-overlay { position: fixed; }
   html.map3d-on, html.map3d-on body { background: #8b9882; }
   /* 伸ばした地図が iPhone の下端で切られて帯が残った（実機 v4.218.0）→ 土台のほうも同じだけ伸ばす（効くかは実機でしか分からない） */
-  html.map3d-on { height: calc(100% + var(--map3d-gap, 0px)); }
+  html.map3d-on { height: var(--map-full, 100%); }
+  html.map3d-on #map3d-overlay { bottom: auto; height: var(--map-app-h, 100%); }
   html.pano-on #map3d-overlay { visibility: hidden; }   /* 下へ伸ばした地図を、山座同定の下にのぞかせない */
   #map3d-wrap { position: absolute; inset: 0 0 calc(-1 * var(--map3d-gap, 0px)); }
   #map3d-header, #map3d-bases, #map3d-exag-row, #map3d-foot { position: relative; z-index: 3; pointer-events: none; }
@@ -3069,7 +3071,7 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.239.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.239.1</span></a>
   </div>
 
   <!-- Footer -->
@@ -3294,6 +3296,7 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
           <div class="layer-section-title">地図を開いた回数（この端末）</div>
           <div id="layer-opens">
             <div id="layer-map-opens">—</div>
+            <div id="layer-fit" style="margin-top:6px;color:var(--text3);font-size:10px"></div>
             <div id="layer-opens-note">この端末の中だけで数え、外へは送らない。Google マップを下地にした場合の費用の見当に使う（課金の回数とぴったりは一致しない目安）。</div>
           </div>
         </div>
@@ -14157,7 +14160,7 @@ function toggleLayerPanel() {
   if (el.classList.contains('open')) closeLayerPanel();
   else {
     closeGpxPanel();
-    el.classList.add('open');
+    el.classList.add('open'); paintMapFit();
     // 浮きボタンを引っ込める（パネルの✕と現在地ボタンが重なるため）
     document.getElementById('map-stage').classList.add('panel-open');
     /* 検索の途中でパネルを開いたら、候補もキーボードも畳む。
@@ -21323,15 +21326,26 @@ function map3dStyle() {
 }
 function isMap3dOpen() { const el = document.getElementById('map3d-overlay'); return !!el && el.classList.contains('open'); }
 /* ホーム画面アプリの縦向きで、画面の高さが端末より短いぶん（下に裏の背景が出る所）を --map3d-gap に入れる。ブラウザの中では 0（下はブラウザの帯） */
-let mapFitW = 0;
+let mapFitW = 0, mapFitGap = 0;      // mapFitGap＝縦向きで測れた余り
 // 文字を打つ欄にいるか（キーボードが出ているとみなす）
 function mapTyping() { const a = document.activeElement; return !!a && a.matches('textarea, input:not([type=range]):not([type=checkbox]):not([type=file])'); }
 function map3dFitScreen() {
   if (mapTyping() && innerWidth === mapFitW) return;      // キーボードで画面の高さが縮んでも、地図を伸び縮みさせない
   mapFitW = innerWidth;
   const app = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-  const gap = app && innerHeight > innerWidth && Math.abs(screen.width - innerWidth) < 2 ? screen.height - innerHeight : 0;
-  document.documentElement.style.setProperty('--map3d-gap', (gap > 0 && gap <= 80 ? gap : 0) + 'px');
+  const tall = app && innerHeight > innerWidth && Math.abs(screen.width - innerWidth) < 2, now = tall ? screen.height - innerHeight : 0;
+  // ⚠ 伸ばした後に測ると、iPhone は端末の高さを返すことがある（余り0）。0 で上書きすると元に戻って白い帯が残るので、測れた値を使い続ける
+  if (now > 0 && now <= 80) mapFitGap = now;
+  const gap = tall ? mapFitGap : 0, st = document.documentElement.style;
+  st.setProperty('--map3d-gap', gap + 'px');
+  if (gap) { st.setProperty('--map-full', screen.height + 'px'); st.setProperty('--map-app-h', screen.height - gap + 'px'); }
+  else { st.removeProperty('--map-full'); st.removeProperty('--map-app-h'); }
+}
+// 下の帯が残ったとき、画面の写真1枚で原因が分かるように、測った値をレイヤーの一覧の末尾に出す
+function paintMapFit() {
+  const el = document.getElementById('layer-fit'); if (!el) return;
+  const h = q => Math.round(document.querySelector(q).getBoundingClientRect().bottom);
+  el.textContent = `画面の測り：端末 ${screen.width}×${screen.height}・表示 ${innerHeight}・余り ${mapFitGap}・地図の下端 ${h('#map')}・伸ばす ${document.documentElement.classList.contains('map-on') ? 'する' : 'しない'}`;
 }
 // 下の帯（強調・出典）の実際の高さ。縦向きのボタンをこの上に置く
 function map3dFitFoot() {
