@@ -812,6 +812,7 @@ JMA モデルでの確認が済んでいない → `docs/decisions.md` 2026-10-0
 - キーは端末の中だけ（`gmapTrial.key`）。無い・断られたときはシート `#gmap-key`。読み込みは1ページに1回で、入り切り・3D・地図の開け閉めでは増えない。1日100回で止める。入れた状態は覚えない
 - 圏外では切り替えず、途中で端末が圏外と判断したら元の下地へ戻す（弱い電波で灰色のままのときは戻らない。🏪 で戻す）
 - 下の操作の帯は Google のロゴと出典のぶん上げる（`#map-stage.gbase-on`）。iPhone のホーム画面アプリでは、伸ばした地図の下端 24px を残す（下の「画面の下端まで」）
+- 店名・地名つきの3D（Google の `Map3DElement`）は別ページの試作 `gmap3d_trial.html`（ADR-0037・入口は about・検査 `tests/smoke_gmap3dtrial.mjs`）。本体の「3D」は MapLibre のまま
 - 検査：`tests/smoke_gbase.mjs`（Google は作り物）。単独の試作ページ `gmap_trial.html` は `tests/smoke_gmaptrial.mjs`
 
 選んだ地点の緯度経度（`#map-latlon`・#13）は **v4.117.0 で外した**（利用者の判断。座標は地図の現在地から取る）。
