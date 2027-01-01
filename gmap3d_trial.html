@@ -153,6 +153,7 @@ function peakSvg(name, ele) {
 }
 const km = (a, b) => Math.hypot((a.lat - b.lat) * 111.2, (a.lng - b.lng) * 111.2 * Math.cos(a.lat * Math.PI / 180));
 /* 「地図」には山の起伏が描かれない（実機・2027-01-01。山名が地平線まで下がった）。そのときは山名を本当の標高に浮かべ、地面まで線を引いて、山の方角と高さが分かるようにする */
+// 地面も海抜0mとみなす（カメラの中心を標高に置くと、現在地が画面の中央より下へずれた）
 const flat = () => map.mode === 'ROADMAP';
 // 近くの高い山だけ。中心が 15km より動いたら選び直す
 async function drawPeaks() {
@@ -237,10 +238,12 @@ function follow(on) {
     if (speed > 1 && Number.isFinite(heading)) headNow = heading;
     try { if (!me) me = svgMark({ lat, lng }, '<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1a73e8" stroke="#fff" stroke-width="4"/></svg>', { drawsWhenOccluded: true, zIndex: 1e6 });
     else me.position = { lat, lng }; } catch (e) { say('現在地の印を出せませんでした（' + (e && e.message || e) + '）'); }
-    const move = () => fly({ center: { lat, lng, altitude: lastAlt }, range: start ? FOLLOW_RANGE : map.range, tilt: start ? TILT : map.tilt, heading: headNow }, start ? 1500 : 900);
+    /* ⚠ 縮尺と傾きは決めた値を渡し、map.range / map.tilt を読み返さない。中心の高さが地面とずれていると、部品は距離を測り直して大きめに返すので、
+         追うたびに広域になっていく（実機・2027-01-01）。指で触ると追うのをやめるので、固定でよい */
+    const move = () => fly({ center: { lat, lng, altitude: flat() ? 0 : lastAlt }, range: FOLLOW_RANGE, tilt: TILT, heading: headNow }, start ? 1500 : 900);
     // 標高は待たずに動かす。後から届いた標高は覚え、まだ最新の位置で差が大きいときだけ動かし直す（弱い電波で古い位置へ戻さない）
     move(); first = false;
-    groundAlt(lat, lng).then(a => { if (a == null || watch !== id || run !== altRun) return; const far = Math.abs(a - lastAlt) > 20; lastAlt = a; if (far) move(); });
+    groundAlt(lat, lng).then(a => { if (a == null || watch !== id || run !== altRun) return; const far = !flat() && Math.abs(a - lastAlt) > 20; lastAlt = a; if (far) move(); });
   }, err => {
     if (watch !== id) return;
     if (err.code === 1) { say('現在地を使えません。位置情報の許可を確かめてください'); follow(false); }

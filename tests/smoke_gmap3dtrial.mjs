@@ -11,7 +11,7 @@ ok(!/\d(dvh|svh|lvh|vh)\b/.test(HTML.replace(/\/\*[\s\S]*?\*\//g, '')), '★★�
 ok(!/\/xyz\/(std|pale|seamlessphoto)|tile\.openstreetmap|arcgisonline|openfreemap/.test(HTML), '★★Google 以外の地図を読まない');
 ok(fs.readFileSync(path.join(ROOT, 'about.html'), 'utf8').includes('href="gmap3d_trial.html"'), '★about から開ける');
 const GOOGLE = `(() => { const g = window.__g = { fly: [] };
-  class Map3DElement extends HTMLElement { constructor(o) { super(); Object.assign(this, o); g.map = this; g.opt = o; } flyCameraTo(o) { g.fly.push(o); Object.assign(this, o.endCamera); } }
+  class Map3DElement extends HTMLElement { constructor(o) { super(); Object.assign(this, o); g.map = this; g.opt = o; } flyCameraTo(o) { g.fly.push(o); Object.assign(this, o.endCamera, { range: o.endCamera.range * 1.3, tilt: o.endCamera.tilt - 2 }); } }
   class Marker3DElement extends HTMLElement { constructor(o) { super(); Object.assign(this, o); } }
   customElements.define('x-map', Map3DElement); customElements.define('x-mark', Marker3DElement);
   window.google = { maps: { importLibrary: async () => ({ Map3DElement, Marker3DElement }) } }; window.gmap3dReady(); })();`;
@@ -50,6 +50,10 @@ await p.click('#peaks'); ok(await p.evaluate(() => !document.querySelectorAll('x
 // 印が作れなくても地図は動く
 await p.evaluate(() => { const K = lib.Marker3DElement; lib = { ...lib, Marker3DElement: class { constructor() { throw new Error('x'); } } }; window.__K = K; }); await p.click('#peaks'); await p.waitForFunction(() => /山名の印を出せません/.test(document.getElementById('msg').textContent)).catch(() => fails.push('★★印が作れなければ知らせる')); await p.evaluate(() => { lib = { ...lib, Marker3DElement: __K }; say(''); });
 await p.click('#here'); await p.waitForFunction(() => __g.fly.length); m = await p.evaluate(() => __g.fly[0].endCamera); ok(Math.abs(m.center.lat - 36.9) < 1e-9 && m.range === 700, '★現在地を追う', m);
+// 部品が距離を大きめに返しても、追うたびに広域にならない（実機 2027-01-01）
+for (const [i, longitude] of [139.81, 139.82, 139.83].entries()) { await ctx.setGeolocation({ latitude: 36.9, longitude, accuracy: 20 }); await p.waitForFunction(x => Math.abs(__g.map.center.lng - x) < 1e-9, longitude); }
+ok(await p.evaluate(() => __g.fly.length >= 4 && __g.fly.every(f => f.endCamera.range === 700 && f.endCamera.tilt === 70)), '★★追い続けても、縮尺と傾きが変わらない', await p.evaluate(() => __g.fly.map(f => [f.endCamera.range, f.endCamera.tilt])));
+await p.evaluate(() => { map.mode = 'ROADMAP'; }); await ctx.setGeolocation({ latitude: 36.9, longitude: 139.84, accuracy: 20 }); await p.waitForFunction(() => Math.abs(__g.map.center.lng - 139.84) < 1e-9); ok(await p.evaluate(() => __g.map.center.altitude) === 0, '★「地図」では中心を海抜0mに置く'); await p.evaluate(() => { map.mode = 'HYBRID'; });
 // 標高タイルを読む。1234.56m の画素は、読む所だけ（ほかは 0m）にして、位置の計算も見る
 const png = async (lat, lng, m) => Buffer.from(await p.evaluate(([lat, lng, m]) => { const n = 2 ** 14, s = Math.sin(lat * Math.PI / 180), x = (lng + 180) / 360 * n, y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n, c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), v = Math.round(m * 100); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); g.fillStyle = `rgb(${v >> 16},${v >> 8 & 255},${v & 255})`; g.fillRect(Math.floor((x % 1) * 256), Math.floor((y % 1) * 256), 1, 1); return c.toDataURL().split(',')[1]; }, [lat, lng, m]), 'base64');
 dem = await png(36.95, 139.85, 1234.56); ok(Math.abs(await p.evaluate(() => groundAlt(36.95, 139.85)) - 1234.56) < 0.005, '★★標高タイルの読み取り（画素の位置と高さ）');
