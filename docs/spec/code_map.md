@@ -501,7 +501,7 @@ ADR-0011 と同じ形になる。`setWxSource` の帯がその唯一の歯止め
 
 | 関数 | 役割 | 目安行 |
 |---|---|---|
-| `map3dFitScreen()` / `mapTyping()` / `mapUnscroll()` | 画面の高さが端末より短いぶんを `--map3d-gap` に入れる（2D・3D 共通・ADR-0036）／文字の入力中か／ずれたページを戻す | `openMap3d` の前 |
+| `map3dFitScreen()` / `paintMapFit()` / `mapTyping()` / `mapUnscroll()` | 画面の高さが端末より短いぶんを `--map3d-gap`・`--map-full`・`--map-app-h` に入れる（2D・3D 共通・ADR-0036）／測った値をレイヤーの一覧に出す／文字の入力中か／ずれたページを戻す | `openMap3d` の前 |
 | `openMap()` / `closeMap()` / `isMapOpen()` | 開閉。閉じたら追跡とタイマーも止める | 約 5608 / 5673 / 5683 |
 | `updateMapAttribution()` | **出典表記（消さない）** | 約 5521 |
 | `setMapBase(id)` | ベースの切り替え | 約 5534 |
