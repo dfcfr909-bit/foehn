@@ -801,6 +801,8 @@ JMA モデルでの確認が済んでいない → `docs/decisions.md` 2026-10-0
 
 **Google マップで開く**（`#map-gmaps`・`openGmaps`・v4.231.0・#210）：地点名の札の右端。選んでいる地点の座標を Maps URLs（`/maps/search/?api=1&query=緯度,経度`・キー不要）で開く。座標は押したときだけ href に入れ、開いたら消す（押すまで Google へ何も送らない）。記録中・案内中は、見ている間は止まることを確かめてから開く
 
+**画面の下端まで**（`html.map-on`・v4.238.0・ADR-0036）：iPhone のホーム画面アプリの縦向きでは、画面の高さが端末より短く扱われるぶん（`--map3d-gap`・3D と共通の `map3dFitScreen`）、`#map-overlay` を下へ伸ばす。押すもの・出典は `--map-gap` ぶん上げて今までの位置。⚠ 検索の入力があるので `fixed` にしない。⚠ 地図の上に開く画面を足したら、下の帯を塗る一覧（`html.map-on :is(...)`）に加える。文字の入力中は測り直さず（`mapTyping`）、ページがずれたら戻す（`mapUnscroll`）。検査：`tests/smoke_mapfit.mjs`
+
 **店の印つきの地図（Google）**（🏪 `#btn-gmap`・`toggleGbase`・v4.237.0・#210・ADR-0035）：右のボタン列。いつもの地図の**下地だけ**を Google の地図に入り切りする。検索・レイヤー・時刻・現在地・ルート・長押しの地点選びなどはそのまま
 - 作り：Google の部品（Maps JavaScript API）を `#gbase` に1つ置き、Leaflet の `move`／`zoom`／`zoomanim` に中心と縮尺を合わせる（`gbaseSync`・`gbaseZoomAnim`）。⚠ pane `gbase` と `#gbase` に z-index・transform を付けない（ロゴが図の下に隠れる）
 - 出さないもの：ほかの下地と過去空中写真1〜4（`GBASE_HIDE`）。重ね方を選べる地形図（CS・CI・風の当たり方なども）で「通常」のものは乗算で重ねる（`blendShown`。保存済みの地図は対象外。覚えている重ね方は変えない）
@@ -809,7 +811,7 @@ JMA モデルでの確認が済んでいない → `docs/decisions.md` 2026-10-0
 - レイヤーの「ベースマップ」の下に Google 地図／航空写真／地形・混雑・キー（`#layer-gbase`）。ほかの下地かセットを選ぶと Google は切れる
 - キーは端末の中だけ（`gmapTrial.key`）。無い・断られたときはシート `#gmap-key`。読み込みは1ページに1回で、入り切り・3D・地図の開け閉めでは増えない。1日100回で止める。入れた状態は覚えない
 - 圏外では切り替えず、途中で端末が圏外と判断したら元の下地へ戻す（弱い電波で灰色のままのときは戻らない。🏪 で戻す）
-- 下の操作の帯は Google のロゴと出典のぶん上げる（`#map-stage.gbase-on`）
+- 下の操作の帯は Google のロゴと出典のぶん上げる（`#map-stage.gbase-on`）。iPhone のホーム画面アプリでは、伸ばした地図の下端 24px を残す（下の「画面の下端まで」）
 - 検査：`tests/smoke_gbase.mjs`（Google は作り物）。単独の試作ページ `gmap_trial.html` は `tests/smoke_gmaptrial.mjs`
 
 選んだ地点の緯度経度（`#map-latlon`・#13）は **v4.117.0 で外した**（利用者の判断。座標は地図の現在地から取る）。
