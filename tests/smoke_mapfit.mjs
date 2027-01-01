@@ -51,7 +51,6 @@ const M = () => { const b = q => { const r = document.querySelector(q).getBoundi
   // 重なる画面
   for (const q of ['#wxmap-overlay', '#fav-overlay', '#rank-overlay', '#coord-sheet', '#gmap-key']) ok((await p.evaluate(x => getComputedStyle(document.querySelector(x)).boxShadow, q)).includes(`0px ${GAP}px 0px 0px`), '★★上に開く画面の下に、地図がのぞかない', q);
   ok(await p.evaluate(() => { const h = document.documentElement; h.classList.add('pano-on'); const v = getComputedStyle(document.getElementById('map')).visibility; h.classList.remove('pano-on'); return v; }) === 'hidden', '★山座同定の下に、地図がのぞかない');
-  const ld = await p.evaluate(() => { showLoading('x'); const b = document.getElementById('loading-overlay').getBoundingClientRect().bottom; hideLoading(); return b; }); ok(ld === SH, '★読み込み中の幕も下端まで', ld);
   // Google の下地
   const pt = () => { const q = leafletMap.latLngToContainerPoint([36.8, 138.9]); return [q.x, q.y].map(v => Math.round(v * 10) / 10); };
   const p0 = await p.evaluate(pt);

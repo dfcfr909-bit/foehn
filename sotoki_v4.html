@@ -2343,7 +2343,6 @@ html, body {
   html.map-on #gpx-panel-body { padding-bottom: calc(16px + var(--sa-bottom) + var(--map-gap)); }
   /* 地図の上に開く画面の下に、伸ばした地図をのぞかせない */
   html.map-on :is(#wxmap-overlay, #fav-overlay, #rank-overlay, #coord-sheet, #gmap-key) { box-shadow: 0 var(--map3d-gap, 0px) 0 0 var(--surface); }
-  html.map-on #loading-overlay { bottom: calc(-1 * var(--map3d-gap, 0px)); }      /* 「現在地」で測位中の薄い幕も下端まで */
   html.map-on.pano-on #map-overlay { visibility: hidden; }
 }
 #btn-gmap[aria-pressed="true"] { background: #1a73e8; border-color: #1a73e8; }
