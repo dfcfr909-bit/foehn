@@ -2327,6 +2327,24 @@ html, body {
 #map.gbase-iw .leaflet-map-pane > .leaflet-pane:not(.leaflet-gbase-pane) * { pointer-events: none !important; }
 /* 下の端の Google のロゴと出典（約30px）に、時刻・地点名・出典の帯を重ねない */
 #map-stage.gbase-on #map-bottom { --mb-pad: max(calc(9px + var(--sa-bottom)), calc(var(--attr-h, 14px) + 34px)); }
+/* iPhone のホーム画面アプリの縦向きで、地図を画面の下端まで伸ばす（v4.238.0・ADR-0036。html.map-on は openMap が付ける。3D の --map3d-gap と同じ量）。
+   ⚠ 検索の入力があるので fixed にせず、#app の切り抜きを外して #map-overlay を下へ伸ばす。#map-stage の切り抜きは残す（閉じたパネルがのぞく）
+   ⚠ 押すもの・出典は伸ばした所に置かない（--map-gap ぶん上げて、今までの位置のまま。🏠・🏥 はグラフとそろう） */
+@media (orientation: portrait) and (max-width: 600px) {
+  html.map-on { height: calc(100% + var(--map3d-gap, 0px)); }      /* 土台も伸ばさないと、伸ばした所が切られる（3D の実機） */
+  html.map-on #app { overflow: visible; }
+  html.map-on #map-overlay { bottom: calc(-1 * var(--map3d-gap, 0px)); }
+  html.map-on #map-stage { --map-gap: var(--map3d-gap, 0px); }
+  /* Google のロゴは画面の角の丸みで欠けないよう、下端 24px を残す（ADR-0034 の計算） */
+  html.map-on #map-stage.gbase-on { margin-bottom: min(24px, var(--map3d-gap, 0px)); --map-gap: max(0px, calc(var(--map3d-gap, 0px) - 24px)); box-shadow: 0 min(24px, var(--map3d-gap, 0px)) 0 0 #e5e3df; }
+  html.map-on #map-stage.gbase-on #map-bottom { --mb-pad: max(calc(9px + var(--sa-bottom)), calc(var(--attr-h, 14px) + 34px - var(--map-gap)), calc(var(--attr-h, 14px) + 3px)); }
+  html.map-on #map-bottom { bottom: var(--map-gap); }
+  html.map-on #layer-panel-body { padding-bottom: calc(14px + var(--map-gap)); }
+  html.map-on #gpx-panel-body { padding-bottom: calc(16px + var(--sa-bottom) + var(--map-gap)); }
+  /* 地図の上に開く画面の下に、伸ばした地図をのぞかせない */
+  html.map-on :is(#wxmap-overlay, #fav-overlay, #rank-overlay, #coord-sheet, #gmap-key) { box-shadow: 0 var(--map3d-gap, 0px) 0 0 var(--surface); }
+  html.map-on.pano-on #map-overlay { visibility: hidden; }
+}
 #btn-gmap[aria-pressed="true"] { background: #1a73e8; border-color: #1a73e8; }
 #gmap-picked { display: flex; gap: 6px; flex-wrap: wrap; align-self: flex-start; }
 #gmap-picked.hidden, #gmap-say.hidden { display: none; }
@@ -3042,7 +3060,7 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.237.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.238.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -13945,6 +13963,8 @@ function restoreFavRotary() {
 
 function openMap() {
   if (!isMapOpen()) recordMapOpen();   // 開いたまま呼ばれても数えない（#210 段階0）
+  // 下端まで伸ばすのは iPhone のホーム画面アプリだけ（ほかの端末の差はシステムの帯かもしれず、Google のロゴが隠れるおそれがある）。⚠ 地図を作る前に
+  map3dFitScreen(); document.documentElement.classList.toggle('map-on', navigator.standalone === true);
   document.getElementById('map-overlay').classList.add('open');
   /* 隠した状態は覚えない（#185）。ただしスマホの横向きは隠した状態で開く（v4.197.0・利用者の指定）：
      上下が狭く、検索行・円柱・案内文があると地図がほとんど見えない。出典・✕・縮尺・右のボタン列は残る。👁 で戻せる */
@@ -14063,6 +14083,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function closeMap() {
   if (osmPeakPopup && leafletMap) leafletMap.closePopup(osmPeakPopup);   // 山名の札は開き直したときに残さない
   document.getElementById('map-overlay').classList.remove('open');
+  document.documentElement.classList.remove('map-on');
   mapViewForget();
   gbasePick(null); if (gbase.want) { gbase.want = false; gbaseSay(''); }      // 読み込みの途中で閉じたら、後から作らない（回数と位置の送信）
   closeLayerPanel();
@@ -16145,7 +16166,10 @@ function gbaseRefresh() {
 function gbasePaint() {
   const b = document.getElementById('btn-gmap'), t = gbase.on ? '元の地図に戻す' : 'Google の地図（店の印つき）に切り替える';
   b.setAttribute('aria-pressed', String(gbase.on)); b.setAttribute('aria-label', t); b.title = t;
-  document.getElementById('map-stage').classList.toggle('gbase-on', gbase.on);
+  const stage = document.getElementById('map-stage'), was = stage.classList.contains('gbase-on');
+  stage.classList.toggle('gbase-on', gbase.on);
+  // 下端に残す幅が変わる（ADR-0036）。図は画面の上で動かさない。⚠ 閉じている間は測れない（開くときに測り直す）
+  if (was !== gbase.on && isMapOpen()) leafletMap.invalidateSize({ pan: false });
   if (gbase.div) gbase.div.style.display = gbase.on && !gbase.rest ? '' : 'none';
   paintBaseFaded();
   gbaseSync();
@@ -16678,6 +16702,7 @@ function updateMapDiag() {
 }
 window.addEventListener('resize', () => {
   if (!mapHeadingUp || !leafletMap) return;
+  map3dFitScreen();      // 下端へ伸ばす量が先（下のリスナーより早く呼ばれる）
   updateMapDiag();
   leafletMap.invalidateSize();
 });
@@ -21235,7 +21260,12 @@ function map3dStyle() {
 }
 function isMap3dOpen() { const el = document.getElementById('map3d-overlay'); return !!el && el.classList.contains('open'); }
 /* ホーム画面アプリの縦向きで、画面の高さが端末より短いぶん（下に裏の背景が出る所）を --map3d-gap に入れる。ブラウザの中では 0（下はブラウザの帯） */
+let mapFitW = 0;
+// 文字を打つ欄にいるか（キーボードが出ているとみなす）
+function mapTyping() { const a = document.activeElement; return !!a && a.matches('textarea, input:not([type=range]):not([type=checkbox]):not([type=file])'); }
 function map3dFitScreen() {
+  if (mapTyping() && innerWidth === mapFitW) return;      // キーボードで画面の高さが縮んでも、地図を伸び縮みさせない
+  mapFitW = innerWidth;
   const app = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const gap = app && innerHeight > innerWidth && Math.abs(screen.width - innerWidth) < 2 ? screen.height - innerHeight : 0;
   document.documentElement.style.setProperty('--map3d-gap', (gap > 0 && gap <= 80 ? gap : 0) + 'px');
@@ -21254,7 +21284,11 @@ function toggleMap3dBare(on) {
   b.title = on ? '操作を戻す' : '地図以外を隠す'; b.setAttribute('aria-label', b.title);
   if (ov.classList.contains('open')) map3dFitFoot();
 }
-window.addEventListener('resize', () => { if (isMap3dOpen()) { map3dFitScreen(); map3dFitFoot(); } });
+window.addEventListener('resize', () => { if (isMap3dOpen() || isMapOpen()) map3dFitScreen(); if (isMap3dOpen()) map3dFitFoot(); });
+/* 伸ばしたぶんページが画面より高いので、キーボードの後などに上へずれたまま残らないようにする（v4.238.0） */
+function mapUnscroll() { if (document.documentElement.classList.contains('map-on') && !mapTyping() && window.scrollY) window.scrollTo(0, 0); }
+window.addEventListener('scroll', mapUnscroll);
+document.addEventListener('focusout', () => setTimeout(mapUnscroll, 300));
 /* 3D の地図だけを片付ける（かぶせ画面と設定は残す）。WebGL の文脈を返す（iOS は同時に持てる数が少ない。風の粒子の WebGL と取り合わない） */
 function map3dDropMap() {
   if (map3dState.map) { try { map3dState.map.remove(); } catch (e) { /* 消えていれば良い */ } map3dState.map = null; }
