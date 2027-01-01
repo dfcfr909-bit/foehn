@@ -67,6 +67,8 @@ const M = () => { const b = q => { const r = document.querySelector(q).getBoundi
   // 伸ばした後に iPhone が端末の高さを返しても、元に戻らない（実機 2027-01-01・白い帯が残った）
   await p.evaluate(h => { window.__ih = Object.getOwnPropertyDescriptor(window, 'innerHeight'); Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => h }); window.dispatchEvent(new Event('resize')); }, SH); await p.waitForTimeout(300); m = await p.evaluate(M);
   ok(m.map[1] === SH && m.doc === SH && m.attr[1] <= H, '★★伸ばした後に測り直しても、下端まで', m);
+  const d3 = await p.evaluate(() => { const o = document.getElementById('g3d-overlay'), f = o.appendChild(document.createElement('iframe')); o.classList.add('open'); const a = o.getBoundingClientRect(), b = f.getBoundingClientRect(); f.remove(); o.classList.remove('open'); return [a.top, a.bottom, b.bottom]; });
+  ok(d3.join() === [0, SH, SH - 24].join(), '★★🏪 の間の 3D も下端まで（ロゴのぶん 24px だけ残す）', d3);
   await p.evaluate(() => { toggleLayerPanel(); }); ok(/余り 59・地図の下端 859・伸ばす する/.test(await p.textContent('#layer-fit')), '★測った値をレイヤーの一覧で見られる', await p.textContent('#layer-fit')); await p.evaluate(() => { closeLayerPanel(); Object.defineProperty(window, 'innerHeight', __ih); });
   // 入力中に画面が縮んでも動かない
   await p.focus('#map-search-input'); await p.setViewportSize({ width: 393, height: 500 }); await p.waitForTimeout(250);

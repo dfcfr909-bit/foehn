@@ -6,7 +6,7 @@
 
 - `sotoki_v4.html`：22,995行／本体の `<script>` は 3493〜22992 行
 - トップレベルの宣言 1565（関数 1144・定数と状態 421）／ブロック 46
-- `code_map.md` に説明があるもの：904／1565（📝 印）
+- `code_map.md` に説明があるもの：905／1565（📝 印）
 - **参照元**＝その名前を使っているトップレベルの関数（推定。文字列の中の `onclick="名前()"` も数える。コメントは除く）。
   変更の影響範囲を見るときの手がかりで、網羅は保証しない。`（HTML）` は `<script>` の外（マークアップ）、`（トップレベル）` は関数の外の文（起動時の登録など）からの参照
 - 参照元が 0 のもの＝どこからも呼ばれていない候補（起動時に1回だけ動くものや、テストからだけ使うものもある）
@@ -1742,7 +1742,7 @@
 | `isMap3dOpen` 📝 | 関数 | 21327 | 3：`openMap3d`、`toggleMap3dFollow`、（トップレベル） |
 | `mapTyping` 📝 | 関数 | 21331 | 2：`map3dFitScreen`、`mapUnscroll` |
 | `map3dFitScreen` 📝 | 関数 | 21332 | 5：`gbase3dOpen`、`openMap`、`openMap3d`、`panoResume`、（トップレベル） |
-| `paintMapFit` | 関数 | 21345 | 1：`toggleLayerPanel` |
+| `paintMapFit` 📝 | 関数 | 21345 | 1：`toggleLayerPanel` |
 | `map3dFitFoot` | 関数 | 21351 | 3：`map3dPaintControls`、`toggleMap3dBare`、（トップレベル） |
 | `toggleMap3dBare` 📝 | 関数 | 21355 | 2：`closeMap3d`、（HTML） |
 | `mapUnscroll` 📝 | 関数 | 21366 | 1：（トップレベル） |

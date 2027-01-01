@@ -2356,8 +2356,8 @@ html, body {
 #layer-gbase button { min-height: 44px; padding: 0 10px; border: 2px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-family: var(--font-ui); font-size: 12px; font-weight: 700; }
 #layer-gbase button[aria-pressed="true"] { background: #1a73e8; border-color: #1a73e8; color: #fff; }
 #layer-gbase small { flex-basis: 100%; font-size: 11px; color: var(--text3); }
-/* 🏪 の間の「3D」（ADR-0038）。下の 2D をのぞかせない。余白（padding）は中身へ渡す画面の端の幅を測るため */
-#g3d-overlay { position: absolute; inset: 0; z-index: 112; display: none; background: #e5e3df; color: #1d2a33; padding: var(--sa-top) var(--sa-right) var(--sa-bottom) var(--sa-left); }
+/* 🏪 の間の「3D」（ADR-0038）。下の 2D をのぞかせない。背景は、ロゴのために空ける下端 24px が白い帯に見えないよう、今までの 3D と同じ地面の色。余白（padding）は中身へ渡す画面の端の幅を測るため */
+#g3d-overlay { position: absolute; inset: 0; z-index: 112; display: none; background: #8b9882; color: #1d2a33; padding: var(--sa-top) var(--sa-right) var(--sa-bottom) var(--sa-left); }
 #g3d-overlay.open { display: block; }
 #g3d-overlay iframe { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - var(--g3d-foot, 0px)); border: 0; visibility: hidden; }
 #g3d-overlay.ready iframe { visibility: visible; }
