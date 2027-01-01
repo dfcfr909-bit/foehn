@@ -2338,7 +2338,7 @@ html, body {
   /* Google のロゴは画面の角の丸みで欠けないよう、下端 24px を残す（ADR-0034 の計算） */
   html.map-on #map-stage.gbase-on { margin-bottom: min(24px, var(--map3d-gap, 0px)); --map-gap: max(0px, calc(var(--map3d-gap, 0px) - 24px)); box-shadow: 0 min(24px, var(--map3d-gap, 0px)) 0 0 #e5e3df; }
   html.map-on #map-stage.gbase-on #map-bottom { --mb-pad: max(calc(9px + var(--sa-bottom)), calc(var(--attr-h, 14px) + 34px - var(--map-gap)), calc(var(--attr-h, 14px) + 3px)); }
-  html.map-on #g3d-overlay { --g3d-foot: min(24px, var(--map3d-gap, 0px)); }
+  html.map-on #g3d-overlay { bottom: calc(-1 * var(--map3d-gap, 0px)); --g3d-foot: min(24px, var(--map3d-gap, 0px)); }
   html.map-on #map-bottom { bottom: var(--map-gap); }
   html.map-on #layer-panel-body { padding-bottom: calc(14px + var(--map-gap)); }
   html.map-on #gpx-panel-body { padding-bottom: calc(16px + var(--sa-bottom) + var(--map-gap)); }
@@ -2355,7 +2355,6 @@ html, body {
 #layer-gbase button { min-height: 44px; padding: 0 10px; border: 2px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-family: var(--font-ui); font-size: 12px; font-weight: 700; }
 #layer-gbase button[aria-pressed="true"] { background: #1a73e8; border-color: #1a73e8; color: #fff; }
 #layer-gbase small { flex-basis: 100%; font-size: 11px; color: var(--text3); }
-/* キーを入れるシート */
 /* 🏪 の間の「3D」（ADR-0038）。下の 2D をのぞかせない。余白（padding）は中身へ渡す画面の端の幅を測るため */
 #g3d-overlay { position: absolute; inset: 0; z-index: 112; display: none; background: #e5e3df; color: #1d2a33; padding: var(--sa-top) var(--sa-right) var(--sa-bottom) var(--sa-left); }
 #g3d-overlay.open { display: block; }
@@ -2364,6 +2363,7 @@ html, body {
 #g3d-overlay.ready > :is(#g3d-msg, #g3d-close) { display: none; }
 #g3d-msg { margin: 64px 16px 0; font-size: 14px; line-height: 1.7; }
 #g3d-close { position: absolute; left: calc(8px + var(--sa-left)); top: calc(6px + var(--sa-top)); width: 44px; height: 44px; border: 1px solid #c9c4b8; border-radius: 10px; background: #fff; color: #1d2a33; font-size: 16px; font-weight: 700; }
+/* キーを入れるシート */
 #gmap-key { position: fixed; inset: 0; z-index: 115; background: var(--surface); color: var(--text); display: none; overflow-y: auto; }
 #gmap-key.open { display: block; }
 #gmap-key > div { max-width: 520px; margin: 0 auto; padding: calc(14px + var(--sa-top)) calc(18px + var(--sa-right)) calc(24px + var(--sa-bottom)) calc(18px + var(--sa-left)); font-size: 14px; line-height: 1.7; }
@@ -16353,8 +16353,9 @@ async function gbase3dOpen() {
   g3d.open = true; gbaseRest(true); stopWindFlow(); stopWindFlowGL();      // 裏で描くものを止めて、記憶と電池を空ける
   map3dFitScreen(); el.classList.remove('ready'); el.classList.add('open'); msg.textContent = '3D の画面を読み込み中…';
   try {
-    const res = await fetch(G3D_PAGE, { signal: AbortSignal.timeout(G3D_WAIT_MS) });
-    if (!res.ok || !(await res.text()).includes('window.g3dPage')) throw new Error('page');
+    // Accept：sw.js に HTML として扱わせる（付けないと、端末に残った古い中身が先に返る）。⚠ 目印はこのファイルに続けて書かない（本体が返ったときも当たってしまう）
+    const res = await fetch(G3D_PAGE, { cache: 'no-cache', headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(G3D_WAIT_MS) });
+    if (!res.ok || !(await res.text()).includes('name="g3d-' + 'page"')) throw new Error('page');
   } catch (e) { fail(); return; }
   if (run !== g3d.run) return;      // 待つ間に閉じた
   const f = g3d.frame = document.createElement('iframe');

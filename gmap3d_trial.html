@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="g3d-page" content="1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -11,7 +12,7 @@
 <!--
   Google の3D地図（店名・地名つき・#210・ADR-0037）の試作ページ。本体の 🏪 の間に「3D」を押すと、本体の中（iframe）で開く（ADR-0038。窓口は本体の window.g3dHost）。単独で開く入口は about.html。
   ⚠ API キーをこのファイルにもリポジトリにも書かない。本体の 🏪 と同じ localStorage のキーを使う。
-  ⚠「3D地図を開く」を押すまで Google へは何も取りに行かない。回数の控えは 🏪 と合わせて数える。
+  ⚠ 単独で開いたときは「3D地図を開く」、本体の中では「3D」を押すまで、Google へは何も取りに行かない。回数の控えは 🏪 と合わせて数える。
   ⚠ この画面に Google 以外の地図を一緒に出さない（規約 3.2.3(e)）。足すのは山名の印だけ。
   ⚠ 店の名前は Google の吹き出しに任せ、読み取らない・控えない。受け取るのは押した印の番号（placeId）と位置だけ。
   ⚠ 地図は画面いっぱい。操作は上に透かして載せる。下の端（Google のロゴと出典・約30px）には何も重ねない。
