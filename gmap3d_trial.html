@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Google の3D地図の試作 – ナギナビ</title>
+<!--
+  Google の3D地図（店名・地名つき・#210・ADR-0037）の試作ページ。本体（sotoki_v4.html）は変えない。入口は about.html。
+  ⚠ API キーをこのファイルにもリポジトリにも書かない。本体の 🏪 と同じ localStorage のキーを使う。
+  ⚠「3D地図を開く」を押すまで Google へは何も取りに行かない。回数の控えは 🏪 と合わせて数える。
+  ⚠ この画面に Google 以外の地図を一緒に出さない（規約 3.2.3(e)）。足すのは山名の印だけ。
+  ⚠ 店の名前は Google の吹き出しに任せ、読み取らない・控えない。受け取るのは押した印の番号（placeId）と位置だけ。
+  ⚠ 地図は画面いっぱい。操作は上に透かして載せる。下の端（Google のロゴと出典・約30px）には何も重ねない。
+-->
+<style>
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; color: #1d2a33; background: #fff; }
+html.map, html.map body { height: calc(100% + var(--gap, 0px)); overflow: hidden; background: #cfd8cf; }
+button, input, a.btn { min-height: 44px; font: inherit; border-radius: 10px; border: 1px solid #c9c4b8; background: #fff; color: inherit; }
+button, a.btn { padding: 0 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
+.main { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+#start { max-width: 520px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom)); line-height: 1.7; font-size: 14px; }
+#start h1 { font-size: 20px; margin-bottom: 8px; }
+#start label { display: block; margin: 16px 0 4px; font-weight: 700; }
+#start input { width: 100%; padding: 0 12px; font-size: 16px; }   /* 16px より小さいと、iPhone が画面を拡大したままにする */
+#start .row { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+#start ul { padding-left: 1.3em; }
+/* --gap：iPhone のホーム画面アプリで、画面の高さが端末より短いぶん。下端 24px は残す（ロゴが角の丸みで欠けないように・ADR-0034 の計算） */
+#app { position: fixed; top: 0; left: 0; right: 0; height: calc(100dvh + max(0px, var(--gap, 0px) - 24px)); touch-action: none; }
+#map, #map > * { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.over { position: absolute; left: 0; right: 0; z-index: 2; padding: 0 calc(8px + env(safe-area-inset-right)) 0 calc(8px + env(safe-area-inset-left)); display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; }
+.over > * { pointer-events: auto; }
+#top { top: calc(6px + env(safe-area-inset-top)); }
+#bottom { bottom: max(36px, calc(env(safe-area-inset-bottom) + 8px)); align-items: flex-end; }
+.over button, .over a.btn { font-size: 13px; padding: 0 11px; background: rgba(255,255,255,.72); border-color: rgba(29,42,51,.28); white-space: nowrap; }
+.over button[aria-pressed=true], .over a.go { background: rgba(26,115,232,.85); border-color: #1a73e8; color: #fff; }
+#credit { flex-basis: 100%; font-size: 10px; pointer-events: none; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 4px #fff; }
+#credit a { color: inherit; pointer-events: auto; }
+#msg { padding: 8px 12px; background: #fff3cd; font-size: 13px; line-height: 1.6; }
+html:not(.map) #msg { padding-top: calc(8px + env(safe-area-inset-top)); }
+html.map #msg { position: fixed; z-index: 3; top: calc(106px + env(safe-area-inset-top)); left: 8px; right: 8px; border-radius: 10px; background: rgba(255,243,205,.88); pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="msg" role="status" hidden></div>
+<main id="start">
+  <h1>Google の3D地図（試作）</h1>
+  <p>店の名前や地名を出したまま、立体で見られるかを試す画面です。</p>
+  <label for="key">Google の API キー（デモキー）</label>
+  <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…">
+  <div class="row">
+    <button id="open" class="main">3D地図を開く</button>
+    <a class="btn" href="sotoki_v4.html">アプリに戻る</a>
+    <button id="forget">キーを消す</button>
+  </div>
+  <p id="count"></p>
+  <ul>
+    <li>キーは、地図の 🏪 に入れたものと同じです。この端末の中にだけ保存します。消すと 🏪 からも消えます</li>
+    <li>開くたびに1回と数えます（🏪 と合わせた回数）。動かす・拡大するのは数えません</li>
+    <li>自分のキー（請求先を登録したもの）だと、3D は 🏪 より無料の回数が少なく、超えると料金がかかります</li>
+    <li>押した後は、見ている場所が Google に伝わります。圏外では出ません</li>
+    <li>CS立体図・雨雲・風などは、この画面では重ねられません</li>
+  </ul>
+</main>
+<div id="app" hidden>
+  <div id="map"></div>
+  <div class="over" id="top">
+    <a class="btn" id="back" href="sotoki_v4.html" aria-label="アプリに戻る">✕</a>
+    <button data-mode="HYBRID" aria-pressed="true">写真</button>
+    <button data-mode="ROADMAP" aria-pressed="false">地図</button>
+    <button id="peaks" aria-pressed="true">山名</button>
+    <button id="north">北・斜め</button>
+    <button id="here" aria-pressed="false">現在地を追う</button>
+  </div>
+  <div class="over" id="bottom">
+    <a class="btn go" id="go" target="_blank" rel="noopener" hidden>🚗 ここへナビ</a>
+    <a class="btn go" id="see" target="_blank" rel="noopener" hidden>Google マップで開く</a>
+    <div id="credit">山名 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>（ODbL）</div>
+  </div>
+</div>
+<script>
+'use strict';
+const KEY_LS = 'gmapTrial.key', COUNT_LS = 'gmapTrial.count', BAD_LS = 'gmapTrial.bad', OPEN_MARK = 'gmap3dTrial.open', DEMO_LIMIT = 100;
+const TILT = 70, RANGE = 1200, FOLLOW_RANGE = 700, PEAK_KM = 40, PEAK_MAX = 40;
+const $ = id => document.getElementById(id);
+const read = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
+const write = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* 覚えないだけ */ } };
+const say = t => { $('msg').textContent = t || ''; $('msg').hidden = !t; };
+// デモキーの1日の区切りは太平洋時間の0時（Google の説明）
+const day = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Los_Angeles' });
+function countToday() { try { const o = JSON.parse(read(COUNT_LS, '{}')); return o.day === day() ? o.n || 0 : 0; } catch (e) { return 0; } }
+function paintCount() { $('count').textContent = `この端末で今日 Google の地図を開いた回数：${countToday()}回（${DEMO_LIMIT}回で止めます。区切りは日本時間の夕方、夏は16時・冬は17時）`; }
+// 本体で最後に見ていた地点。無ければ那須岳
+function startPos() {
+  try { const o = JSON.parse(read('sotoki_last', 'null')); if (o && Number.isFinite(+o.lat) && Number.isFinite(+o.lon)) return { lat: +o.lat, lng: +o.lon }; } catch (e) { /* 既定へ */ }
+  return { lat: 37.1247, lng: 139.963 };
+}
+/* 地面の高さ（地理院の標高タイル）。Google の3D はカメラの中心を海抜で決めるので、0m のままだと山の中に潜る。取れなければ null */
+async function groundAlt(lat, lng) {
+  try {
+    const z = 14, n = 2 ** z, r = lat * Math.PI / 180, x = (lng + 180) / 360 * n, y = (1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n;
+    const res = await fetch(`https://cyberjapandata.gsi.go.jp/xyz/dem_png/${z}/${Math.floor(x)}/${Math.floor(y)}.png`, { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return null;
+    const bmp = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = document.createElement('canvas'); c.width = c.height = 1;
+    const g = c.getContext('2d'); g.drawImage(bmp, -Math.floor(x % 1 * 256), -Math.floor(y % 1 * 256));
+    const [R, G, B] = g.getImageData(0, 0, 1, 1).data, v = R * 65536 + G * 256 + B;
+    return v === 8388608 ? null : (v > 8388608 ? v - 16777216 : v) * 0.01;
+  } catch (e) { return null; }
+}
+/* iPhone のホーム画面アプリの縦向きで、画面の高さが端末より短いぶん（本体の map3dFitScreen と同じ考え方） */
+function fit() {
+  const g = navigator.standalone === true && innerHeight > innerWidth && Math.abs(screen.width - innerWidth) < 2 ? screen.height - innerHeight : 0;
+  document.documentElement.style.setProperty('--gap', (g > 0 && g <= 80 ? g : 0) + 'px');
+}
+addEventListener('resize', fit);
+
+let lib = null, map = null, drawn = false, marks = [], peakAt = null, peakData = null, peakRun = 0, peaksOn = true, me = null, watch = null, lastAlt = 0, headNow = 0;
+let refused = false;      // Google に断られた。⚠ 本体の 🏪 と共通の印（gmapTrial.bad）には書かない（3D だけ使えないキーで、🏪 まで止まる）
+function show(on) { $('app').hidden = !on; $('start').hidden = on; document.documentElement.classList.toggle('map', on); scrollTo(0, 0); }
+// 印（文字つき）。Marker3DElement の中に SVG を入れる形は Google の説明にあるもの
+function svgMark(pos, svg, opt) {
+  const m = new lib.Marker3DElement({ position: pos, altitudeMode: 'CLAMP_TO_GROUND', ...opt }), t = document.createElement('template');
+  t.content.append(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement);
+  m.append(t); map.append(m); return m;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+function peakSvg(name, ele) {
+  const w = Math.max(44, [...name].length * 12 + 8), txt = (y, s, t) => `<text x="${w / 2}" y="${y}" font-size="${s}" font-weight="700" text-anchor="middle" font-family="sans-serif" fill="#3b2314" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(t)}</text>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="40" viewBox="0 0 ${w} 40">${txt(12, 12, name)}${ele == null ? '' : txt(24, 10, Math.round(ele) + 'm')}<path d="M${w / 2} 28l6 10h-12z" fill="#7a4a1e" stroke="#fff"/></svg>`;
+}
+const km = (a, b) => Math.hypot((a.lat - b.lat) * 111.2, (a.lng - b.lng) * 111.2 * Math.cos(a.lat * Math.PI / 180));
+// 近くの高い山だけ。中心が 15km より動いたら選び直す
+async function drawPeaks() {
+  if (!map) return;
+  $('credit').hidden = !peaksOn;
+  const c = map.center, at = { lat: c.lat, lng: c.lng };
+  if (!peaksOn) { peakRun++; marks.forEach(m => m.remove()); marks = []; peakAt = null; return; }
+  if (peakAt && km(peakAt, at) < 15) return;
+  peakAt = at; const run = ++peakRun;
+  try { peakData = peakData || (await (await fetch('data/peaks.json')).json()).items; }
+  catch (e) { peakAt = null; say('山名を読み込めませんでした'); return; }
+  if (run !== peakRun) return;
+  marks.forEach(m => m.remove());
+  const near = peakData.filter(p => p[2] != null && p[3] && km(at, { lat: p[0], lng: p[1] }) < PEAK_KM).sort((a, b) => b[2] - a[2]), pick = [];
+  for (const p of near) { if (pick.length >= PEAK_MAX) break; if (!pick.some(q => km({ lat: p[0], lng: p[1] }, { lat: q[0], lng: q[1] }) < 1.5)) pick.push(p); }
+  marks = [];
+  try { for (const p of pick) marks.push(svgMark({ lat: p[0], lng: p[1] }, peakSvg(p[3], p[2]), { collisionBehavior: 'OPTIONAL_AND_HIDES_LOWER_PRIORITY', zIndex: Math.round(p[2]) })); }
+  catch (e) { say('山名の印を出せませんでした（' + (e && e.message || e) + '）'); }      // 印が作れなくても、地図は動かす
+}
+// 押した店（placeId があるとき）へのリンク。名前の吹き出しは Google が自分で出す
+function picked(e) {
+  const p = e.position, id = e.placeId && encodeURIComponent(e.placeId);
+  $('go').hidden = $('see').hidden = !(p && id);
+  if (!p || !id) return;
+  const q = (+p.lat).toFixed(6) + ',' + (+p.lng).toFixed(6);
+  $('go').href = `https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=driving&destination_place_id=${id}`;
+  $('see').href = `https://www.google.com/maps/search/?api=1&query=${q}&query_place_id=${id}`;
+}
+function fly(cam, ms) { map.flyCameraTo({ endCamera: cam, durationMillis: ms }); }
+
+// Google の読み込みが終わると呼ばれる
+window.gmap3dReady = async () => {
+  try {
+    const c = startPos(), [l, alt] = await Promise.all([google.maps.importLibrary('maps3d'), groundAlt(c.lat, c.lng)]);
+    if (refused) return;      // 待つ間に断られた
+    lib = l; lastAlt = alt ?? 300; fit(); show(true);
+    map = new lib.Map3DElement({ center: { ...c, altitude: lastAlt }, range: RANGE, tilt: TILT, heading: 0, mode: 'HYBRID', gestureHandling: 'GREEDY', defaultUIHidden: true });
+    map.addEventListener('gmp-click', picked);
+    map.addEventListener('gmp-error', () => refused || say('Google の3D地図を描けませんでした。このキーか、この端末では使えないのかもしれません'));
+    map.addEventListener('gmp-steadychange', e => { if (!e.isSteady || refused) return; if (!drawn) { drawn = true; say(''); } drawPeaks(); });
+    map.addEventListener('pointerdown', () => follow(false));      // 指で動かしたら、追うのをやめる
+    $('map').append(map);
+    setTimeout(() => { if (!drawn && !$('app').hidden && $('msg').textContent.startsWith('読み込み中')) say('まだ描き終わっていません。このまま何も出なければ、この端末か、このキーでは使えないのかもしれません'); }, 30000);
+  } catch (e) { leftOk(); show(false); reloadNext = true; $('open').disabled = false; say('Google の3D地図を作れませんでした（' + (e && e.message || e) + '）'); }
+};
+// キーが違う・使えないとき Google が呼ぶ
+window.gm_authFailure = () => { refused = true; follow(false); leftOk(); show(false); reloadNext = true; $('open').disabled = false; say('Google がキーを受け付けませんでした。キーの写し間違いか、このキーでは3Dを使えない設定です。「3D地図を開く」を押すと画面を読み直すので、もう一度押してください'); };
+let reloadNext = false;      // Google の部品は1ページで1回しか読めない
+function openMap() {
+  const key = $('key').value.trim();
+  if (!/^[\w-]{20,}$/.test(key)) { say('API キーを入れてください'); return; }
+  write(KEY_LS, key);
+  if (reloadNext) { location.reload(); return; }
+  if (navigator.onLine === false) { say('圏外です。Google の地図は電波のある所でだけ使えます'); return; }
+  if (countToday() >= DEMO_LIMIT) { say(`今日はもう${DEMO_LIMIT}回開いています。日本時間の夕方（夏は16時・冬は17時）を過ぎてから開いてください`); return; }
+  write(COUNT_LS, JSON.stringify({ day: day(), n: countToday() + 1 })); paintCount();
+  $('open').disabled = true; say('読み込み中…');
+  try { sessionStorage.setItem(OPEN_MARK, '1'); } catch (e) { /* 知らせが出ないだけ */ }
+  const s = document.createElement('script');
+  s.src = 'https://maps.googleapis.com/maps/api/js?' + new URLSearchParams({ key, v: 'weekly', loading: 'async', language: 'ja', region: 'JP', callback: 'gmap3dReady' });
+  s.async = true;
+  s.onerror = () => { s.remove(); leftOk(); $('open').disabled = false; say('Google の地図を読み込めませんでした。電波を確かめて、もう一度押してください'); };
+  document.head.appendChild(s);
+}
+// 3D の途中でページごと読み直された（iPhone の記憶の上限など）ことが分かるように、開いている間だけ印を残す
+function leftOk() { try { sessionStorage.removeItem(OPEN_MARK); } catch (e) { /* 何もしない */ } }
+addEventListener('pagehide', leftOk);
+
+/* 現在地を追う。動いている間は進む向きを上にする。指で動かすか、もう一度押すとやめる */
+function follow(on) {
+  $('here').setAttribute('aria-pressed', String(on));
+  if (!on) { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; return; }
+  if (!navigator.geolocation) { say('この端末では現在地を使えません'); follow(false); return; }
+  if (watch != null) return;
+  let first = true, altRun = 0, warned = false;
+  const id = watch = navigator.geolocation.watchPosition(p => {
+    if (watch !== id || !map) return;
+    const { latitude: lat, longitude: lng, heading, speed } = p.coords, run = ++altRun, start = first;
+    if (warned) { warned = false; say(''); }
+    if (speed > 1 && Number.isFinite(heading)) headNow = heading;
+    try { if (!me) me = svgMark({ lat, lng }, '<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1a73e8" stroke="#fff" stroke-width="4"/></svg>', { drawsWhenOccluded: true, zIndex: 1e6 });
+    else me.position = { lat, lng }; } catch (e) { say('現在地の印を出せませんでした（' + (e && e.message || e) + '）'); }
+    const move = () => fly({ center: { lat, lng, altitude: lastAlt }, range: start ? FOLLOW_RANGE : map.range, tilt: start ? TILT : map.tilt, heading: headNow }, start ? 1500 : 900);
+    // 標高は待たずに動かす。後から届いた標高は覚え、まだ最新の位置で差が大きいときだけ動かし直す（弱い電波で古い位置へ戻さない）
+    move(); first = false;
+    groundAlt(lat, lng).then(a => { if (a == null || watch !== id || run !== altRun) return; const far = Math.abs(a - lastAlt) > 20; lastAlt = a; if (far) move(); });
+  }, err => {
+    if (watch !== id) return;
+    if (err.code === 1) { say('現在地を使えません。位置情報の許可を確かめてください'); follow(false); }
+    else { warned = true; say('現在地を測れていません。測れたら続けます'); }
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 1000 });
+}
+$('here').onclick = () => follow(watch == null);
+$('north').onclick = () => { headNow = 0; const c = map.center; fly({ center: { lat: c.lat, lng: c.lng, altitude: c.altitude }, range: map.range, tilt: TILT, heading: 0 }, 600); };
+$('peaks').onclick = () => { peaksOn = !peaksOn; $('peaks').setAttribute('aria-pressed', String(peaksOn)); drawPeaks(); };
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { map.mode = b.dataset.mode; document.querySelectorAll('[data-mode]').forEach(q => q.setAttribute('aria-pressed', String(q === b))); });
+$('open').onclick = openMap;
+$('forget').onclick = () => { write(KEY_LS, null); write(BAD_LS, null); $('key').value = ''; say('この端末からキーを消しました'); };
+$('key').value = read(KEY_LS, '');
+paintCount();
+try { if (sessionStorage.getItem(OPEN_MARK)) say('3D地図の途中で、画面が読み直されました。端末の記憶が足りなかったのかもしれません'); } catch (e) { /* 知らせが出ないだけ */ }
+leftOk();
+</script>
+</body>
+</html>
