@@ -1,4 +1,4 @@
-/* Google 地図の試作（gmap_trial.html・#210）。Google の部品は作り物に差し替える（本物の見え方は実機でしか確かめられない）。
+/* Google 地図の試作（gmap_trial.html・#210・単独で開くページ。本体の 🏪 は smoke_gbase.mjs が見る）。Google の部品は作り物に差し替える（本物の見え方は実機でしか確かめられない）。
    ⚠ いちばん大事なのは、キーをリポジトリに書かないことと、押すまで Google へ取りに行かないこと */
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -76,65 +76,6 @@ const n1 = reqs.length; await Promise.all([page.waitForNavigation(), page.click(
 await go(); ok(await page.inputValue('#key') === KEY && /今日開いた回数：2回/.test(await page.textContent('#count')), '★キーと回数を端末に覚える', await page.textContent('#count'));
 const n0 = reqs.length; await page.evaluate(() => write(COUNT_LS, JSON.stringify({ day: day(), n: 100 }))); await page.click('#open'); ok(reqs.length === n0 && /上限/.test(await msg()), '★★100回に達したら取りに行かない', await msg());
 await page.click('#forget'); await go(); ok(await page.inputValue('#key') === '' && !(await page.evaluate(() => localStorage.getItem('gmapTrial.key'))), '★★「キーを消す」で端末から消える');
-/* ---- 本体の 🏪 から開く（v4.234.0・ADR-0033）。本体も中身も本物、Google だけ作り物。位置とルートは作り物 ---- */
-const V = f => fs.readFileSync(path.join(ROOT, 'vendor', f), 'utf8');
-const ctx2 = await browser.newContext({ viewport: { width: 390, height: 800 } }), app = await ctx2.newPage(); let g2 = 0, navs = 0, serve = 'ok';
-app.on('pageerror', e => errors.push('app: ' + e.message)); app.on('dialog', d => d.dismiss().catch(() => {}));
-await ctx2.route('**/*', r => { const q = r.request(), u = q.url();
-  if (u === 'https://sotoki.test/') return r.fulfill({ contentType: 'text/html', body: APP });
-  if (u === 'https://sotoki.test/gmap_trial.html' && q.isNavigationRequest()) navs++;
-  if (u === 'https://sotoki.test/gmap_trial.html') return serve === 'gone' || (serve === 'second' && q.isNavigationRequest()) ? r.fulfill({ contentType: 'text/html', body: APP }) : r.fulfill({ contentType: 'text/html', body: HTML });
-  if (u.startsWith('https://maps.googleapis.com/')) { g2++; return r.fulfill({ contentType: 'text/javascript', body: GOOGLE }); }
-  if (u.includes('uPlot.iife.min.js')) return r.fulfill({ contentType: 'text/javascript', body: V('uPlot.iife.min.js') });
-  if (/leaflet\/leaflet\.(js|css)$/.test(u)) return r.fulfill({ contentType: u.endsWith('js') ? 'text/javascript' : 'text/css', body: V('leaflet/' + u.split('/').pop()) });
-  if (u.includes('api.open-meteo.com')) return r.fulfill({ contentType: 'application/json', body: '{}' });
-  return r.fulfill({ status: 404, body: '' }); });
-await app.goto('https://sotoki.test/'); await app.evaluate(() => localStorage.setItem('sotoki_last', JSON.stringify({ lat: 36.8, lon: 138.9, name: 'テスト' }))); await app.reload(); await app.waitForTimeout(400);
-await app.evaluate(async () => { openMap(); await new Promise(r => setTimeout(r, 400)); document.documentElement.style.setProperty('--sa-top', '47px');
-  window.readDemElevation = async (la, lo) => { window.__elev = [la, lo]; return 812.4; };
-  leafletMap.setView([36.812, 138.912], 15, { animate: false });
-  gpxState.routes = [{ id: 'a', show: true, color: '#0288d1', lat: [36.8, 36.81, 36.82, 36.83], lon: [138.9, 138.9, 138.91, 138.91], seg: [0, 2], ele: [0, 1, 2, 3], rev: false, wpts: [] }, { id: 'b', show: false, color: '#000', lat: [36, 37], lon: [138, 139], seg: [0], ele: [0, 1], rev: false, wpts: [] }]; });
-const inner = () => app.frames().find(f => f.url().endsWith('/gmap_trial.html')), msg2 = () => app.textContent('#gmap-msg');
-await ctx2.setOffline(true); await app.click('#btn-gmap'); ok(/圏外/.test(await msg2()) && !(await app.$('#gmap-overlay iframe')), '★★圏外では中を読まない（sw.js が本体を返し、二重に動くため）', await msg2()); await app.click('#btn-gmap-close'); await ctx2.setOffline(false);
-for (const how of ['gone', 'second']) { serve = how; await app.click('#btn-gmap'); await app.waitForFunction(() => /読み込めませんでした/.test(document.getElementById('gmap-msg').textContent)); ok(!(await app.$('#gmap-overlay iframe')), '★★本体が返ったら捨てる', how); if (how === 'gone') ok(navs === 0, '★★本体が返ると分かったら、iframe を作らない（中で二重に動かさない）', navs); await app.click('#btn-gmap-close'); }
-serve = 'ok'; await app.click('#btn-gmap'); await app.waitForFunction(() => { const f = document.querySelector('#gmap-overlay iframe'); return f && f.contentWindow.gmapSync; });
-let f2 = inner(); ok(g2 === 0 && await f2.isVisible('#start'), '★★キーが無ければ、入れる画面を出し、Google へは取りに行かない', g2);
-await f2.fill('#key', KEY); await f2.click('#open'); await f2.waitForFunction(() => window.__g); await f2.evaluate(() => { __g.L.idle(); say('試しの知らせ'); }); await app.waitForTimeout(100);
-const e1 = await f2.evaluate(() => { const R = e => e.getBoundingClientRect(), b = [...document.querySelectorAll('#top button')].map(R); return { c: __g.center, z: __g.zoom, lines: [...__g.lines].map(l => [l.o.path.length, l.o.strokeColor]), elev: document.getElementById('elev').textContent, left: Math.min(...b.map(q => q.left)), right: Math.max(...b.map(q => q.right)), top: Math.min(...b.map(q => q.top)), rows: ['#top .bar', '#bottom > .bar:not(#picked)'].map(s => R(document.querySelector(s)).height), msg: R(document.getElementById('msg')).top - R(document.getElementById('top')).bottom, cross: (() => { const q = R(document.getElementById('cross')); return [q.x + q.width / 2 - innerWidth / 2, q.y + q.height / 2 - innerHeight / 2]; })(), full: [innerWidth, innerHeight] }; });
-const x1 = await app.evaluate(() => { const q = document.getElementById('btn-gmap-close').getBoundingClientRect(); return { right: q.right, top: q.top, hit: document.elementFromPoint(q.x + 22, q.y + 22).id, f: document.querySelector('#gmap-overlay iframe').getBoundingClientRect().height, at: window.__elev }; });
-ok(Math.abs(e1.c.lat - 36.812) < 0.001 && Math.abs(e1.c.lng - 138.912) < 0.001 && e1.z === 15, '★★本体で見ていた場所と縮尺で開く', e1);
-ok(e1.lines.length === 4 && e1.lines.every(l => l[0] === 2) && e1.lines.some(l => l[1] === '#0288d1'), '★★表示中のルートだけを、区切りをつながずに描く', e1.lines);
-ok(e1.elev === '標高 812m' && Math.abs(x1.at[0] - 36.812) < 0.001 && e1.cross.every(v => Math.abs(v) < 1), '★★中心に十字と標高が出る', { e1, x1 });
-ok(e1.left >= x1.right && e1.right <= 390 && e1.top >= 47 && x1.top >= 47 && x1.hit === 'btn-gmap-close' && e1.msg >= 0, '★★✕と中のボタンが重ならず、時計にも潜らない', { e1, x1 });
-ok(e1.rows.every(h => h <= 46), '★ボタンの列が1段に収まる（地図を広く見せる）', e1.rows);
-ok(e1.full.join() === '390,800' && x1.f === 800, '★★本体の中でも地図が画面いっぱい', { e1, x1 });
-await f2.evaluate(() => { say(''); __g.L.click({ placeId: 'p1', latLng: { lat: () => 36.9, lng: () => 139.8 } }); });
-ok(await f2.getAttribute('#see', 'href') === 'https://www.google.com/maps/search/?api=1&query=36.900000,139.800000&query_place_id=p1' && await f2.isVisible('#see'), '★★押した店を Google マップで開ける');
-await app.screenshot({ path: path.join(ROOT, 'tests/smoke_gmaptrial_app.png') });
-await app.evaluate(() => { recState.running = true; }); const pages = ctx2.pages().length; await f2.click('#see'); await app.waitForTimeout(200); ok(ctx2.pages().length === pages, '★記録中は、外へ出る前に確かめる'); await app.evaluate(() => { recState.running = false; });
-await f2.evaluate(() => { __g.center = { lat: 1, lng: 1 }; }); for (const [width, height] of [[800, 390], [390, 800]]) { await app.setViewportSize({ width, height }); await app.waitForTimeout(500); }
-ok(await inner().evaluate(() => __g.center.lat) === 1, '★★画面を回しても、見ている場所が動かない');
-await app.click('#btn-gmap-close'); ok(!(await app.isVisible('#gmap-overlay')) && await app.isVisible('#map') && !(await app.evaluate(() => document.documentElement.classList.contains('gmap-on'))), '★閉じると、本体の地図に戻る');
-await app.click('#btn-gmap'); await app.waitForTimeout(100); ok(await inner().evaluate(() => __g.center.lat) === 1 && g2 === 1, '★★開き直しても、読み込みの回数が増えない。本体を動かしていなければ、さっき見ていた所のまま', g2);
-await app.click('#btn-gmap-close'); await app.evaluate(() => { gpxState.routes = []; leafletMap.setView([36.7, 138.8], 13, { animate: false }); }); await app.click('#btn-gmap'); await app.waitForTimeout(100);
-ok(await inner().evaluate(() => Math.abs(__g.center.lat - 36.7) < 0.001 && __g.zoom === 13 && __g.lines.size === 0) && g2 === 1, '★★本体を動かして開き直すと、その場所・ルートになる（回数は増えない）', g2);
-await inner().click('#rekey'); ok(await inner().isVisible('#start'), '★キーを入れ直せる');
-await inner().evaluate(() => { reloadNext = false; gm_authFailure(); }); await inner().click('#open'); await app.waitForTimeout(500);
-ok(g2 === 1 && await inner().isVisible('#start'), '★★断られたキーでは、自動で開かない（回数だけ減らさない）', g2);
-await inner().fill('#key', KEY + 'x'); await inner().click('#open'); await inner().waitForFunction(() => window.__g); ok(g2 === 2, '★別のキーなら開ける', g2);
-await app.click('#btn-gmap-close'); await app.evaluate(() => closeMap()); ok(!(await app.$('#gmap-overlay iframe')), '★地図の画面を閉じたら捨てる');
-await app.evaluate(async () => { openMap(); await new Promise(r => setTimeout(r, 300)); }); await app.click('#btn-gmap'); await app.waitForFunction(() => { const f = document.querySelector('#gmap-overlay iframe'); return f && f.contentWindow.__g; }); ok(g2 === 3 && !(await inner().isVisible('#start')), '★★キーを覚えていれば、押すだけで地図が出る', g2);
-// 中の「3D」で、見ている所を 3D で開く（v4.236.0）。下の余りへは、ロゴのぶん 24px を残して伸ばす
-const gapH = await app.evaluate(() => { const s = document.documentElement.style, f = document.querySelector('#gmap-overlay iframe'), h = () => f.getBoundingClientRect().height, a = h(); s.setProperty('--map3d-gap', '59px'); const b = h(); s.setProperty('--map3d-gap', '10px'); const c = h(); s.setProperty('--map3d-gap', '0px'); return [b - a, c - a]; });
-ok(gapH.join() === '35,0', '★★下の余りへ伸ばす。画面の角でロゴが欠けないよう 24px は残す', gapH);
-const go3 = await app.evaluate(async () => { const f = document.querySelector('#gmap-overlay iframe').contentWindow, keep = [openMap3d, map3dSetFollow, map3dState.map, map3dState.follow], r = {};
-  f.__g.center = { lat: 36.95, lng: 139.05 }; f.eval('map').setZoom(14);
-  window.openMap3d = async () => { const c = leafletMap.getCenter(); r.at = [c.lat, c.lng, leafletMap.getZoom()]; map3dState.map = { stop() {}, jumpTo(o) { r.jump = o; } }; map3dState.follow = true; }; window.map3dSetFollow = v => { map3dState.follow = r.follow = v; };
-  f.document.getElementById('to3d').click(); await new Promise(q => setTimeout(q, 200));
-  [window.openMap3d, window.map3dSetFollow, map3dState.map, map3dState.follow] = keep; r.open = document.getElementById('gmap-overlay').classList.contains('open'); return r; });
-ok(go3.at && Math.abs(go3.at[0] - 36.95) < 0.001 && Math.abs(go3.at[1] - 139.05) < 0.001 && go3.at[2] === 14 && !go3.open, '★★「3D」で、見ていた場所と縮尺のまま 3D へ移る', go3);
-ok(go3.follow === false && go3.jump && go3.jump.zoom === 13 && go3.jump.center.join() === '139.05,36.95', '★★現在地を追跡中でも、見ていた所を出す', go3);
-await app.evaluate(() => { openMap3d(); closeMap3d(); }); ok(!(await app.$('#gmap-overlay iframe')), '★3D を開いたら捨てる（記憶の上限）');
 ok(errors.length === 0, 'ページ内エラーが無い', errors);
 await browser.close();
 if (fails.length) { console.log(`FAILED ${fails.length}件:`); fails.forEach(f => console.log('  ✗ ' + f)); process.exit(1); }

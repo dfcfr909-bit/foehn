@@ -1264,6 +1264,7 @@ html, body {
 #map-stage.declutter #map-results,
 #map-stage.declutter #map-when,
 #map-stage.declutter #map-hint,
+#map-stage.declutter #gmap-picked,
 #map-stage.declutter #map-rain,
 #map-stage.declutter #map-trouble,
 #map-stage.declutter #map-awake,
@@ -2310,16 +2311,44 @@ html, body {
 .gpx-arrow svg { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; }
 .gpx-arrow path { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
 
-/* 店の印つきの地図（Google・ADR-0033）。画面いっぱい（#app の幅にしばられないよう fixed）。
-   下の余りへは 24px を残して伸ばす（ADR-0034・下の iframe の行） */
-#gmap-overlay { position: fixed; inset: 0; z-index: 110; background: #cfd8cf; display: none; }
-#gmap-overlay.open { display: block; }
-/* iPhone のホーム画面アプリの下の余り（3D と同じ --map3d-gap・実機で描けることを確認ずみ）へ伸ばす。⚠ 下端から 24px は残す：画面の角の丸みで Google のロゴが欠けないように（隠すと規約違反） */
-#gmap-overlay iframe { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% + max(0px, var(--map3d-gap, 0px) - 24px)); border: 0; }
-html.gmap-on { height: calc(100% + var(--map3d-gap, 0px)); }
-#gmap-msg { position: absolute; left: 24px; right: 24px; top: 40%; text-align: center; font-size: 14px; line-height: 1.7; color: #1d2a33; }
-#btn-gmap-close { position: absolute; z-index: 2; left: calc(8px + var(--sa-left)); top: calc(6px + var(--sa-top)); font-size: 18px; }
-html.gmap-on, html.gmap-on body { background: #cfd8cf; }
+/* 下地を Google の地図にする（🏪・ADR-0035）。Google の部品の箱（#gbase）を Leaflet の pane の中に置く。
+   ⚠ pane と箱に z-index・transform を付けない。付けると重なりの箱ができ、Google のロゴと出典が重ねた図の下に隠れる（規約違反） */
+.leaflet-pane.leaflet-gbase-pane { position: static; z-index: auto; }
+#gbase { position: absolute !important; overflow: hidden; pointer-events: none; background: #e5e3df; }
+#gbase .gm-style { z-index: auto !important; }
+#gbase:where(:not(.hit)) * { pointer-events: none !important; }
+/* ⚠ 上は :where で弱くしてある（強いと、下の「触れる」が負ける） */
+/* 触れるのはロゴ・出典のリンクと、店の吹き出しだけ。地図の操作は全部 Leaflet が受ける */
+#gbase a, #gbase a *, #gbase button, #gbase button *, #gbase .gm-style-iw-c, #gbase .gm-style-iw-c * { pointer-events: auto !important; }
+/* 店の印を探す一瞬だけ、Google の部品が決めた触れ方に戻す。⚠ 全部を auto にすると、押しを受けない層が先に当たって届かない */
+#gbase.hit { pointer-events: auto; }
+/* 店の吹き出しは重ねた図の下に出るので、出ている間は図と印を薄くして読めるようにする */
+#map.gbase-iw .leaflet-map-pane > .leaflet-pane:not(.leaflet-gbase-pane) { opacity: .25 !important; }
+#map.gbase-iw .leaflet-map-pane > .leaflet-pane:not(.leaflet-gbase-pane) * { pointer-events: none !important; }
+/* 下の端の Google のロゴと出典（約30px）に、時刻・地点名・出典の帯を重ねない */
+#map-stage.gbase-on #map-bottom { --mb-pad: max(calc(9px + var(--sa-bottom)), calc(var(--attr-h, 14px) + 34px)); }
+#btn-gmap[aria-pressed="true"] { background: #1a73e8; border-color: #1a73e8; }
+#gmap-picked { display: flex; gap: 6px; flex-wrap: wrap; align-self: flex-start; }
+#gmap-picked.hidden, #gmap-say.hidden { display: none; }
+#gmap-picked a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; background: rgba(26,115,232,.85); color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; }
+#gmap-say { align-self: flex-start; max-width: calc(100% - 64px); padding: 6px 10px; border-radius: 10px; background: rgba(255,243,205,.92); color: #1d2a33; font-size: 12.5px; line-height: 1.5; }
+#layer-gbase { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+#layer-gbase button { min-height: 44px; padding: 0 10px; border: 2px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-family: var(--font-ui); font-size: 12px; font-weight: 700; }
+#layer-gbase button[aria-pressed="true"] { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+#layer-gbase small { flex-basis: 100%; font-size: 11px; color: var(--text3); }
+/* キーを入れるシート */
+#gmap-key { position: fixed; inset: 0; z-index: 115; background: var(--surface); color: var(--text); display: none; overflow-y: auto; }
+#gmap-key.open { display: block; }
+#gmap-key > div { max-width: 520px; margin: 0 auto; padding: calc(14px + var(--sa-top)) calc(18px + var(--sa-right)) calc(24px + var(--sa-bottom)) calc(18px + var(--sa-left)); font-size: 14px; line-height: 1.7; }
+#gmap-key h3 { font-size: 18px; margin-bottom: 6px; }
+#gmap-key label { display: block; margin: 14px 0 4px; font-weight: 700; }
+#gmap-key input { width: 100%; min-height: 44px; padding: 0 12px; font-size: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); }   /* 16px より小さいと iPhone が画面を拡大したままにする */
+#gmap-key button { min-height: 44px; padding: 0 14px; border: 2px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-family: var(--font-ui); font-weight: 700; }
+#gmap-key .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+#gmap-key #gmap-key-go { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+#gmap-key ul { padding-left: 1.3em; }
+#gmap-key-msg { background: #fff3cd; color: #1d2a33; border-radius: 10px; padding: 6px 10px; margin-top: 10px; }
+#gmap-key-msg:empty { display: none; }
 
 /* 3Dで見る（段1・ADR-0021）。天気図と同じかぶせ画面。地図（100）より上 */
 #map3d-overlay {
@@ -3013,7 +3042,7 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
     <!-- 版数そのものを「これは何？」ページへの入口にしている。⚠ 凡例の横幅に余裕が無いので、
          文字を足さずに版数をリンクにした（幅が変わらない）。⚠ `id="app-version"` は版数の正なので
          span のまま残すこと（release.yml と smoke_version が読む）。 -->
-    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.236.0</span></a>
+    <a id="about-link" href="about.html" onclick="return gpxLeaveOk()" title="判定の基準・データの出どころ・作りの経緯"><span id="app-version">v4.237.0</span></a>
   </div>
 
   <!-- Footer -->
@@ -3110,6 +3139,12 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
           <button id="map-time-next" class="mt-btn" type="button" onclick="stepMapTime(1)" aria-label="1時間後">▶</button>
           <button id="map-time-now" class="mt-btn" type="button" onclick="mapTimeNow()">今</button>
         </div>
+        <!-- 🏪 の間だけ：店の印を押したときのリンクと、知らせ（ADR-0035） -->
+        <div id="gmap-say" class="hidden" role="status"></div>
+        <div id="gmap-picked" class="hidden">
+          <a id="gmap-go" target="_blank" rel="noopener noreferrer" onclick="return gmapsLeaveOk()">🚗 ここへナビ</a>
+          <a id="gmap-see" target="_blank" rel="noopener noreferrer" onclick="return gmapsLeaveOk()">Google マップで開く</a>
+        </div>
         <div id="map-foot">
           <div id="map-picked"><b id="map-picked-name">—</b><span id="map-elev"></span><a id="map-gmaps" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" onclick="return openGmaps(this)" aria-label="選んでいる地点を Google マップで開く">Googleマップ↗</a></div>
         </div>
@@ -3156,9 +3191,9 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
              ⚠ 天気図は地図に**重ねない**（別の図法の1枚絵。ADR参照）ので、かぶせ画面で開く -->
         <button id="btn-wxmap" class="map-round map-emoji" onclick="openWxMap()"
                 aria-label="天気図" title="天気図"><span aria-hidden="true">🌐</span></button>
-        <!-- 店の印つきの地図（Google・#210・ADR-0033）。押すまで Google へは何も取りに行かない。横向きの低い画面では 3D・GPX と同じ2列目 -->
-        <button id="btn-gmap" class="map-round map-emoji" onclick="openGmapView()"
-                aria-label="店の印つきの地図（Google）" title="店の印つきの地図（Google）"><span aria-hidden="true">🏪</span></button>
+        <!-- 下地を Google の地図に入り切りする（店の印が出る・#210・ADR-0035）。押すまで Google へは何も取りに行かない。横向きの低い画面では 3D・GPX と同じ2列目 -->
+        <button id="btn-gmap" class="map-round map-emoji" onclick="toggleGbase()" aria-pressed="false"
+                aria-label="Google の地図（店の印つき）に切り替える" title="Google の地図（店の印つき）に切り替える"><span aria-hidden="true">🏪</span></button>
         <!-- 3Dで見る（段1・ADR-0021）。MapLibre は押したときだけ読む（起動の流れに載せない・#227） -->
         <button id="btn-map3d" class="map-round" onclick="openMap3d()"
                 aria-label="3Dで見る" title="3Dで見る（地形を立体で）">3D</button>
@@ -3202,6 +3237,7 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
           <div id="layer-bases" role="radiogroup" aria-labelledby="layer-bases-title"></div>
           <!-- 選んでいる下地の透過率（#211）。編集モードでは隠す -->
           <div id="layer-base-op"></div>
+          <div id="layer-gbase"></div>
           <div class="layer-section-title" id="layer-overlays-title">重ねる地形図</div>
           <div id="layer-overlays" aria-labelledby="layer-overlays-title"></div>
           <div class="layer-section-title" id="layer-weather-title">気象を重ねる</div>
@@ -3336,11 +3372,26 @@ html.pano-on, html.pano-on body { background: var(--pano-ground, #4e6242) !impor
     </div>
   </div>
 
-  <!-- 店の印つきの地図（Google・ADR-0033）。中身は gmap_trial.html（同じサイトの iframe）。✕ は中が読めなくても押せるよう、こちらに置く -->
-  <div id="gmap-overlay" role="dialog" aria-label="店の印つきの地図（Google）">
-    <div id="gmap-msg" role="status"></div>
-    <button id="btn-gmap-close" class="map-round" onclick="closeGmapView()" aria-label="閉じる">✕</button>
-  </div>
+  <!-- 🏪 の Google のキーを入れるシート（ADR-0035）。キーはこの端末の localStorage だけに置く -->
+  <div id="gmap-key" role="dialog" aria-label="Google の地図のキー"><div>
+    <h3>Google の地図（店の印つき）</h3>
+    <p>いつもの地図の背景を Google の地図にして、店や駐車場の印を見ます。雨雲・風・地形の図などはそのまま重なります。</p>
+    <div id="gmap-key-msg" role="status"></div>
+    <label for="gmap-key-in">Google の API キー（デモキー）</label>
+    <input id="gmap-key-in" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…">
+    <div class="row">
+      <button id="gmap-key-go" type="button" onclick="gbaseKeySave()">保存して開く</button>
+      <button type="button" onclick="gbaseKeyForget()">キーを消す</button>
+      <button id="gmap-key-close" type="button" onclick="gbaseKeyClose()">閉じる</button>
+    </div>
+    <p id="gmap-key-count"></p>
+    <ul>
+      <li>キーは<a href="https://mapsplatform.google.com/maps-demo-key/" target="_blank" rel="noopener" onclick="return gpxLeaveOk()">デモキーのページ</a>で作れます（カードの登録は不要）</li>
+      <li>キーはこの端末の中にだけ保存します。Google の地図を読み込むとき以外には使いません</li>
+      <li>デモキーは1日100回までです。超えるとその日は止まり、請求はされません。アプリを開いてから最初に 🏪 を押したときを1回と数え、入り切りしても増えません</li>
+      <li>🏪 を押した後は、見ている場所が Google に伝わります。圏外では出ません</li>
+    </ul>
+  </div></div>
 
   <div id="map3d-overlay">
     <div id="map3d-header">
@@ -7713,6 +7764,8 @@ function isBlendable(def) {
   return !!def.url && !def.composite && !MAP_BLEND_KINDS_EXCLUDED.includes(def.kind);
 }
 function blendOf(id) { return (mapPrefs.blend && mapPrefs.blend[id]) || BLEND_DEFAULT[id] || 'normal'; }
+// 実際に掛ける重ね方。Google の下地の間は、店の印が図に隠れないよう「通常」の地形図を乗算にする（覚えている選択は変えない・ADR-0035）
+function blendShown(id) { const m = blendOf(id); return gbase.on && m === 'normal' && isBlendable(findOverlay(id)) && MAP_OVERLAYS.some(o => o.id === id) ? 'multiply' : m; }
 
 /* 気象を重ねるレイヤー（地形図とは別枠。時間で中身が変わるのでキャッシュしない）
 
@@ -8005,7 +8058,7 @@ const overlayTileLayers = {};    // id -> TileLayer（rrimLikeは配列）
 function tileOpts(def, extra) {
   return Object.assign({
     minZoom: MAP_ZOOM_MIN,
-    maxZoom: MAP_ZOOM_MAX,
+    maxZoom: MAP_ZOOM_MAX + 1,   // Google の下地の間だけ 19 まで寄れる（ふだんは地図の側が 18 で止める）
     minNativeZoom: def.minNativeZoom,
     maxNativeZoom: def.maxNativeZoom,
     crossOrigin: true,
@@ -8025,7 +8078,7 @@ function baseOpacity(id) {
 }
 function paintBaseFaded() {
   const el = document.getElementById('map');
-  if (el) el.classList.toggle('base-faded', baseOpacity(mapPrefs.base) < 1);
+  if (el) el.classList.toggle('base-faded', !gbase.on && baseOpacity(mapPrefs.base) < 1);
 }
 function setBaseOpacity(value) {
   const v = Math.max(0, Math.min(1, Number(value)));
@@ -8042,6 +8095,8 @@ function applyBaseLayer() {
   if (baseTileLayer) { leafletMap.removeLayer(baseTileLayer); baseTileLayer = null; }
   const def = findBase(mapPrefs.base) || findBase(MAP_BASE_DEFAULT);
   clearLayerStatus(def.id);              // 貼り直したら前の失敗は持ち越さない
+  gbasePaint();
+  if (gbase.on) { updateMapAttribution(); return; }   // Google の間は、ほかの下地を一緒に出さない（規約・ADR-0035）
   baseTileLayer = L.tileLayer(def.url, tileOpts(def, { opacity: baseOpacity(def.id) })).addTo(leafletMap);
   paintBaseFaded();
   /* ⚠ **下地こそ見張る。** これまで watchTileStatus が付いておらず、地図そのものが
@@ -8956,6 +9011,7 @@ function applyOverlays() {
   mapPrefs.overlays.forEach((item, idx) => {
     const def = findOverlay(item.id);
     if (!def || def.pending) return;
+    if (gbase.on && GBASE_HIDE.includes(def.id)) return;   // 写真の地図は Google の地図と一緒に出さない（選択は残す）
     if (def.composite) {
       overlayTileLayers[def.id] = buildRrimLayers(item.opacity);
     } else if (def.kind === 'jmaNowcast' || def.kind === 'jmaSat') {
@@ -13727,9 +13783,10 @@ function updateMapAttribution() {
   if (!el) return;
   const parts = [];
   const base = findBase(mapPrefs.base);
-  if (base) parts.push(base.attribution);
+  if (base && !gbase.on) parts.push(base.attribution);      // Google の出典は Google の部品が自分で出す
   mapPrefs.overlays.forEach(item => {
     const def = findOverlay(item.id);
+    if (gbase.on && GBASE_HIDE.includes(item.id)) return;
     if (def && (def.id === 'poi' || def.id === 'peaks')) {
       // 施設・山名は取り出した日を添える。下地の OSM と同じ出典なので1つにまとめる（重ねて出さない）
       const t = osmAttribution();
@@ -13760,6 +13817,7 @@ function setMapBase(id) {
   if (!findBase(id)) return;
   mapPrefs.base = id;
   saveMapPrefs();
+  if (gbase.on || gbase.want) { gbaseOff(); return; }   // Google をやめて（読み込みの途中でも）、選んだ下地にする
   applyBaseLayer();
   renderLayerPanel();
 }
@@ -13770,7 +13828,7 @@ function overlayPane(id, z) {
   const name = 'mapOv_' + id;
   const pane = leafletMap.getPane(name) || leafletMap.createPane(name);
   pane.style.zIndex = String(z);
-  pane.style.mixBlendMode = blendOf(id);
+  pane.style.mixBlendMode = blendShown(id);
   return name;
 }
 
@@ -13788,7 +13846,7 @@ function orderNowcastBoxes() {
 function applyBlendHost(id) {
   if (!leafletMap) return;
   const host = BLEND_HOST[id] ? leafletMap.getPane(BLEND_HOST[id]) : leafletMap.getPane('mapOv_' + id);
-  if (host) host.style.mixBlendMode = blendOf(id);
+  if (host) host.style.mixBlendMode = blendShown(id);
 }
 // 重ね方を変える。作り直さず箱の合成だけ差し替え、覚えてから表示を直す（#194）
 function setOverlayBlend(id, mode) {
@@ -13804,7 +13862,7 @@ function blendChips(id) {
   const cur = blendOf(id);
   return `<span class="layer-blend" role="radiogroup" aria-label="重ね方">` +
     MAP_BLEND_MODES.map(m => `<button class="layer-blend-btn${m.id === cur ? ' active' : ''}" role="radio" aria-checked="${m.id === cur}" onclick="setOverlayBlend('${id}', '${m.id}')">${m.name}</button>`).join('') +
-    `</span>`;
+    `</span>${blendShown(id) !== cur ? '<small class="layer-ov-note">Google の地図の間は乗算で重ねます</small>' : ''}`;
 }
 
 function isOverlayOn(id) { return mapPrefs.overlays.some(o => o.id === id); }
@@ -13915,7 +13973,7 @@ function openMap() {
       leafletMap.createPane('rrimShade').style.zIndex = 360;
       const slopePane = leafletMap.createPane('rrimSlope');
       slopePane.style.zIndex = 361;
-      slopePane.style.mixBlendMode = blendOf('rrimLike');   // 既定は乗算（#194）
+      slopePane.style.mixBlendMode = blendShown('rrimLike');   // 既定は乗算（#194）
       /* ナウキャスト（雨雲・衛星・雷）は別pane。現在地まわりだけ薄くするマスクを掛ける。
          マーカーと同じpaneに入れると、現在地マーカーごと消えてしまう。
          ⚠**マスクは「実寸のある箱」にしか効かない。** Leafletのpaneは0×0なので、
@@ -13960,6 +14018,7 @@ function openMap() {
       updatePinVisibility();         // 追跡したまま地図を開き直したときにピンを出さない
       // ピンは長押しでだけ立てる（触れただけで動くのは不快、という指摘で v4.56.0 に変更）
       bindPinLongPress(leafletMap);
+      gbaseBind(leafletMap);
       renderLayerPanel();
       refreshTileCacheUsage();
       startWxRefresh();
@@ -13969,7 +14028,7 @@ function openMap() {
   } else {
     leafletMap.setView([state.lat, state.lon], leafletMap.getZoom());
     leafletMarker.setLatLng([state.lat, state.lon]);
-    setTimeout(() => { leafletMap.invalidateSize(); updateMapScale(); }, 100);
+    setTimeout(() => { leafletMap.invalidateSize(); updateMapScale(); if (gbase.on) gbasePaint(); }, 100);
     refreshTileCacheUsage();
     // 閉じている間に古くなっているので、開いた時点で一度貼り直す
     refreshWeatherLayers();
@@ -14005,7 +14064,7 @@ function closeMap() {
   if (osmPeakPopup && leafletMap) leafletMap.closePopup(osmPeakPopup);   // 山名の札は開き直したときに残さない
   document.getElementById('map-overlay').classList.remove('open');
   mapViewForget();
-  closeGmapView(); dropGmapView();
+  gbasePick(null); if (gbase.want) { gbase.want = false; gbaseSay(''); }      // 読み込みの途中で閉じたら、後から作らない（回数と位置の送信）
   closeLayerPanel();
   closeGpxPanel();
   restoreFavRotary();
@@ -14455,7 +14514,8 @@ function applyLayerSet(id) {
   saveMapPrefs();
   if (leafletMap) {
     // 下地はタイルを作り直すので、変わったときだけ
-    if (mapPrefs.base !== prevBase || baseOpacity(mapPrefs.base) !== prevOp) applyBaseLayer();
+    if ((gbase.on || gbase.want) && set.base) gbaseOff();
+    else if (mapPrefs.base !== prevBase || baseOpacity(mapPrefs.base) !== prevOp) applyBaseLayer();
     // 重ね方は pane に残るので、セットのものを掛け直す（applyOverlays は既存の pane の合成を作り直さない）
     set.overlays.forEach(o => { if (isBlendable(findOverlay(o.id))) applyBlendHost(o.id); });
     applyOverlays();
@@ -14543,6 +14603,7 @@ function renderLayerPanel() {
   renderLayerSets();              // セット（#205 段階2）は通常時も編集モードも描く（下の早い return より前）
   if (layerEditMode) {
     const opRow = document.getElementById('layer-base-op');
+    document.getElementById('layer-gbase').innerHTML = '';
     if (opRow) opRow.innerHTML = '';     // 下地の透過率（#211）も編集モードでは出さない（CSS で隠すだけでなく中身ごと消す）
     baseWrap.innerHTML = layerEditRows('bases');
     ovWrap.innerHTML = layerEditRows('overlays');
@@ -14554,7 +14615,7 @@ function renderLayerPanel() {
   const opWrap = document.getElementById('layer-base-op');
   if (opWrap) {
     const b = findBase(mapPrefs.base) || findBase(MAP_BASE_DEFAULT), op = baseOpacity(b.id);
-    opWrap.innerHTML = `
+    opWrap.innerHTML = gbase.on ? '' : `
       <span class="layer-base-op-name">${escapeHtml(b.name)}の透過率</span>
       <span class="layer-ov-op">
         <input type="range" min="0" max="100" step="1" value="${Math.round(op * 100)}"
@@ -14563,8 +14624,8 @@ function renderLayerPanel() {
       </span>`;
   }
   baseWrap.innerHTML = shown('bases').map(b => `
-    <button class="layer-base${b.id === mapPrefs.base ? ' active' : ''}"
-            role="radio" aria-checked="${b.id === mapPrefs.base}"
+    <button class="layer-base${!gbase.on && b.id === mapPrefs.base ? ' active' : ''}"
+            role="radio" aria-checked="${!gbase.on && b.id === mapPrefs.base}"
             onclick="setMapBase('${b.id}')">
       <span class="layer-swatch" style="background:${b.swatch}"></span>
       <span class="layer-base-name">${escapeHtml(b.name)}</span>
@@ -14591,6 +14652,7 @@ function renderLayerPanel() {
         </div>
       </div>`;
   };
+  document.getElementById('layer-gbase').innerHTML = gbaseChips();
   baseWrap.insertAdjacentHTML('beforeend', layerHiddenSummary('bases'));
   ovWrap.innerHTML = shown('overlays').map(row).join('') + layerHiddenSummary('overlays');
   // 予備の層（定義表の hidden。Canvas 版の風の流れ）は layerSectionDefs が外している
@@ -16010,54 +16072,251 @@ function openGmaps(a) {
   return true;
 }
 
-/* ------ 店の印つきの地図（Google・#210・v4.234.0・ADR-0033） ------
-   gmap_trial.html を同じサイトの iframe で開く。Google の部品はその中だけで動き、この地図（Leaflet）には何も持ち込まない（規約）。
-   ・閉じても iframe は残す（開き直しても Google の読み込み＝回数が増えない）。地図の画面を閉じる・3D を開くときに捨てる
-   ⚠ sw.js は、取れなかった HTML の代わりにこの本体を返す。iframe の中で本体が二重に動く（記録も二重になる）ので、
-     作る前に中身を確かめ、読めた後にもう一度確かめて、違えば捨てる */
-let gmapFrame = null, gmapRun = 0;
-window.gmapHost = {
-  view() { const c = leafletMap ? leafletMap.getCenter() : { lat: state.lat, lng: state.lon }; return { lat: c.lat, lng: c.lng, zoom: Math.round(leafletMap ? leafletMap.getZoom() : 14) }; },
-  // 画面の端の余白と、✕（44px）のぶん
-  pads() {
-    const cs = getComputedStyle(document.getElementById('btn-gmap-close')), ov = getComputedStyle(document.getElementById('map-tools'));
-    return { '--pt': parseFloat(cs.top) - 6 || 0, '--pl': parseFloat(cs.left) - 8 || 0, '--pr': parseFloat(ov.right) - 8 || 0, '--px': 50 };
-  },
-  routes() { return (gpxState.routes || []).filter(r => r.show || (gpxNav.on && gpxNav.id === r.id)).map(r => ({ color: r.color, segs: gpxSegments(r) })); },
-  elev: (lat, lon) => readDemElevation(lat, lon),
-  leaveOk: () => gmapsLeaveOk(),
-  // その場所を 3D で開く（中の画面は openMap3d が捨てるので、押した処理が終わってから）。追跡中でも、現在地でなく見ていた所を出す
-  open3d(lat, lng, zoom) { setTimeout(async () => {
-    closeGmapView();
-    if (leafletMap) leafletMap.setView([lat, lng], zoom, { animate: false });
-    await openMap3d();
-    const m = map3dState.map;
-    if (m && map3dState.follow) { map3dSetFollow(false); m.stop(); m.jumpTo({ center: [lng, lat], zoom: Math.max(0, zoom - 1), bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } }); }
-  }); },
+/* ------ 下地を Google の地図にする（🏪・#210・v4.237.0・ADR-0035） ------
+   Google の部品（Maps JavaScript API の地図）をそのまま Leaflet の pane に1つ置き、Leaflet の動きに中心と縮尺を合わせる。
+   操作・重ねる図・検索などは Leaflet のまま。店の印を押したときだけ、その位置を Google の部品へ渡す。
+   ⚠ タイルや店のデータを取り出さない・控えない。店の名前は Google の吹き出しに任せ、読み取らない（規約）
+   ⚠ 🏪（かレイヤーの一覧の Google）を押すまで Google へは何も取りに行かない。キーは端末の localStorage だけ。入れた状態は覚えない
+   ⚠ 地図を作るのは1ページに1回。切っても残して使い回す（作るたびに読み込みの回数が増える） */
+const GBASE_KEY = 'gmapTrial.key', GBASE_COUNT = 'gmapTrial.count', GBASE_BAD = 'gmapTrial.bad', GBASE_LIMIT = 100;   // 試作ページ（gmap_trial.html）と共通
+const GBASE_ZOOM_MAX = 19;      // 店の印がよく出る縮尺まで寄れるようにする
+const GBASE_HIDE = ['gazo1', 'gazo2', 'gazo3', 'gazo4'];   // 写真の地図。Google の地図と一緒に出さない
+const GBASE_TYPES = [['roadmap', 'Google 地図'], ['hybrid', 'Google 航空写真'], ['terrain', 'Google 地形']];
+const gbase = { on: false, want: false, type: 'roadmap', traffic: false, map: null, div: null, lib: '', dead: false, rest: false, sync: false, moved: false, sending: false, got: false, tapAt: 0, popAt: 0, tween: 0, tapTimer: null, retry: null, last: null, iwTimer: null, sayTimer: null, layer: null };
+function gbaseGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+function gbasePut(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { /* 覚えないだけ */ } }
+// デモキーの1日の区切りは太平洋時間の0時
+function gbaseDay() { return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Los_Angeles' }); }
+function gbaseCount() { try { const o = JSON.parse(gbaseGet(GBASE_COUNT) || '{}'); return o.day === gbaseDay() ? o.n || 0 : 0; } catch (e) { return 0; } }
+function gbaseSay(t) {
+  const el = document.getElementById('gmap-say');
+  clearTimeout(gbase.sayTimer);
+  el.textContent = t || ''; el.classList.toggle('hidden', !t);
+  if (t) gbase.sayTimer = setTimeout(() => gbaseSay(''), 7000);
+}
+function toggleGbase() { if (gbase.on || gbase.want) gbaseOff(); else gbaseOn(); }
+function gbaseOn() {
+  if (!leafletMap) return;
+  const key = gbaseGet(GBASE_KEY);
+  if (navigator.onLine === false) { gbaseSay('圏外です。Google の地図は、電波のある所でだけ使えます'); return; }
+  if (!key) { gbaseKeyOpen(''); return; }
+  if (gbase.dead || gbaseGet(GBASE_BAD) === key) { gbaseKeyOpen('このキーは Google に断られています。キーを直してください'); return; }
+  if (!gbase.map && gbaseCount() >= GBASE_LIMIT) { gbaseSay(`今日はもう${GBASE_LIMIT}回開いています。デモキーの上限なので、日本時間の夕方（夏は16時・冬は17時）を過ぎてから使えます`); return; }
+  gbase.want = true;
+  if (gbase.lib === 'ready') { gbaseShow(); return; }
+  gbaseSay('Google の地図を読み込み中…');
+  if (gbase.lib === 'loading') return;
+  gbase.lib = 'loading';
+  const sc = document.createElement('script');
+  sc.src = 'https://maps.googleapis.com/maps/api/js?' + new URLSearchParams({ key, v: 'weekly', loading: 'async', language: 'ja', region: 'JP', callback: 'gbaseReady' });
+  sc.async = true; sc.referrerPolicy = 'strict-origin-when-cross-origin';
+  sc.onerror = () => { sc.remove(); gbase.lib = ''; gbase.want = false; gbaseSay('Google の地図を読み込めませんでした。電波を確かめて、もう一度押してください'); };
+  document.head.appendChild(sc);
+}
+window.gbaseReady = () => { gbase.lib = 'ready'; if (gbase.want && !gbase.rest) gbaseShow(); };      // 待つ間に切られていたら作らない。3D の間なら、戻ったとき（gbaseRest）
+// キーが違う・使えないとき Google が呼ぶ
+window.gm_authFailure = () => {
+  gbasePut(GBASE_BAD, gbaseGet(GBASE_KEY)); gbase.dead = true; gbaseOff();
+  gbaseKeyOpen('Google がキーを受け付けませんでした。キーの写し間違いか、このキーで使えない設定です');
 };
-function gmapViewMsg(t) { document.getElementById('gmap-msg').textContent = t || ''; }
-function dropGmapView() { gmapRun++; if (gmapFrame) { gmapFrame.remove(); gmapFrame = null; } }
-async function openGmapView() {
-  const ov = document.getElementById('gmap-overlay');
-  map3dFitScreen(); ov.classList.add('open'); document.documentElement.classList.add('gmap-on');
-  if (gmapFrame) { const w = gmapFrame.contentWindow; if (w && w.gmapSync) w.gmapSync(); return; }
-  if (navigator.onLine === false) { gmapViewMsg('圏外です。Google の地図は、電波のある所でだけ使えます'); return; }
-  const run = ++gmapRun, bad = '地図の画面を読み込めませんでした。電波を確かめて、閉じてからもう一度押してください';
-  gmapViewMsg('読み込み中…');
-  let ok = false;   // ⚠ 見分ける文字は、この本体に現れない形にする（正規表現の \. があるので、この行には一致しない）
-  try { const r = await fetch('gmap_trial.html', { headers: { Accept: 'text/html' } }); ok = r.ok && /window\.gmapSync = gmapSync/.test(await r.text()); } catch (e) { /* 下で知らせる */ }
-  if (run !== gmapRun) return;              // 待つ間に閉じた
-  if (!ok) { gmapViewMsg(bad); return; }
-  const f = document.createElement('iframe');
-  f.title = '店の印つきの地図（Google）'; f.allow = 'geolocation'; f.src = 'gmap_trial.html';
-  f.onload = () => { if (f !== gmapFrame) return; if (f.contentWindow && f.contentWindow.gmapSync) gmapViewMsg(''); else { dropGmapView(); gmapViewMsg(bad); } };
-  gmapFrame = f; ov.prepend(f);
+function gbaseShow() {
+  gbaseSay(''); gbase.want = false;
+  if (mapHeadingUp) setHeadingUp(false);
+  if (!gbase.map && !gbaseMake()) { gbaseSay('Google の地図を作れませんでした'); return; }
+  gbase.on = true;
+  leafletMap.setMaxZoom(GBASE_ZOOM_MAX);
+  gbaseRefresh();
 }
-function closeGmapView() {
-  if (!gmapFrame) gmapRun++;                // 確かめている途中なら、やめる
-  document.getElementById('gmap-overlay').classList.remove('open'); document.documentElement.classList.remove('gmap-on');
+function gbaseOff() {
+  gbase.on = gbase.want = false; gbaseSay(''); gbasePick(null);
+  if (!leafletMap) return;
+  leafletMap.setMaxZoom(MAP_ZOOM_MAX);
+  gbaseRefresh();
 }
-window.addEventListener('resize', () => { if (gmapFrame && document.getElementById('gmap-overlay').classList.contains('open')) map3dFitScreen(), setTimeout(() => { const w = gmapFrame && gmapFrame.contentWindow; if (w && w.gmapSync) w.gmapSync(true); }, 300); });
+// 下地・重ねる図・重ね方・パネルを、いまの入り切りに合わせる
+function gbaseRefresh() {
+  applyBaseLayer();
+  MAP_OVERLAYS.forEach(o => { if (isBlendable(o)) applyBlendHost(o.id); });
+  leafletMap.getPane('rrimShade').style.mixBlendMode = gbase.on ? 'multiply' : '';   // 赤色立体図風の下の1枚も、店の印を隠さない
+  applyOverlays();
+  renderLayerPanel();
+}
+// 見た目の入り切り（ボタンの色・下の余白・箱の表示）
+function gbasePaint() {
+  const b = document.getElementById('btn-gmap'), t = gbase.on ? '元の地図に戻す' : 'Google の地図（店の印つき）に切り替える';
+  b.setAttribute('aria-pressed', String(gbase.on)); b.setAttribute('aria-label', t); b.title = t;
+  document.getElementById('map-stage').classList.toggle('gbase-on', gbase.on);
+  if (gbase.div) gbase.div.style.display = gbase.on && !gbase.rest ? '' : 'none';
+  paintBaseFaded();
+  gbaseSync();
+  // 店の吹き出しを出したまま離れて戻ったとき：吹き出しは Google の側に残っているので、リンクと薄めを戻す
+  if (gbase.on && !gbase.rest && !gbase.iwTimer && gbase.last && gbase.div.querySelector('.gm-style-iw-c')) gbasePick(gbase.last);
+}
+// 3D を開いている間は描かせない。戻ったら合わせ直す（3D で入れた「進行方向を上に」は、Google の下地では使えないので戻す）
+function gbaseRest(on) {
+  gbase.rest = on; if (on) gbasePick(null);
+  if (!on && gbase.on && mapHeadingUp) setHeadingUp(false);
+  if (gbase.map) gbasePaint();
+  if (!on && gbase.want && gbase.lib === 'ready') gbaseShow();
+}
+function gbaseMake() {
+  const c = leafletMap.getCenter(), div = gbase.div = document.createElement('div');
+  div.id = 'gbase';
+  leafletMap.createPane('gbase').appendChild(div);
+  /* Google の箱の中で起きたことを Leaflet に渡さない（渡した押しが戻ってきて回り続ける・吹き出しを押すとピンが立つ・地図が動く） */
+  ['click', 'dblclick', 'mousedown', 'touchstart', 'wheel', 'contextmenu'].forEach(n => div.addEventListener(n, e => e.stopPropagation(), { passive: true }));
+  // 吹き出しやロゴのリンクで外へ出る前に、記録中・案内中は確かめる
+  div.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a && e.isTrusted && !gmapsLeaveOk()) { e.preventDefault(); e.stopPropagation(); } }, true);
+  try {
+    const s = leafletMap.getSize(); div.style.width = s.x + 'px'; div.style.height = s.y + 'px';
+    gbase.map = new google.maps.Map(div, { center: { lat: c.lat, lng: c.lng }, zoom: leafletMap.getZoom(), maxZoom: GBASE_ZOOM_MAX, mapTypeId: gbase.type, isFractionalZoomEnabled: true,
+      gestureHandling: 'none', keyboardShortcuts: false, clickableIcons: true, disableDefaultUI: true });
+  } catch (e) { leafletMap.getPane('gbase').remove(); delete leafletMap._panes.gbase; gbase.div = gbase.map = null; return false; }
+  gbasePut(GBASE_COUNT, JSON.stringify({ day: gbaseDay(), n: gbaseCount() + 1 }));
+  // placeId は店や駐車場の印を押したときだけ付く
+  gbase.map.addListener('click', e => { gbase.got = true; gbasePick(e.placeId && e.latLng ? { id: e.placeId, lat: e.latLng.lat(), lon: e.latLng.lng() } : null); });
+  gbase.map.addListener('center_changed', gbaseFollow);
+  gbase.map.addListener('idle', gbaseFollowEnd);
+  gbaseTraffic();
+  return true;
+}
+// Leaflet の中心・縮尺・大きさに Google を合わせる。pane は地図と一緒に動くので、その分を打ち消す
+function gbaseSync(lat, lng, z) {
+  if (!gbase.map || !gbase.on || gbase.rest) return;
+  const s = leafletMap.getSize(), o = leafletMap.containerPointToLayerPoint([0, 0]), st = gbase.div.style;
+  st.left = o.x + 'px'; st.top = o.y + 'px'; st.width = s.x + 'px'; st.height = s.y + 'px';
+  if (lat == null) { const c = leafletMap.getCenter(); lat = c.lat; lng = c.lng; z = leafletMap.getZoom(); }
+  gbase.sync = true;
+  try { gbase.map.moveCamera({ center: { lat, lng }, zoom: z }); } finally { gbase.sync = false; }
+}
+/* Leaflet の拡大の動き（0.25秒・CSS の cubic-bezier(0,0,0.25,1)）に合わせて動かす。
+   図の側は「位置と倍率をまっすぐ変える」動きなので、その途中の中心と縮尺を式で出す（図と下地がずれて見えないように） */
+function gbaseZoomAnim(e) {
+  if (!gbase.on || gbase.rest) return;
+  const m = leafletMap, z0 = m.getZoom(), S = m.getZoomScale(e.zoom, z0), c0 = m.project(m.getCenter(), z0), c1 = m.project(e.center, z0), t0 = performance.now(), run = ++gbase.tween;
+  const step = now => {
+    if (run !== gbase.tween || !gbase.on) return;
+    const x = Math.min(1, Math.max(0, (now - t0) / 250));
+    let lo = 0, hi = 1, u = x;                                         // x = 0.75u²(1−u)＋u³ を解く
+    for (let i = 0; i < 20; i++) { u = (lo + hi) / 2; if (0.75 * u * u * (1 - u) + u * u * u < x) lo = u; else hi = u; }
+    const k = x >= 1 ? 1 : 3 * u * u * (1 - u) + u * u * u, sc = 1 + (S - 1) * k;
+    const ll = m.unproject(c0.multiplyBy(1 - k).add(c1.multiplyBy(k * S)).divideBy(sc), z0);
+    gbaseSync(ll.lat, ll.lng, z0 + Math.log2(sc));
+    if (x < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+/* 店の吹き出しが画面からはみ出すと、Google が自分で地図を動かす。その分だけ Leaflet も動かす。
+   ⚠ 印を押した直後だけ。ほかのときは Leaflet が主（取り合いになる） */
+function gbaseFollow() {
+  if (!gbase.on || gbase.rest || gbase.sync || Date.now() - gbase.tapAt > 2500) return;
+  const c = gbase.map.getCenter(), m = leafletMap, z = m.getZoom();
+  const d = m.project([c.lat(), c.lng()], z).subtract(m.project(m.getCenter(), z));
+  if (Math.abs(d.x) < 1 && Math.abs(d.y) < 1) return;
+  if (!gbase.moved) { gbase.moved = true; m._stop(); m.fire('movestart'); }
+  m._rawPanBy(d.round()); m.fire('move', { gbase: true });
+}
+function gbaseFollowEnd() { if (gbase.moved) { gbase.moved = false; leafletMap.fire('moveend'); gbaseSync(); } }
+function gbaseBind(map) {
+  map.on('move zoom resize viewreset', e => {
+    if (!gbase.on) return;
+    if (e && e.gbase) { const o = map.containerPointToLayerPoint([0, 0]); gbase.div.style.left = o.x + 'px'; gbase.div.style.top = o.y + 'px'; return; }   // Google が動かした分：箱の位置だけ直す
+    gbase.tween++; gbaseSync();
+  });
+  map.on('zoomanim', gbaseZoomAnim);
+  map.on('dragstart zoomstart', () => { gbase.tapAt = 0; clearTimeout(gbase.tapTimer); clearTimeout(gbase.retry); });        // 利用者が動かし始めたら、Google の動きは受けない
+  // 次の操作が始まったら、渡す前の押しは捨てる（動かしている途中に渡すと、その操作が切れる・別の店が開く）
+  const drop = () => { if (!gbase.sending) { clearTimeout(gbase.tapTimer); clearTimeout(gbase.retry); } };
+  for (const n of ['touchstart', 'mousedown']) map.getContainer().addEventListener(n, drop, { capture: true, passive: true });
+  map.on('popupclose', () => { gbase.popAt = Date.now(); });
+  map.on('click', gbaseTap);
+}
+/* 地図のタップを Google の部品へ渡す。渡さないもの：長押しで地点を選んだ直後・ダブルタップの拡大・開いていた吹き出しを閉じただけの押し。
+   （▲や施設などの印を押したときは、Leaflet の側で止まってここへ来ない） */
+function gbaseTap(e) {
+  if (!gbase.on || gbase.rest || !e.containerPoint) return;
+  if (Date.now() - pinHeldAt < 700 || Date.now() - gbase.popAt < 50) return;
+  const at = Date.now(), x = e.containerPoint.x, y = e.containerPoint.y;
+  clearTimeout(gbase.tapTimer);
+  gbase.tapTimer = setTimeout(() => { if (gbase.on && dtapLastAt < at - DTAP_MS) gbaseSend(x, y); }, DTAP_MS + 30);   // 2回目の押しが来ないのを待つ
+}
+function gbaseSend(x, y) {
+  const r = leafletMap.getContainer().getBoundingClientRect(), cx = r.left + x, cy = r.top + y, div = gbase.div;
+  div.classList.add('hit');
+  const el = document.elementsFromPoint(cx, cy).find(q => q !== div && div.contains(q));
+  div.classList.remove('hit');
+  if (!el || el.closest('a, button, .gm-style-iw-c')) return;
+  gbase.tapAt = Date.now(); gbase.got = false;
+  const o = { bubbles: true, cancelable: true, composed: true, view: window, clientX: cx, clientY: cy, screenX: cx, screenY: cy };
+  const fire = f => { gbase.sending = true; try { f(); return true; } catch (e) { return false; } finally { gbase.sending = false; } };
+  const mouse = () => fire(() => { for (const n of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+    const q = { ...o, button: 0, buttons: /down/.test(n) ? 1 : 0 };
+    el.dispatchEvent(n[0] === 'p' ? new PointerEvent(n, { ...q, pointerId: 1, pointerType: 'mouse', isPrimary: true }) : new MouseEvent(n, q));
+  } });
+  // 指の画面では指の押しとして渡す（印に当たる範囲が広い）。届かなければマウスの押しで渡し直す
+  const touch = matchMedia('(pointer: coarse)').matches && fire(() => { const t = new Touch({ identifier: 7, target: el, clientX: cx, clientY: cy, pageX: cx, pageY: cy, screenX: cx, screenY: cy });
+    el.dispatchEvent(new TouchEvent('touchstart', { ...o, touches: [t], targetTouches: [t], changedTouches: [t] }));
+    el.dispatchEvent(new TouchEvent('touchend', { ...o, touches: [], targetTouches: [], changedTouches: [t] })); });
+  if (!touch) mouse();
+  else gbase.retry = setTimeout(() => { if (!gbase.got && gbase.on && !gbase.rest && el.isConnected && Date.now() - gbase.tapAt < 1000) mouse(); }, 700);
+}
+// 押した店のリンクを出す（null で消す）。吹き出しが出ている間は重ねた図を薄くする
+function gbasePick(p) {
+  const box = document.getElementById('gmap-picked'), map = document.getElementById('map');
+  clearInterval(gbase.iwTimer); gbase.iwTimer = null; map.classList.remove('gbase-iw');
+  box.classList.toggle('hidden', !p);
+  if (p) gbase.last = p;
+  if (!p) { for (const id of ['gmap-go', 'gmap-see']) document.getElementById(id).removeAttribute('href'); return; }
+  const id = encodeURIComponent(p.id);
+  document.getElementById('gmap-go').href = gmapsNavUrl(p.lat, p.lon) + '&destination_place_id=' + id;
+  document.getElementById('gmap-see').href = gmapsUrl(p.lat, p.lon) + '&query_place_id=' + id;
+  const t0 = Date.now(); let seen = false;
+  gbase.iwTimer = setInterval(() => {
+    const open = !!gbase.div.querySelector('.gm-style-iw-c');
+    if (open) seen = true;
+    map.classList.toggle('gbase-iw', open);
+    if (!open && (seen || Date.now() - t0 > 4000)) { if (seen) gbasePick(null); else { clearInterval(gbase.iwTimer); gbase.iwTimer = null; } }
+  }, 200);
+}
+// レイヤーの「ベースマップ」の下に出す Google の切り替え
+function gbaseChips() {
+  const b = (on, fn, t) => `<button type="button" aria-pressed="${on}" onclick="${fn}">${t}</button>`;
+  return GBASE_TYPES.map(([id, t]) => b(gbase.on && gbase.type === id, `gbaseType('${id}')`, t)).join('') +
+    (gbase.on ? b(gbase.traffic, 'gbaseTraffic(true)', '混雑') : '') + b(false, "gbaseKeyOpen('')", 'キー') +
+    `<small>店や駐車場の印が出る。自分のキーが要る・圏外では出ない${gbase.on ? '。過去空中写真は、Google の地図の間は出ない' : ''}</small>`;
+}
+function gbaseType(id) {
+  gbase.type = id;
+  if (gbase.map) gbase.map.setMapTypeId(id);
+  if (gbase.on) renderLayerPanel(); else gbaseOn();
+}
+function gbaseTraffic(flip) {
+  if (flip) gbase.traffic = !gbase.traffic;
+  if (gbase.traffic && !gbase.layer) gbase.layer = new google.maps.TrafficLayer();
+  if (gbase.layer) gbase.layer.setMap(gbase.traffic ? gbase.map : null);
+  if (flip) renderLayerPanel();
+}
+// 端末が圏外と判断したら、保存した地図が見える元の下地へ戻す（Google の地図は圏外では灰色になる）
+window.addEventListener('offline', () => { if (gbase.on || gbase.want) { gbaseOff(); gbaseSay('圏外になったので、元の地図に戻しました'); } });
+
+/* ---- キーのシート ---- */
+function gbaseKeyMsg(t) { document.getElementById('gmap-key-msg').textContent = t || ''; }
+function gbaseKeyOpen(t) {
+  document.getElementById('gmap-key-in').value = gbaseGet(GBASE_KEY);
+  document.getElementById('gmap-key-count').textContent = `この端末で今日開いた回数：${gbaseCount()}回（デモキーは1日${GBASE_LIMIT}回まで。ほかの端末の分は入りません）`;
+  gbaseKeyMsg(t); document.getElementById('gmap-key').classList.add('open');
+}
+function gbaseKeyClose() { document.getElementById('gmap-key').classList.remove('open'); }
+function gbaseKeySave() {
+  const key = document.getElementById('gmap-key-in').value.trim(), old = gbaseGet(GBASE_KEY);
+  if (!/^[\w-]{20,}$/.test(key)) { gbaseKeyMsg('API キーを入れてください'); return; }
+  gbasePut(GBASE_KEY, key);
+  gbasePut(GBASE_BAD, '');            // 自分で押したときは、断られたキーでももう一度試す
+  // Google の部品は1ページで1回しか読めない。別のキーは、アプリを開き直してから効く
+  if (gbase.lib && (gbase.dead || key !== old)) { gbaseKeyMsg('キーを保存しました。アプリを一度終わらせて開き直し、もう一度 🏪 を押してください'); return; }
+  gbaseKeyClose(); if (!gbase.on) gbaseOn();
+}
+function gbaseKeyForget() { gbasePut(GBASE_KEY, ''); gbasePut(GBASE_BAD, ''); document.getElementById('gmap-key-in').value = ''; gbaseKeyMsg('この端末からキーを消しました'); }
 
 /* 一瞬でジャンプせず、なめらかに寄っていく。
    どこからどこへ動いたのかが分かるようにするため（v4.51.0）。 */
@@ -16436,6 +16695,7 @@ function applyMapRotation(deg) {
 
 async function toggleOrientation() {
   if (mapHeadingUp) { setHeadingUp(false); return; }
+  if (gbase.on) { gbaseSay('Google の地図の間は、進行方向を上にできません（Google のロゴや文字まで回るため）。🏪 をもう一度押すと使えます'); return; }
   /* 向きだけ変えても使いにくいので追跡も入れる。
      ⚠ 必ず setLocateMode を通す（v4.186.0）。現在地を一度押した後（once）にここへ来たとき、
        モードだけ書き換えると寄る処理（LOCATE_GO_ZOOM）を素通りして、引いた地図のまま追跡が始まっていた */
@@ -16565,6 +16825,7 @@ function bindDoubleTapZoom(map) {
   const stop = e => { e.preventDefault(); e.stopPropagation(); };
 
   host.addEventListener('touchstart', e => {
+    if (gbase.sending) return;     // Google の部品へ渡す押し（ADR-0035）は数えない
     if (e.touches.length !== 1) { zooming = false; return; }
     const t = e.touches[0];
     const now = Date.now();
@@ -16632,6 +16893,7 @@ const PIN_HOLD_MS = 500;      // これだけ押し続けたらピンを立て�
 const PIN_HOLD_SLOP_PX = 12;  // これを超えて動いたら「地図を動かしたい」とみなして取り消す
 
 let pinHoldTimer = null;
+let pinHeld = false, pinHeldAt = 0;   // 長押しで地点を選んだ直後の、指を離したときの click を Google に渡さない（ADR-0035）
 let pinHintTimer = null;
 
 function showPinHold(clientX, clientY) {
@@ -16716,12 +16978,12 @@ function bindPinLongPress(map) {
   /* 押した時点で緯度経度を控える。離してから求めると、その間に地図が動いていた場合に
      押した場所とずれる（回転中は patchRotatedInput の補正も要る） */
   const begin = (clientX, clientY, srcEvent) => {
-    cancelPinHold();
+    cancelPinHold(); pinHeld = false;
     startX = clientX; startY = clientY;
     target = map.containerPointToLatLng(map.mouseEventToContainerPoint(srcEvent));
     showPinHold(clientX, clientY);
     pinHoldTimer = setTimeout(() => {
-      pinHoldTimer = null;
+      pinHoldTimer = null; pinHeld = true;
       hidePinHold();
       if (navigator.vibrate) navigator.vibrate(15);   // 手袋でも確定が分かるように
       pickPinPoint(target.lat, target.lng);
@@ -16735,6 +16997,7 @@ function bindPinLongPress(map) {
   };
   // 押し切らずに離したときだけ案内を出す（動かして取り消した場合は timer が無いので出ない）
   const finish = () => {
+    if (pinHeld) { pinHeld = false; pinHeldAt = Date.now(); }
     if (pinHoldTimer) { cancelPinHold(); flashPinHint(); }
     else hidePinHold();
   };
@@ -21011,7 +21274,7 @@ function map3dPark() {
 }
 async function openMap3d() {
   const ov = document.getElementById('map3d-overlay');
-  dropGmapView();                             // Google の地図と両方は持たない（iPhone の記憶の上限）
+  gbaseRest(true);                            // 3D の間、裏の Google の地図は描かせない（捨てると、戻るたびに読み込みの回数が増える）
   map3dFitScreen(); document.documentElement.classList.add('map3d-on');
   if (map3dState.map) { ov.classList.add('open'); return; }
   // 読み込み中に閉じて押し直したとき：開いて待つ（読み込みが終われば下の続きで地図ができる）
@@ -21082,6 +21345,7 @@ function closeMap3d() {
   map3dState.manualBearing = null; map3dState.userAt = -Infinity;
   map3dPaintFollow();
   map3dMsg('');
+  gbaseRest(false);
 }
 function setMap3dBase(id) {
   if (!MAP3D_BASES[id]) return;
