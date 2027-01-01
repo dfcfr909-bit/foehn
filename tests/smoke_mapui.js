@@ -535,7 +535,8 @@ const MAP_HINT_WAIT = 5200;   // sotoki_v4.html の MAP_HINT_MS(4500) より少�
   }));
   ok(relief.on, 'オーバーレイが有効になる');
   ok(Math.abs(relief.opacity - 0.40) < 1e-6, '既定透過率40%', relief.opacity);
-  ok(relief.maxNative === 15 && relief.maxZoom === 18,
+  // 図の上限は 19（Google の下地の間だけ 19 まで寄れる・ADR-0035）。ふだんは地図の側が 18 で止める
+  ok(relief.maxNative === 15 && relief.maxZoom === 19,
     'ネイティブ上限を超えてもオーバーズームで埋める', relief);
   ok(relief.attribution.includes('Esri') && relief.attribution.includes('地理院タイル / '),
     '出典がベース＋オーバーレイになる', relief.attribution);

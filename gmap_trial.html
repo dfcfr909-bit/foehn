@@ -7,8 +7,9 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Google 地図の試作 – ナギナビ</title>
 <!--
-  Google の地図（店の印つき・#210）。本体（sotoki_v4.html）の地図の画面の 🏪 から、同じサイトの iframe で開く（v4.234.0・ADR-0033）。単独でも開ける。
-  本体とのやりとりは window.gmapHost（本体が作る。無ければ単独）と gmapSync（本体が、開き直すたびに呼ぶ）だけ。
+  Google の地図（店の印つき・#210）の試作ページ。単独で開く。
+  本体（sotoki_v4.html）の 🏪 は、v4.237.0 からこのページを開かず、いつもの地図の下地を Google にする（ADR-0035）。キーと回数の控え（localStorage）は本体と共通。
+  window.gmapHost（本体の中で開いたときの窓口）は v4.236.0 までのもので、今の本体には無い（いつも「単独」で動く）。
   ⚠ API キーをこのファイルにもリポジトリにも書かない。使う人が入れたキーを、その端末の localStorage にだけ置く。
   ⚠ 「地図を開く」（本体からは 🏪）を押すまで Google へは何も取りに行かない（デモキーは1日100回まで・開くごとに1回と数える）。
   ⚠ Google の地図は Maps JavaScript API の中だけで使う。タイルを取り出して Leaflet に載せない・控えない（規約）。

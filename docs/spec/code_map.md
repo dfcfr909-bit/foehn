@@ -622,7 +622,10 @@ Google マップを下地にした場合の費用の当たりをつけるため�
 | `pickPinPoint(lat, lng)` | **長押しのピン**。逆ジオコーディングで名前を引く。⚠ 上と混ぜない | 約 6481 |
 | `setPickedName(name)` | 地点名の表示 | 約 5901 |
 | `openGmaps(a)` / `gmapsUrl(lat, lon)` / `gmapsLeaveOk()` | 地点名の札の「Googleマップ↗」（`setPickedName` の下・#210）／記録中・案内中に外へ出る前の確かめ（🏪 と共通） | — |
-| `openGmapView()` / `closeGmapView()` / `dropGmapView()` / `window.gmapHost` | 🏪 店の印つきの地図（ADR-0033）：iframe で開く／隠す（残す）／捨てる／中のページ（`gmap_trial.html` の `gmapSync`）へ渡す窓口 | — |
+| `toggleGbase()` / `gbaseOn` / `gbaseOff` / `gbaseShow` / `gbaseMake` / `gbaseRefresh` / `gbasePaint` / `gbaseRest` | 🏪 下地を Google の地図に入り切り（ADR-0035）：読み込み／切る／出す／部品を1回だけ作る／下地と図を合わせる／見た目／3D の間は休ませる | — |
+| `gbaseSync` / `gbaseZoomAnim` / `gbaseFollow` / `gbaseFollowEnd` / `gbaseBind` | 中心と縮尺を合わせる／拡大の途中／店の吹き出しで Google が動いた分だけ Leaflet を動かす | — |
+| `gbaseTap` / `gbaseSend` / `gbasePick` | タップを Google の部品へ渡す／押した店のリンクと、吹き出しの間の薄め | — |
+| `gbaseChips` / `gbaseType` / `gbaseTraffic` / `gbaseKeyOpen` ほか `gbaseKey*` / `blendShown(id)` | レイヤー一覧の Google の行／種類／混雑／キーのシート／Google の間の重ね方 | — |
 | `mapFlyTo(lat, lon, zoom)` | `flyTo` 0.8s（`setView` の瞬間移動は使わない） | 約 5908 |
 | `updatePinVisibility()` | 追跡中は選択地点のピンを出さない | 約 5941 |
 | `updateMapToolButtons()` | 右上3ボタンの状態 | 約 5948 |
